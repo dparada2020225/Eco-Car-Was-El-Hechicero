@@ -1,0 +1,1 @@
+ALTER TABLE `usuarios` ADD `protegido` integer DEFAULT false NOT NULL;

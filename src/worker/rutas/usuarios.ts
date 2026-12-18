@@ -30,6 +30,7 @@ rutasUsuarios.get("/", async (c) => {
       activo: u.activo,
       tieneContrasena: !!u.contrasenaHash,
       bloqueadoHasta: u.bloqueadoHasta && u.bloqueadoHasta.getTime() > ahora ? u.bloqueadoHasta.getTime() : null,
+      protegido: u.protegido,
     })),
   );
 });
@@ -100,6 +101,9 @@ rutasUsuarios.patch(
     const db = obtenerDb(c.env.DB);
     const actual = await db.query.usuarios.findFirst({ where: eq(usuarios.id, id) });
     if (!actual) return c.json({ error: "Usuario no encontrado." }, 404);
+    if (actual.protegido && actual.id !== c.get("usuario").id) {
+      return c.json({ error: `La cuenta de ${actual.nombre} está protegida: solo ${actual.nombre} la puede cambiar.` }, 403);
+    }
 
     const rolFinal = d.rol ?? actual.rol;
     const activoFinal = d.activo ?? actual.activo;

@@ -309,6 +309,7 @@ interface FormUsuario {
 
 function Usuarios() {
   const usuarios = useQuery({ queryKey: ["usuarios"], queryFn: () => api<UsuarioAdmin[]>("/usuarios") });
+  const yo = useAcceso().data?.usuario?.id;
   const cliente = useQueryClient();
   const [form, setForm] = useState<FormUsuario | null>(null);
   const refrescar = () => {
@@ -341,6 +342,12 @@ function Usuarios() {
                 {NOMBRE_ROL[u.rol]}
                 {u.correo && ` · ${u.correo}`}
               </div>
+              {u.protegido && (
+                <div className="mt-1 flex items-center gap-1 text-sm font-bold text-secundario-700">
+                  <IconoCandado tam={16} />
+                  {u.id === yo ? "Cuenta protegida: solo tú la puedes cambiar" : `Cuenta protegida: solo ${u.nombre} la puede cambiar`}
+                </div>
+              )}
             </div>
             {u.bloqueadoHasta && (
               <Boton variante="claro" onClick={() => desbloquear.mutate(u.id)}>
@@ -348,12 +355,14 @@ function Usuarios() {
                 Desbloquear
               </Boton>
             )}
-            <Boton
-              variante="claro"
-              onClick={() => setForm({ id: u.id, nombre: u.nombre, rol: u.rol, correo: u.correo ?? "", contrasena: "", pin: "", activo: u.activo })}
-            >
-              Editar
-            </Boton>
+            {(!u.protegido || u.id === yo) && (
+              <Boton
+                variante="claro"
+                onClick={() => setForm({ id: u.id, nombre: u.nombre, rol: u.rol, correo: u.correo ?? "", contrasena: "", pin: "", activo: u.activo })}
+              >
+                Editar
+              </Boton>
+            )}
           </div>
         ))}
       </div>

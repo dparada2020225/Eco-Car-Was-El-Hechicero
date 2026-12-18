@@ -146,6 +146,8 @@ export interface UsuarioAdmin {
   activo: boolean;
   tieneContrasena: boolean;
   bloqueadoHasta: number | null;
+  /** Solo esa misma persona puede editar la cuenta */
+  protegido: boolean;
 }
 
 export interface EstadoRespaldo {

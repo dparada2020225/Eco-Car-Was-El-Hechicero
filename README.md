@@ -121,6 +121,13 @@ Cuando cambies el esquema (`src/db/schema.ts`): `npm run db:generar`, revisa el 
 
 **¿El dueño olvidó su contraseña?** Corre otra vez `npm run crear-dueno` (con `-- --remoto` para producción) con el mismo correo: le pone la contraseña y el PIN nuevos y lo desbloquea.
 
+**Cuenta protegida:** una cuenta marcada como protegida solo la puede cambiar esa misma persona (nombre, rol, correo, contraseña, PIN, activa). Los demás dueños la ven con un candado y sin botón **Editar**, y la API les responde 403. Sirve para que el desarrollador no pierda el acceso mientras el negocio prueba la app. Se pone o se quita desde la consola de D1 (no desde la app):
+
+```sql
+UPDATE usuarios SET protegido = 1 WHERE correo = 'correo@del-dueno.com';  -- proteger
+UPDATE usuarios SET protegido = 0 WHERE correo = 'correo@del-dueno.com';  -- quitar la protección
+```
+
 **Precios de ejemplo:** la semilla (migración `drizzle/0001_semilla.sql`) los marca como “ejemplo”. En Ajustes → Catálogo y precios salen en amarillo hasta que el dueño los edite o toque “Ya están bien”.
 
 ---

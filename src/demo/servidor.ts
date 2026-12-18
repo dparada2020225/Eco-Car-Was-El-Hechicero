@@ -9,7 +9,7 @@ import { hashSecreto } from "../shared/contrasena";
 import { D1SqlJs } from "./d1-sqljs";
 import { ENCABEZADO_COOKIE, PREFIJO_SET_COOKIE } from "./cookie-demo";
 
-const LLAVE_DB = "hechicero-demo-db-v1";
+const LLAVE_DB = "hechicero-demo-db-v2"; // subir el número cuando cambie el esquema
 const LLAVE_COOKIES = "hechicero-demo-cookies-v1";
 const SECRETO_DEMO = "demo-solo-para-github-pages-no-es-un-secreto-real";
 

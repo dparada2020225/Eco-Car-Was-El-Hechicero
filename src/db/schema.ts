@@ -28,6 +28,9 @@ export const usuarios = sqliteTable(
     activo: integer("activo", { mode: "boolean" }).notNull().default(true),
     intentosFallidos: integer("intentos_fallidos").notNull().default(0),
     bloqueadoHasta: integer("bloqueado_hasta", { mode: "timestamp_ms" }),
+    // Cuenta protegida: solo esa misma persona puede cambiarla (nombre, rol, correo, contraseña, PIN, activa).
+    // Otro dueño no la puede tocar desde la app. Se pone o se quita solo desde la base (ver README).
+    protegido: integer("protegido", { mode: "boolean" }).notNull().default(false),
     creadoEn: integer("creado_en", { mode: "timestamp_ms" }).notNull().default(ahora),
   },
   (t) => [uniqueIndex("usuarios_correo_unico").on(t.correo)],
