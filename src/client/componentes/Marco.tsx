@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { post } from "../api";
 import { useAcceso } from "../sesion";
 import { puede } from "../../shared/permisos";
+import { publico } from "../demo";
 
 const enlace = ({ isActive }: { isActive: boolean }) =>
   `presionable flex min-h-12 items-center rounded-2xl px-4 text-lg font-bold ${
@@ -26,7 +27,7 @@ export function Marco({ children }: { children: ReactNode }) {
   return (
     <div className="flex h-full flex-col">
       <header className="flex items-center gap-3 bg-secundario-800 px-4 py-2 text-white shadow-md">
-        <img src="/logo.svg" alt="" className="size-11 rounded-xl bg-white p-1" />
+        <img src={publico("logo.svg")} alt="" className="size-11 rounded-xl bg-white p-1" />
         <div className="mr-2 leading-tight">
           <div className="text-lg font-black">El Hechicero</div>
           <div className="text-xs font-semibold text-secundario-200">Eco Car Wash</div>

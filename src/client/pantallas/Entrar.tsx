@@ -6,6 +6,7 @@ import { useAcceso } from "../sesion";
 import type { UsuarioEntrada } from "../tipos";
 import { Boton, Cargando, MensajeError } from "../componentes/ui";
 import { TecladoNumerico } from "../componentes/Teclados";
+import { infoDemo, publico } from "../demo";
 
 function useAhora(cadaMs = 1000) {
   const [ahora, setAhora] = useState(Date.now());
@@ -72,10 +73,15 @@ export function Entrar() {
     <div className="flex h-full bg-gradient-to-br from-secundario-900 via-secundario-800 to-primario-800">
       <section className="flex w-1/2 flex-col p-6">
         <div className="mb-6 flex items-center gap-4 text-white">
-          <img src="/logo.svg" alt="" className="size-16 rounded-2xl bg-white p-1.5" />
+          <img src={publico("logo.svg")} alt="" className="size-16 rounded-2xl bg-white p-1.5" />
           <div>
             <h1 className="text-3xl font-black">Eco Car Wash El Hechicero</h1>
             <p className="text-lg text-secundario-200">¿Quién está en turno? Toca tu nombre.</p>
+            {infoDemo() && (
+              <p className="text-sm text-amber-200">
+                Demo: PIN del dueño {infoDemo()!.pinDueno} · {infoDemo()!.colaboradores.map((c) => `${c.nombre} ${c.pin}`).join(" · ")}
+              </p>
+            )}
           </div>
         </div>
         {usuarios.isLoading ? (

@@ -4,6 +4,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter } from "react-router";
 import { App } from "./App";
 import { ErrorApi } from "./api";
+import { ES_DEMO, ponerInfoDemo } from "./demo";
+import { AvisoDemo } from "./componentes/AvisoDemo";
 import "./estilos.css";
 
 const clienteQuery = new QueryClient({
@@ -16,16 +18,27 @@ const clienteQuery = new QueryClient({
   },
 });
 
-createRoot(document.getElementById("raiz")!).render(
-  <StrictMode>
-    <QueryClientProvider client={clienteQuery}>
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
-    </QueryClientProvider>
-  </StrictMode>,
-);
+async function arrancar() {
+  if (__DEMO__) {
+    // Demo de GitHub Pages: la API corre dentro del navegador (ver src/demo)
+    const modulos = import.meta.glob("../demo/servidor.ts");
+    const demo = (await modulos["../demo/servidor.ts"]()) as typeof import("../demo/servidor-tipos");
+    await demo.instalarDemo();
+    ponerInfoDemo({ ...demo.CREDENCIALES_DEMO, reiniciar: demo.reiniciarDemo });
+  }
+  createRoot(document.getElementById("raiz")!).render(
+    <StrictMode>
+      <QueryClientProvider client={clienteQuery}>
+        <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, "") || "/"}>
+          <App />
+          {ES_DEMO && <AvisoDemo />}
+        </BrowserRouter>
+      </QueryClientProvider>
+    </StrictMode>,
+  );
+}
+arrancar();
 
-if ("serviceWorker" in navigator && import.meta.env.PROD) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+if ("serviceWorker" in navigator && import.meta.env.PROD && !ES_DEMO) {
+  window.addEventListener("load", () => navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {}));
 }

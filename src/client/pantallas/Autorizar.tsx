@@ -4,12 +4,14 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { post } from "../api";
 import { useAcceso } from "../sesion";
 import { Boton, Cargando, MensajeError } from "../componentes/ui";
+import { infoDemo, publico } from "../demo";
 
 /** El dueño autoriza esta tablet con su correo y contraseña (queda autorizada 90 días). */
 export function Autorizar() {
   const { data, isLoading } = useAcceso();
-  const [correo, setCorreo] = useState("");
-  const [contrasena, setContrasena] = useState("");
+  const demo = infoDemo();
+  const [correo, setCorreo] = useState(demo?.correo ?? "");
+  const [contrasena, setContrasena] = useState(demo?.contrasena ?? "");
   const cliente = useQueryClient();
   const navegar = useNavigate();
   const autorizar = useMutation({
@@ -32,7 +34,7 @@ export function Autorizar() {
     <div className="flex min-h-full items-center justify-center bg-gradient-to-br from-secundario-900 via-secundario-800 to-primario-800 p-6">
       <form onSubmit={enviar} className="w-full max-w-lg space-y-5 rounded-3xl bg-white p-8 shadow-2xl">
         <div className="flex items-center gap-4">
-          <img src="/logo.svg" alt="" className="size-20" />
+          <img src={publico("logo.svg")} alt="" className="size-20" />
           <div>
             <h1 className="text-3xl font-black text-secundario-900">Eco Car Wash El Hechicero</h1>
             <p className="text-lg text-stone-600">Autorizar esta tablet</p>
@@ -65,6 +67,11 @@ export function Autorizar() {
             required
           />
         </label>
+        {demo && (
+          <p className="rounded-2xl bg-amber-50 p-4 text-amber-900 ring-2 ring-amber-200">
+            <b>Demo:</b> ya están puestos el correo y la contraseña de prueba. Toca “Autorizar tablet”.
+          </p>
+        )}
         <MensajeError error={autorizar.error} />
         <Boton type="submit" grande className="w-full" disabled={autorizar.isPending || !correo || !contrasena}>
           {autorizar.isPending ? "Revisando…" : "Autorizar tablet"}

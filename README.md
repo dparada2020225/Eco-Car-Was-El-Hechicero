@@ -71,6 +71,21 @@ Otros comandos:
 
 ---
 
+## Demo en GitHub Pages (sin servidor)
+
+Para ver la app desde cualquier teléfono sin desplegar nada:
+**https://dparada2020225.github.io/Eco-Car-Was-El-Hechicero/**
+
+Es la misma app y la misma API, pero corriendo **dentro del navegador** con una base SQLite (sql.js) que se guarda solo en ese teléfono. Trae lavados de ejemplo y un botón “DEMO · ver accesos” con los datos para entrar y para reiniciarla. No toca la base real ni manda nada a ningún lado (el respaldo a Google no funciona ahí).
+
+```bash
+npm run build:demo   # genera dist/demo (con 404.html para las rutas)
+```
+
+Para publicarla, sube el contenido de `dist/demo` a la rama `gh-pages` (GitHub → Settings → Pages → Deploy from a branch → `gh-pages`). La app real (Workers) no incluye nada del código de la demo: `__DEMO__` es `false` al compilar y se elimina.
+
+---
+
 ## 2. Cómo funciona el acceso
 
 1. **El dueño autoriza la tablet** con su correo y contraseña (y queda en turno). Queda una cookie firmada de dispositivo por **90 días**. Sin esa cookie no aparece la pantalla de PIN ni responde la API.
