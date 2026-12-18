@@ -1,0 +1,77 @@
+@import "tailwindcss";
+
+@theme {
+  --color-agua-50: #eef8fc;
+  --color-agua-100: #d4eef8;
+  --color-agua-200: #a9dcf0;
+  --color-agua-500: #1e9bd1;
+  --color-agua-600: #1580b0;
+  --color-agua-700: #0f6690;
+  --color-agua-900: #0b3a5b;
+  --color-espera: #64748b;
+  --color-lavando: #1e9bd1;
+  --color-listo: #16a34a;
+  --color-entregado: #7c3aed;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-slate-100 text-slate-900 antialiased;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+input,
+textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* Botón táctil: mínimo 48 px, se hunde al tocar */
+@utility btn {
+  @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-5 text-lg font-semibold transition active:scale-[0.97] disabled:opacity-40 disabled:active:scale-100;
+}
+@utility btn-primario {
+  @apply btn bg-agua-600 text-white shadow-sm active:bg-agua-700;
+}
+@utility btn-secundario {
+  @apply btn border-2 border-slate-300 bg-white text-slate-800 active:bg-slate-100;
+}
+@utility btn-peligro {
+  @apply btn bg-red-600 text-white active:bg-red-700;
+}
+@utility btn-exito {
+  @apply btn bg-green-600 text-white active:bg-green-700;
+}
+
+/* Botón de opción (tipo de vehículo, servicio, método de pago...) */
+@utility opcion {
+  @apply flex min-h-16 flex-col items-center justify-center rounded-2xl border-2 border-slate-200 bg-white px-3 py-2 text-center text-lg font-semibold text-slate-800 transition active:scale-[0.97];
+}
+.opcion[aria-pressed="true"] {
+  @apply border-agua-600 bg-agua-600 text-white;
+}
+.opcion:disabled {
+  @apply opacity-35 active:scale-100;
+}
+
+@utility campo {
+  @apply min-h-14 w-full rounded-2xl border-2 border-slate-300 bg-white px-4 text-xl outline-none focus:border-agua-500;
+}
+
+@utility tarjeta {
+  @apply rounded-3xl bg-white p-5 shadow-sm;
+}
+
+@utility etiqueta {
+  @apply mb-2 block text-sm font-bold tracking-wide text-slate-500 uppercase;
+}

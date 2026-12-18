@@ -1,0 +1,19 @@
+{
+  "name": "Car Wash",
+  "short_name": "Car Wash",
+  "description": "Registro de lavados, cobros y cierre del día",
+  "lang": "es-GT",
+  "start_url": "/",
+  "scope": "/",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#eef8fc",
+  "theme_color": "#0b3a5b",
+  "icons": [
+    { "src": "/iconos/icono-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/iconos/icono-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/iconos/icono-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/iconos/icono.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
