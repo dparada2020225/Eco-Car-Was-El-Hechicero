@@ -46,6 +46,8 @@ async function conDetalle(db: Db, filas: Lavado[]) {
   }));
 }
 
+const PENDIENTES: EstadoLavado[] = ["en_espera", "lavando", "listo"];
+
 /** Tablero del día: lo pendiente (de cualquier día) + lo entregado hoy. */
 rutasLavados.get("/tablero", requiere("ver_tablero"), async (c) => {
   const db = obtenerDb(c.env.DB);
@@ -54,7 +56,9 @@ rutasLavados.get("/tablero", requiere("ver_tablero"), async (c) => {
     .select()
     .from(lavados)
     .where(
-      and(eq(lavados.anulado, false), or(ne(lavados.estado, "entregado"), eq(lavados.diaCobro, hoy))),
+      // "estado IN (...)" en vez de "estado <> 'entregado'": así SQLite usa los índices de estado y
+      // dia_cobro en lugar de leer la tabla completa en cada refresco (cuenta para el límite diario de D1).
+      and(eq(lavados.anulado, false), or(inArray(lavados.estado, PENDIENTES), eq(lavados.diaCobro, hoy))),
     )
     .orderBy(lavados.creadoEn);
   const detalle = await conDetalle(db, filas);
