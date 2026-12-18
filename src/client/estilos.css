@@ -4,42 +4,50 @@
 /*
  * ============================================================
  *  COLORES DE LA MARCA — se cambian SOLO aquí.
- *  primario   = verde ecológico   (botones principales, "Listo")
- *  secundario = morado "hechicero" (encabezado, acentos)
+ *  Sacados del logo de Eco Carwash El Hechicero:
+ *  primario   = azul del sombrero (#3d7095 = primario-600): botones principales, seleccionados
+ *  secundario = negro/carbón del escudo: encabezado, totales, acentos
  *  Herramienta útil para generar escalas: https://uicolors.app
- *  Si cambias el primario, cambia también "theme_color" en
+ *  Si cambias el secundario, cambia también "theme_color" en
  *  public/manifest.webmanifest y <meta name="theme-color"> en index.html.
  * ============================================================
  */
 @theme {
-  --color-primario-50: #ecfdf3;
-  --color-primario-100: #d1fae1;
-  --color-primario-200: #a7f3c8;
-  --color-primario-300: #6ee7a8;
-  --color-primario-400: #34d385;
-  --color-primario-500: #10b96b;
-  --color-primario-600: #059656;
-  --color-primario-700: #047848;
-  --color-primario-800: #065f3b;
-  --color-primario-900: #064e32;
-  --color-primario-950: #022c1c;
+  --color-primario-50: #f2f7fb;
+  --color-primario-100: #e2edf5;
+  --color-primario-200: #c6dbea;
+  --color-primario-300: #9cc0da;
+  --color-primario-400: #6c9ec4;
+  --color-primario-500: #4c82ad;
+  --color-primario-600: #3d7095;
+  --color-primario-700: #33597a;
+  --color-primario-800: #2d4b65;
+  --color-primario-900: #293f55;
+  --color-primario-950: #1b2938;
 
-  --color-secundario-50: #f6f3ff;
-  --color-secundario-100: #ede8ff;
-  --color-secundario-200: #ddd4ff;
-  --color-secundario-300: #c4b2ff;
-  --color-secundario-400: #a686fd;
-  --color-secundario-500: #8a57f8;
-  --color-secundario-600: #7a35ef;
-  --color-secundario-700: #6a23db;
-  --color-secundario-800: #581db8;
-  --color-secundario-900: #4a1b96;
-  --color-secundario-950: #2d0e66;
+  --color-secundario-50: #f6f6f7;
+  --color-secundario-100: #e9eaec;
+  --color-secundario-200: #d4d6da;
+  --color-secundario-300: #b3b7bd;
+  --color-secundario-400: #8b9099;
+  --color-secundario-500: #6e737d;
+  --color-secundario-600: #585c65;
+  --color-secundario-700: #3e4147;
+  --color-secundario-800: #25272b;
+  --color-secundario-900: #17181b;
+  --color-secundario-950: #0b0b0d;
 
   /* Agua (para "Lavando") */
   --color-agua-100: #dff3fb;
   --color-agua-500: #1aa3d6;
   --color-agua-700: #0d6f95;
+
+  /* Verde de estado (para "Listo" y "cuadra exacto"): no es color de marca */
+  --color-listo-50: #ecfdf3;
+  --color-listo-200: #a7f3c8;
+  --color-listo-300: #6ee7a8;
+  --color-listo-600: #059656;
+  --color-listo-700: #047848;
 
   --font-sans: "Nunito Variable", ui-sans-serif, system-ui, sans-serif;
 }

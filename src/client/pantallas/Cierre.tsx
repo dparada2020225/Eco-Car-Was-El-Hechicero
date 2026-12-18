@@ -9,7 +9,7 @@ import { Boton, Cargando, Etiqueta, MensajeError, Opcion } from "../componentes/
 import { agregarAMonto, TecladoNumerico } from "../componentes/Teclados";
 
 function Diferencia({ centavos }: { centavos: number }) {
-  if (centavos === 0) return <span className="text-primario-700">Cuadra exacto ✓</span>;
+  if (centavos === 0) return <span className="text-listo-700">Cuadra exacto ✓</span>;
   return centavos < 0 ? (
     <span className="text-red-600">Faltan {formatoQ(-centavos)}</span>
   ) : (

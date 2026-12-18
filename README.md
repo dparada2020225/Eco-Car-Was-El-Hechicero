@@ -203,7 +203,7 @@ Después del primer despliegue: abre la URL `*.workers.dev` en la tablet, autori
 
 ## 7. Cambiar el logo, los íconos y los colores
 
-**Logo:** reemplaza `public/logo.svg` por el logo oficial (de preferencia SVG cuadrado). Se usa en el encabezado, en las pantallas de entrada y como ícono de la pestaña.
+**Logo:** `public/logo.svg` es el logo oficial de Eco Carwash El Hechicero (el escudo con el hechicero), vectorizado a partir de la imagen de su página: negro `#0a0a0a` y azul `#3d7095`, fondo transparente. Para cambiarlo, reemplaza ese archivo (de preferencia un SVG cuadrado). Se usa en el encabezado, en las pantallas de entrada y como ícono de la pestaña.
 
 **Íconos de la PWA:** después de cambiar el logo corre
 
@@ -215,8 +215,9 @@ Genera en `public/iconos/` los PNG de 192 y 512 px, la versión *maskable* (con 
 
 **Colores:** están en **un solo lugar**, el bloque `@theme` de `src/client/estilos.css`:
 
-- `--color-primario-50 … 950` → verde ecológico (botones principales, columna “Listo”, seleccionados)
-- `--color-secundario-50 … 950` → morado “hechicero” (encabezado, total, acentos)
+- `--color-primario-50 … 950` → azul del sombrero del logo (`primario-600` = `#3d7095`): botones principales y seleccionados
+- `--color-secundario-50 … 950` → negro/carbón del escudo: encabezado, totales y acentos
+- `--color-listo-*` → verde de estado para la columna “Listo” y “cuadra exacto” (no es color de marca)
 
 Cambia esas escalas (puedes generarlas en https://uicolors.app a partir del color oficial) y toda la app se actualiza. Ajusta también `theme_color`/`background_color` en `public/manifest.webmanifest` y `<meta name="theme-color">` en `index.html`, que son el color de la barra del sistema.
 

@@ -13,7 +13,7 @@ import { DetalleLavado } from "../componentes/DetalleLavado";
 const COLUMNAS: Record<EstadoLavado, { fondo: string; titulo: string; tarjeta: string; accion: string }> = {
   en_espera: { fondo: "bg-amber-50", titulo: "bg-amber-400 text-amber-950", tarjeta: "ring-amber-300", accion: "Empezar a lavar →" },
   lavando: { fondo: "bg-agua-100", titulo: "bg-agua-500 text-white", tarjeta: "ring-agua-500/40", accion: "Marcar listo →" },
-  listo: { fondo: "bg-primario-50", titulo: "bg-primario-600 text-white", tarjeta: "ring-primario-300", accion: "Cobrar y entregar →" },
+  listo: { fondo: "bg-listo-50", titulo: "bg-listo-600 text-white", tarjeta: "ring-listo-300", accion: "Cobrar y entregar →" },
   entregado: { fondo: "bg-secundario-50", titulo: "bg-secundario-700 text-white", tarjeta: "ring-secundario-200", accion: "Ver detalle" },
 };
 
@@ -153,7 +153,7 @@ export function TableroDelDia() {
             <div className="flex gap-6 text-lg">
               <div>
                 <div className="text-sm text-stone-500">Cobrado</div>
-                <div className="tabular font-extrabold text-primario-700">{formatoQ(datos.totales.cobradoCentavos)}</div>
+                <div className="tabular font-extrabold text-listo-700">{formatoQ(datos.totales.cobradoCentavos)}</div>
               </div>
               <div>
                 <div className="text-sm text-stone-500">Por cobrar</div>
