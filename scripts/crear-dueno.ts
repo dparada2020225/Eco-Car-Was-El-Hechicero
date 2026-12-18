@@ -92,11 +92,12 @@ ON CONFLICT (correo) DO UPDATE SET nombre = excluded.nombre, rol = 'dueno', cont
   const archivo = join(carpeta, "crear-dueno.sql");
   writeFileSync(archivo, sql, "utf8");
   try {
-    const r = spawnSync(
-      "npx",
-      ["wrangler", "d1", "execute", BASE, remoto ? "--remote" : "--local", `--file=${archivo}`, "--yes"],
-      { stdio: "inherit", shell: process.platform === "win32" },
-    );
+    const args = ["wrangler", "d1", "execute", BASE, remoto ? "--remote" : "--local", `--file=${archivo}`, "--yes"];
+    // En Windows npx es un .cmd y necesita la consola: se manda como un solo comando con comillas
+    const r =
+      process.platform === "win32"
+        ? spawnSync(`npx ${args.map((a) => `"${a}"`).join(" ")}`, { stdio: "inherit", shell: true })
+        : spawnSync("npx", args, { stdio: "inherit" });
     if (r.status !== 0) {
       throw new Error(
         "wrangler no pudo guardar el dueño. ¿Ya aplicaste las migraciones (npm run db:migrar:local)?",

@@ -5,6 +5,7 @@
   "type": "module",
   "description": "App interna de Eco Car Wash El Hechicero",
   "scripts": {
+    "predev": "node -e \"require('fs').mkdirSync('dist/client',{recursive:true})\"",
     "dev": "concurrently -k -n worker,vite -c magenta,green \"wrangler dev --port 8787\" \"vite\"",
     "dev:worker": "wrangler dev --port 8787",
     "dev:vite": "vite",
