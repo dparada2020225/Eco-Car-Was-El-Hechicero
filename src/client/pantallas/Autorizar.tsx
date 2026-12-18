@@ -31,12 +31,12 @@ export function Autorizar() {
   }
 
   return (
-    <div className="flex min-h-full items-center justify-center bg-gradient-to-br from-secundario-900 via-secundario-800 to-primario-800 p-6">
-      <form onSubmit={enviar} className="w-full max-w-lg space-y-5 rounded-3xl bg-white p-8 shadow-2xl">
+    <div className="flex min-h-full items-center justify-center bg-gradient-to-br from-secundario-900 via-secundario-800 to-primario-800 p-3 sm:p-6">
+      <form onSubmit={enviar} className="w-full max-w-lg space-y-5 rounded-3xl bg-white p-5 shadow-2xl sm:p-8">
         <div className="flex items-center gap-4">
-          <img src={publico("logo.svg")} alt="" className="size-24" />
+          <img src={publico("logo.svg")} alt="" className="size-20 shrink-0 sm:size-24" />
           <div>
-            <h1 className="text-3xl font-black text-secundario-900">Eco Car Wash El Hechicero</h1>
+            <h1 className="text-2xl font-black text-secundario-900 sm:text-3xl">Eco Car Wash El Hechicero</h1>
             <p className="text-lg text-stone-600">Autorizar esta tablet</p>
           </div>
         </div>

@@ -73,20 +73,20 @@ export function TecladoPlaca({
             key={p}
             type="button"
             onClick={() => alPrefijo(p)}
-            className="presionable min-h-12 min-w-14 rounded-xl bg-secundario-100 px-3 text-lg font-extrabold text-secundario-800 ring-2 ring-secundario-200"
+            className="presionable min-h-12 min-w-12 rounded-xl bg-secundario-100 px-2.5 sm:min-w-14 sm:px-3 text-lg font-extrabold text-secundario-800 ring-2 ring-secundario-200"
           >
             {p}-
           </button>
         ))}
       </div>
       {FILAS_PLACA.map((fila, i) => (
-        <div key={i} className="flex justify-center gap-1.5">
+        <div key={i} className="flex justify-center gap-1 sm:gap-1.5">
           {fila.map((t) => (
             <button
               key={t}
               type="button"
               onClick={() => alTocar(t)}
-              className="presionable flex min-h-12 flex-1 items-center justify-center rounded-xl bg-white text-xl font-bold text-stone-800 shadow-sm ring-2 ring-stone-200 active:bg-stone-100"
+              className="presionable flex min-h-12 min-w-0 flex-1 items-center justify-center rounded-lg bg-white text-lg font-bold text-stone-800 shadow-sm ring-2 ring-stone-200 active:bg-stone-100 sm:rounded-xl sm:text-xl"
             >
               {t}
             </button>
@@ -96,7 +96,7 @@ export function TecladoPlaca({
               <button
                 type="button"
                 onClick={alBorrar}
-                className="presionable flex min-h-12 flex-[1.5] items-center justify-center rounded-xl bg-stone-200 text-xl font-bold"
+                className="presionable flex min-h-12 min-w-0 flex-[1.5] items-center justify-center rounded-lg bg-stone-200 text-xl font-bold sm:rounded-xl"
                 aria-label="Borrar"
               >
                 ⌫
@@ -104,7 +104,7 @@ export function TecladoPlaca({
               <button
                 type="button"
                 onClick={alLimpiar}
-                className="presionable flex min-h-12 flex-[1.5] items-center justify-center rounded-xl bg-stone-200 text-base font-bold"
+                className="presionable flex min-h-12 min-w-0 flex-[1.5] items-center justify-center rounded-lg bg-stone-200 text-sm font-bold sm:rounded-xl sm:text-base"
               >
                 Limpiar
               </button>

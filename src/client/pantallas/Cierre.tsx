@@ -52,9 +52,9 @@ export function CierreDelDia() {
   const diferencia = r && contado !== null ? contado - r.efectivoEsperadoCentavos : null;
 
   return (
-    <div className="space-y-4 p-4">
+    <div className="space-y-4 p-3 sm:p-4">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="mr-4 text-3xl font-black">Cierre del día</h1>
+        <h1 className="mr-4 w-full text-2xl font-black sm:w-auto sm:text-3xl">Cierre del día</h1>
         <Opcion activa={vista === "cierre"} onClick={() => setVista("cierre")}>Cierre</Opcion>
         <Opcion activa={vista === "reporte"} onClick={() => setVista("reporte")}>Últimos 14 días</Opcion>
       </div>
@@ -63,15 +63,15 @@ export function CierreDelDia() {
         <ReporteDias reporte={reporte.data} cargando={reporte.isLoading} error={reporte.error} alElegir={(d) => { setDia(d); setVista("cierre"); }} />
       ) : (
         <>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             <Boton variante="claro" onClick={() => setDia(sumarDias(dia, -1))} aria-label="Día anterior">
-              ← Anterior
+              ←<span className="hidden sm:inline"> Anterior</span>
             </Boton>
-            <div className="min-w-80 text-center text-2xl font-extrabold">
+            <div className="flex-1 text-center text-lg font-extrabold sm:text-2xl md:flex-none md:min-w-80">
               {dia === hoy ? `Hoy · ${diaLargo(dia).toLowerCase()}` : diaLargo(dia)}
             </div>
             <Boton variante="claro" onClick={() => setDia(sumarDias(dia, 1))} disabled={dia >= hoy} aria-label="Día siguiente">
-              Siguiente →
+              <span className="hidden sm:inline">Siguiente </span>→
             </Boton>
           </div>
 
@@ -79,19 +79,19 @@ export function CierreDelDia() {
           <MensajeError error={datos.error} />
 
           {r && (
-            <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-4">
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
               <div className="space-y-4">
                 {datos.data!.pendientes.length > 0 && (
-                  <div className="rounded-2xl bg-amber-50 p-4 text-lg text-amber-900 ring-2 ring-amber-200">
+                  <div className="rounded-2xl bg-amber-50 p-4 text-base text-amber-900 ring-2 ring-amber-200 sm:text-lg">
                     ⚠️ Hay {datos.data!.pendientes.length} vehículo(s) de este día sin cobrar:{" "}
                     {datos.data!.pendientes.map((p) => `${p.placa} (${NOMBRE_ESTADO[p.estado]})`).join(", ")}. No entran en el cierre
                     hasta que se cobren.
                   </div>
                 )}
-                <div className="grid grid-cols-4 gap-3">
+                <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
                   <div className="rounded-3xl bg-secundario-800 p-4 text-white">
                     <div className="text-secundario-200">Total cobrado</div>
-                    <div className="tabular text-3xl font-black">{formatoQ(r.totalCentavos)}</div>
+                    <div className="tabular text-2xl font-black whitespace-nowrap sm:text-3xl">{formatoQ(r.totalCentavos)}</div>
                     <div className="text-secundario-200">
                       {r.numLavados} lavado{r.numLavados === 1 ? "" : "s"}
                       {r.numAnulados > 0 && ` · ${r.numAnulados} anulado(s)`}
@@ -100,7 +100,7 @@ export function CierreDelDia() {
                   {METODOS.map((m) => (
                     <div key={m} className="rounded-3xl bg-white p-4 ring-2 ring-stone-200">
                       <div className="text-stone-500">{NOMBRE_METODO[m]}</div>
-                      <div className="tabular text-3xl font-black">{formatoQ(r.porMetodo[m])}</div>
+                      <div className="tabular text-2xl font-black whitespace-nowrap sm:text-3xl">{formatoQ(r.porMetodo[m])}</div>
                     </div>
                   ))}
                 </div>
@@ -126,7 +126,7 @@ export function CierreDelDia() {
                 </div>
 
                 {datos.data!.cierre && (
-                  <p className="rounded-2xl bg-primario-50 p-4 text-lg text-primario-900 ring-2 ring-primario-200">
+                  <p className="rounded-2xl bg-primario-50 p-4 text-base text-primario-900 ring-2 ring-primario-200 sm:text-lg">
                     ✓ Cerrado por {datos.data!.cierre.cerradoPorNombre ?? "—"} el {fechaHoraGuatemala(datos.data!.cierre.creadoEn)}. Contó{" "}
                     {formatoQ(datos.data!.cierre.efectivoContadoCentavos)} · <Diferencia centavos={datos.data!.cierre.diferenciaCentavos} />.
                     Si cobraron algo después, puedes rehacer el cierre.
@@ -187,8 +187,8 @@ function ReporteDias({
   const total = reporte.porDia.reduce((s, d) => s + d.totalCentavos, 0);
   const num = reporte.porDia.reduce((s, d) => s + d.numLavados, 0);
   return (
-    <div className="grid grid-cols-[minmax(0,7fr)_minmax(0,3fr)] gap-4">
-      <div className="overflow-hidden rounded-3xl bg-white ring-2 ring-stone-200">
+    <div className="grid gap-4 xl:grid-cols-[minmax(0,7fr)_minmax(0,3fr)]">
+      <div className="overflow-x-auto rounded-3xl bg-white ring-2 ring-stone-200">
         <table className="w-full text-lg whitespace-nowrap">
           <thead className="bg-stone-100 text-left text-sm tracking-wider text-stone-500 uppercase">
             <tr>

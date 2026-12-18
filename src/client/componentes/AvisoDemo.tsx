@@ -7,7 +7,7 @@ export function AvisoDemo() {
   const info = infoDemo();
   if (!info) return null;
   return (
-    <div className="fixed bottom-3 left-3 z-[60] max-w-sm text-sm">
+    <div className="fixed top-16 right-2 z-[60] max-w-[calc(100vw-1rem)] text-sm sm:max-w-sm md:top-auto md:right-auto md:bottom-3 md:left-3">
       {abierto ? (
         <div className="space-y-2 rounded-2xl bg-stone-900/95 p-4 text-white shadow-2xl">
           <div className="text-base font-extrabold">Demo · los datos solo existen en este teléfono</div>
@@ -35,9 +35,9 @@ export function AvisoDemo() {
         <button
           type="button"
           onClick={() => setAbierto(true)}
-          className="min-h-12 rounded-full bg-amber-400 px-4 font-extrabold text-amber-950 shadow-lg"
+          className="min-h-10 rounded-full bg-amber-400/95 px-3 text-xs font-extrabold text-amber-950 shadow-lg lg:min-h-12 lg:px-4 lg:text-sm"
         >
-          DEMO · ver accesos
+          DEMO<span className="hidden lg:inline"> · ver accesos</span>
         </button>
       )}
     </div>

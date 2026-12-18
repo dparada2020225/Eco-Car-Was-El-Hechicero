@@ -47,9 +47,9 @@ function Tarjeta({
   const extras = lavado.items.filter((i) => i.tipo === "extra");
   return (
     <div className={`relative rounded-2xl bg-white shadow-sm ring-2 ${col.tarjeta} ${ocupada ? "opacity-60" : ""}`}>
-      <button type="button" onClick={alTocar} disabled={ocupada} className="presionable block w-full p-3 pr-14 text-left">
-        <div className="flex items-baseline justify-between gap-2">
-          <span className="font-mono text-2xl font-black tracking-wide">{lavado.placa}</span>
+      <button type="button" onClick={alTocar} disabled={ocupada} className="presionable block w-full p-3 text-left">
+        <div className="flex min-h-10 items-center pr-12">
+          <span className="truncate font-mono text-2xl font-black tracking-wide">{lavado.placa}</span>
         </div>
         {lavado.estado !== "entregado" && lavado.dia !== hoy && (
           <div className="mb-1 inline-block rounded-lg bg-amber-100 px-2 text-sm font-bold text-amber-800">⚠ Es de un día anterior</div>
@@ -58,13 +58,13 @@ function Tarjeta({
           {lavado.tipoVehiculoNombre} · {principal?.nombre ?? "Solo extras"}
         </div>
         {extras.length > 0 && <div className="text-sm text-stone-600">+ {extras.map((e) => e.nombre).join(", ")}</div>}
-        <div className="mt-1 flex items-center justify-between text-sm text-stone-500">
-          <span>🧽 {lavado.lavadorNombre ?? "Sin lavador"}</span>
-          <span>⏱ {minutosDesde(desde, ahora)}</span>
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 text-sm text-stone-500">
+          <span className="truncate">🧽 {lavado.lavadorNombre ?? "Sin lavador"}</span>
+          <span className="whitespace-nowrap">⏱ {minutosDesde(desde, ahora)}</span>
         </div>
-        <div className="mt-2 flex items-center justify-between">
-          <span className="tabular text-xl font-black">{formatoQ(lavado.totalCentavos)}</span>
-          <span className="text-sm font-extrabold text-stone-500">
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2">
+          <span className="tabular text-xl font-black whitespace-nowrap">{formatoQ(lavado.totalCentavos)}</span>
+          <span className="text-sm font-extrabold whitespace-nowrap text-stone-500">
             {lavado.estado === "entregado" && lavado.metodoPago ? NOMBRE_METODO[lavado.metodoPago] : col.accion}
           </span>
         </div>
@@ -73,7 +73,7 @@ function Tarjeta({
         type="button"
         onClick={alDetalle}
         aria-label={`Detalle de ${lavado.placa}`}
-        className="presionable absolute top-2 right-2 flex size-12 items-center justify-center rounded-xl bg-stone-100 text-2xl font-black text-stone-600"
+        className="presionable absolute top-1.5 right-1.5 flex size-12 items-center justify-center rounded-xl bg-stone-100 text-2xl font-black text-stone-600"
       >
         ⋯
       </button>
@@ -86,6 +86,8 @@ export function TableroDelDia() {
   const [ahora, setAhora] = useState(Date.now());
   const [cobrando, setCobrando] = useState<Lavado | null>(null);
   const [detalle, setDetalle] = useState<Lavado | null>(null);
+  // En el teléfono se ve una columna a la vez (pestañas); en tablet y PC, todas
+  const [columnaMovil, setColumnaMovil] = useState<EstadoLavado>("en_espera");
   const [aviso, setAviso] = useState<{ texto: string; tipo: "ok" | "error"; deshacer?: () => void } | null>(null);
 
   // Refresca cada 15 segundos
@@ -139,25 +141,25 @@ export function TableroDelDia() {
 
   const datos = tablero.data;
   return (
-    <div className="flex h-full flex-col gap-3 p-3">
-      <div className="flex items-stretch gap-3">
-        <div className="flex flex-1 items-center gap-6 rounded-3xl bg-white px-5 py-2 shadow-sm ring-2 ring-stone-200">
+    <div className="flex flex-col gap-3 p-3 lg:h-full">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
+        <div className="flex flex-1 flex-wrap items-center gap-x-6 gap-y-2 rounded-3xl bg-white px-4 py-2 shadow-sm ring-2 ring-stone-200 sm:px-5">
           <div>
             <div className="text-sm font-bold text-stone-500">{datos ? diaLargo(datos.dia) : "Hoy"}</div>
             <div className="text-sm text-stone-500">Total del día</div>
-            <div className="tabular text-4xl leading-none font-black text-secundario-900">
+            <div className="tabular text-3xl leading-none font-black whitespace-nowrap text-secundario-900 sm:text-4xl">
               {datos ? formatoQ(datos.totales.totalCentavos) : "—"}
             </div>
           </div>
           {datos && (
-            <div className="flex gap-6 text-lg">
+            <div className="flex gap-4 text-base sm:gap-6 sm:text-lg">
               <div>
                 <div className="text-sm text-stone-500">Cobrado</div>
-                <div className="tabular font-extrabold text-listo-700">{formatoQ(datos.totales.cobradoCentavos)}</div>
+                <div className="tabular font-extrabold whitespace-nowrap text-listo-700">{formatoQ(datos.totales.cobradoCentavos)}</div>
               </div>
               <div>
                 <div className="text-sm text-stone-500">Por cobrar</div>
-                <div className="tabular font-extrabold text-amber-700">{formatoQ(datos.totales.porCobrarCentavos)}</div>
+                <div className="tabular font-extrabold whitespace-nowrap text-amber-700">{formatoQ(datos.totales.porCobrarCentavos)}</div>
               </div>
               <div>
                 <div className="text-sm text-stone-500">Vehículos</div>
@@ -169,7 +171,7 @@ export function TableroDelDia() {
         </div>
         <Link
           to="/nuevo"
-          className="presionable flex min-h-20 items-center rounded-3xl bg-primario-600 px-8 text-3xl font-black text-white shadow-md hover:bg-primario-700"
+          className="presionable flex min-h-16 items-center justify-center rounded-3xl bg-primario-600 px-6 text-2xl font-black whitespace-nowrap text-white shadow-md hover:bg-primario-700 sm:min-h-20 sm:px-8 lg:text-3xl"
         >
           + Nuevo lavado
         </Link>
@@ -179,34 +181,61 @@ export function TableroDelDia() {
       {tablero.error && <MensajeError error={tablero.error} />}
 
       {datos && (
-        <div className="grid min-h-0 flex-1 grid-cols-4 gap-3">
-          {ESTADOS.map((estado) => {
-            const lista = datos.lavados.filter((l) => l.estado === estado);
-            const col = COLUMNAS[estado];
-            return (
-              <section key={estado} className={`flex min-h-0 flex-col rounded-3xl ${col.fondo}`}>
-                <h2 className={`flex items-center justify-between rounded-t-3xl px-4 py-2 text-xl font-black ${col.titulo}`}>
+        <>
+          {/* Teléfono: pestañas para escoger la columna */}
+          <div className="grid grid-cols-4 gap-1 rounded-2xl bg-white p-1 ring-2 ring-stone-200 md:hidden" role="tablist">
+            {ESTADOS.map((estado) => {
+              const n = datos.lavados.filter((l) => l.estado === estado).length;
+              const activa = columnaMovil === estado;
+              return (
+                <button
+                  key={estado}
+                  type="button"
+                  role="tab"
+                  aria-selected={activa}
+                  onClick={() => setColumnaMovil(estado)}
+                  className={`flex min-h-14 flex-col items-center justify-center rounded-xl px-1 text-xs leading-tight font-extrabold ${
+                    activa ? COLUMNAS[estado].titulo : "text-stone-600"
+                  }`}
+                >
+                  <span className="tabular text-lg leading-none">{n}</span>
                   {NOMBRE_ESTADO[estado]}
-                  <span className="tabular rounded-full bg-black/15 px-3 text-lg">{lista.length}</span>
-                </h2>
-                <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2">
-                  {(estado === "entregado" ? [...lista].reverse() : lista).map((l) => (
-                    <Tarjeta
-                      key={l.id}
-                      lavado={l}
-                      hoy={datos.dia}
-                      ahora={ahora}
-                      ocupada={avanzar.isPending && avanzar.variables?.lavado.id === l.id}
-                      alTocar={() => tocar(l)}
-                      alDetalle={() => setDetalle(l)}
-                    />
-                  ))}
-                  {lista.length === 0 && <p className="p-4 text-center text-stone-400">Nada aquí</p>}
-                </div>
-              </section>
-            );
-          })}
-        </div>
+                </button>
+              );
+            })}
+          </div>
+          <div className="grid gap-3 md:grid-cols-2 lg:min-h-0 lg:flex-1 lg:grid-cols-4">
+            {ESTADOS.map((estado) => {
+              const lista = datos.lavados.filter((l) => l.estado === estado);
+              const col = COLUMNAS[estado];
+              return (
+                <section
+                  key={estado}
+                  className={`flex flex-col rounded-3xl lg:min-h-0 ${col.fondo} ${columnaMovil === estado ? "" : "max-md:hidden"}`}
+                >
+                  <h2 className={`flex items-center justify-between rounded-t-3xl px-4 py-2 text-xl font-black max-md:hidden ${col.titulo}`}>
+                    {NOMBRE_ESTADO[estado]}
+                    <span className="tabular rounded-full bg-black/15 px-3 text-lg">{lista.length}</span>
+                  </h2>
+                  <div className="space-y-2 p-2 max-md:rounded-3xl lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+                    {(estado === "entregado" ? [...lista].reverse() : lista).map((l) => (
+                      <Tarjeta
+                        key={l.id}
+                        lavado={l}
+                        hoy={datos.dia}
+                        ahora={ahora}
+                        ocupada={avanzar.isPending && avanzar.variables?.lavado.id === l.id}
+                        alTocar={() => tocar(l)}
+                        alDetalle={() => setDetalle(l)}
+                      />
+                    ))}
+                    {lista.length === 0 && <p className="p-4 text-center text-stone-400">Nada aquí</p>}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+        </>
       )}
 
       {cobrando && (
@@ -225,7 +254,7 @@ export function TableroDelDia() {
       {aviso && (
         <div
           role="status"
-          className={`fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center rounded-2xl px-6 py-3 text-xl font-bold text-white shadow-xl ${
+          className={`fixed bottom-20 left-1/2 z-50 flex w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-3 rounded-2xl px-4 py-2 text-lg font-bold text-white shadow-xl sm:px-6 sm:py-3 sm:text-xl md:bottom-6 ${
             aviso.tipo === "ok" ? "bg-primario-700" : "bg-red-600"
           }`}
         >
@@ -234,7 +263,7 @@ export function TableroDelDia() {
             <button
               type="button"
               onClick={aviso.deshacer}
-              className="presionable ml-4 min-h-12 rounded-xl bg-white/20 px-4 text-lg font-extrabold underline-offset-4 hover:bg-white/30"
+              className="presionable ml-auto min-h-12 shrink-0 rounded-xl bg-white/20 px-4 text-lg font-extrabold underline-offset-4 hover:bg-white/30"
             >
               Deshacer
             </button>

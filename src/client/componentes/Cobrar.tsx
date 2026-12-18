@@ -38,11 +38,11 @@ export function Cobrar({ lavado, alCerrar, alCobrar }: { lavado: Lavado; alCerra
 
   return (
     <Modal titulo={`Cobrar ${lavado.placa}`} alCerrar={alCerrar} ancho="max-w-4xl">
-      <div className="grid grid-cols-2 gap-6">
+      <div className="grid gap-4 md:grid-cols-2 md:gap-6">
         <div className="space-y-4">
           <div className="rounded-3xl bg-secundario-800 p-5 text-white">
             <div className="text-lg text-secundario-200">Total a cobrar</div>
-            <div className="tabular text-5xl font-black">{formatoQ(lavado.totalCentavos)}</div>
+            <div className="tabular text-4xl font-black sm:text-5xl">{formatoQ(lavado.totalCentavos)}</div>
             <ul className="mt-2 text-secundario-100">
               {lavado.items.map((i) => (
                 <li key={i.id} className="flex justify-between">
@@ -54,7 +54,7 @@ export function Cobrar({ lavado, alCerrar, alCobrar }: { lavado: Lavado; alCerra
           </div>
           <div className="grid grid-cols-3 gap-2">
             {METODOS.map((m) => (
-              <Opcion key={m} activa={metodo === m} onClick={() => setMetodo(m)} className="min-h-20">
+              <Opcion key={m} activa={metodo === m} onClick={() => setMetodo(m)} className="min-h-16 px-1 text-base sm:min-h-20 sm:text-lg">
                 <span className="text-2xl">{ICONO_METODO[m]}</span>
                 {NOMBRE_METODO[m]}
               </Opcion>
@@ -74,7 +74,7 @@ export function Cobrar({ lavado, alCerrar, alCobrar }: { lavado: Lavado; alCerra
               </div>
               <div className="mt-2 flex items-baseline justify-between">
                 <span className="text-lg font-bold text-stone-600">{vuelto?.ok ? "Vuelto" : "Falta"}</span>
-                <span className={`tabular text-5xl font-black ${vuelto?.ok ? "text-primario-700" : "text-red-600"}`}>
+                <span className={`tabular text-4xl font-black sm:text-5xl ${vuelto?.ok ? "text-primario-700" : "text-red-600"}`}>
                   {vuelto === null ? "—" : formatoQ(vuelto.ok ? vuelto.vueltoCentavos : vuelto.faltanCentavos)}
                 </span>
               </div>
@@ -87,7 +87,7 @@ export function Cobrar({ lavado, alCerrar, alCobrar }: { lavado: Lavado; alCerra
             <>
               <div className="grid grid-cols-3 gap-2">
                 {sugerenciasDePago(lavado.totalCentavos).map((s) => (
-                  <Boton key={s} variante="claro" onClick={() => setTexto((s / 100).toString())} className="tabular">
+                  <Boton key={s} variante="claro" onClick={() => setTexto((s / 100).toString())} className="tabular px-2 text-base whitespace-nowrap sm:text-lg">
                     {s === lavado.totalCentavos ? "Exacto" : formatoQ(s)}
                   </Boton>
                 ))}
@@ -107,7 +107,7 @@ export function Cobrar({ lavado, alCerrar, alCobrar }: { lavado: Lavado; alCerra
             </p>
           )}
           <MensajeError error={cobrar.error} />
-          <Boton grande className="w-full" disabled={!puedeCobrar || cobrar.isPending} onClick={() => cobrar.mutate()}>
+          <Boton grande className="w-full max-md:sticky max-md:bottom-0 max-md:shadow-lg" disabled={!puedeCobrar || cobrar.isPending} onClick={() => cobrar.mutate()}>
             {cobrar.isPending ? "Cobrando…" : `Cobrar y entregar · ${NOMBRE_METODO[metodo]}`}
           </Boton>
         </div>

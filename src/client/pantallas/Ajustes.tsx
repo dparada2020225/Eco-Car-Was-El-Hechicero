@@ -25,15 +25,15 @@ const campo =
 export function Ajustes() {
   const [pestana, setPestana] = useState<Pestana>("catalogo");
   return (
-    <div className="flex h-full">
-      <nav className="flex w-64 shrink-0 flex-col gap-2 border-r border-stone-200 bg-white p-3">
-        <h1 className="px-2 py-1 text-2xl font-black">Ajustes</h1>
+    <div className="flex flex-col lg:h-full lg:flex-row">
+      <nav className="flex shrink-0 gap-2 overflow-x-auto border-b border-stone-200 bg-white p-2 lg:w-64 lg:flex-col lg:overflow-visible lg:border-r lg:border-b-0 lg:p-3">
+        <h1 className="hidden px-2 py-1 text-2xl font-black lg:block">Ajustes</h1>
         {PESTANAS.map(([id, nombre]) => (
           <button
             key={id}
             type="button"
             onClick={() => setPestana(id)}
-            className={`presionable min-h-14 rounded-2xl px-4 text-left text-lg font-bold ${
+            className={`presionable min-h-12 shrink-0 rounded-2xl px-4 text-left text-base font-bold whitespace-nowrap lg:min-h-14 lg:text-lg ${
               pestana === id ? "bg-secundario-700 text-white" : "text-stone-700 hover:bg-stone-100"
             }`}
           >
@@ -41,7 +41,7 @@ export function Ajustes() {
           </button>
         ))}
       </nav>
-      <div className="min-w-0 flex-1 overflow-y-auto p-4">
+      <div className="min-w-0 flex-1 p-3 sm:p-4 lg:overflow-y-auto">
         {pestana === "catalogo" && <CatalogoPrecios />}
         {pestana === "tipos" && <TiposVehiculo />}
         {pestana === "usuarios" && <Usuarios />}
@@ -93,12 +93,12 @@ function CatalogoPrecios() {
     <div className="space-y-4">
       <h2 className="text-2xl font-black">Catálogo y precios</h2>
       {hayEjemplo && (
-        <div className="flex items-center gap-4 rounded-2xl bg-amber-50 p-4 text-lg text-amber-900 ring-2 ring-amber-200">
-          <span className="flex-1">
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-amber-50 p-4 text-base text-amber-900 ring-2 ring-amber-200 sm:gap-4 sm:text-lg">
+          <span className="min-w-60 flex-1">
             Los precios marcados con <b>“ejemplo”</b> vienen de la semilla. Toca cada uno para poner el precio real, o confírmalos
             todos si ya están bien.
           </span>
-          <Boton variante="claro" onClick={() => confirmarEjemplo.mutate()} disabled={confirmarEjemplo.isPending}>
+          <Boton variante="claro" className="max-sm:w-full" onClick={() => confirmarEjemplo.mutate()} disabled={confirmarEjemplo.isPending}>
             Ya están bien
           </Boton>
         </div>
@@ -137,7 +137,7 @@ function CatalogoPrecios() {
                             <button
                               type="button"
                               onClick={() => setEditando({ servicio: s, tipo: t, actual: p?.precioCentavos })}
-                              className={`presionable tabular min-h-12 w-full rounded-xl px-2 font-bold ring-2 ${
+                              className={`presionable tabular min-h-12 w-full min-w-24 rounded-xl px-2 font-bold whitespace-nowrap ring-2 ${
                                 p ? (p.esEjemplo ? "bg-amber-50 ring-amber-300" : "bg-white ring-stone-200") : "bg-stone-50 text-stone-400 ring-stone-100"
                               }`}
                             >
@@ -254,7 +254,7 @@ function TiposVehiculo() {
       </p>
       <div className="space-y-2">
         {tipos.map((t, i) => (
-          <div key={t.id} className={`flex items-center gap-3 rounded-2xl bg-white p-3 ring-2 ring-stone-200 ${t.activo ? "" : "opacity-60"}`}>
+          <div key={t.id} className={`flex flex-wrap items-center gap-2 rounded-2xl bg-white p-3 ring-2 ring-stone-200 sm:gap-3 ${t.activo ? "" : "opacity-60"}`}>
             {renombrar?.id === t.id ? (
               <>
                 <input className={campo} value={renombrar.nombre} onChange={(e) => setRenombrar({ ...renombrar, nombre: e.target.value })} autoFocus />
@@ -263,7 +263,7 @@ function TiposVehiculo() {
               </>
             ) : (
               <>
-                <span className="flex-1 text-xl font-bold">{t.nombre}</span>
+                <span className="flex-1 text-xl font-bold max-sm:basis-full">{t.nombre}</span>
                 <Boton variante="claro" aria-label="Subir" disabled={i === 0} onClick={() => {
                   const otro = tipos[i - 1];
                   cambiar.mutate({ id: t.id, orden: i - 1 });
@@ -318,7 +318,7 @@ function Usuarios() {
   if (usuarios.isLoading) return <Cargando />;
   return (
     <div className="max-w-4xl space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-2xl font-black">Colaboradores y PIN</h2>
         <Boton onClick={() => setForm({ nombre: "", rol: "colaborador", correo: "", contrasena: "", pin: "", activo: true })}>
           + Agregar persona
@@ -327,11 +327,11 @@ function Usuarios() {
       <MensajeError error={usuarios.error} />
       <div className="space-y-2">
         {usuarios.data?.map((u) => (
-          <div key={u.id} className={`flex items-center gap-3 rounded-2xl bg-white p-3 ring-2 ring-stone-200 ${u.activo ? "" : "opacity-60"}`}>
+          <div key={u.id} className={`flex flex-wrap items-center gap-2 rounded-2xl bg-white p-3 ring-2 ring-stone-200 sm:gap-3 ${u.activo ? "" : "opacity-60"}`}>
             <span className="flex size-12 items-center justify-center rounded-full bg-secundario-100 text-xl font-black text-secundario-800">
               {u.nombre.charAt(0).toUpperCase()}
             </span>
-            <div className="flex-1">
+            <div className="min-w-0 flex-1">
               <div className="text-xl font-bold">
                 {u.nombre} {!u.activo && <span className="text-base text-stone-500">(inactivo)</span>}
               </div>
@@ -382,7 +382,7 @@ function EditarUsuario({ inicial, alCerrar, alGuardar }: { inicial: FormUsuario;
 
   return (
     <Modal titulo={nuevo ? "Agregar persona" : `Editar a ${inicial.nombre}`} alCerrar={alCerrar} ancho="max-w-4xl">
-      <div className="grid grid-cols-2 gap-6">
+      <div className="grid gap-6 md:grid-cols-2">
         <div className="space-y-4">
           <label className="block">
             <span className="mb-1 block font-bold">Nombre (como sale en la tablet)</span>

@@ -91,18 +91,18 @@ export function NuevoLavado() {
   const listaExtras = cat.servicios.filter((s) => s.tipo === "extra");
 
   return (
-    <div className="grid h-full grid-cols-[minmax(0,5fr)_minmax(0,6fr)] gap-4 p-4">
+    <div className="grid gap-4 p-3 sm:p-4 lg:h-full lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       {/* Placa */}
       <section className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
-          <h1 className="text-3xl font-black">Nuevo lavado</h1>
+          <h1 className="text-2xl font-black sm:text-3xl">Nuevo lavado</h1>
           <Boton variante="claro" onClick={() => navegar("/")}>
             Cancelar
           </Boton>
         </div>
         <div className="rounded-3xl bg-white p-4 shadow-sm ring-2 ring-stone-200">
           <Etiqueta>Placa</Etiqueta>
-          <div className="flex min-h-20 items-center justify-center rounded-2xl border-4 border-secundario-800 bg-stone-50 font-mono text-5xl font-black tracking-widest">
+          <div className="flex min-h-20 items-center justify-center rounded-2xl border-4 border-secundario-800 bg-stone-50 font-mono text-4xl font-black tracking-widest break-all sm:text-5xl">
             {placa || <span className="text-3xl font-bold tracking-normal text-stone-300">P-123ABC</span>}
           </div>
           {sug && (
@@ -130,10 +130,10 @@ export function NuevoLavado() {
       </section>
 
       {/* Servicio */}
-      <section className="flex min-h-0 flex-col gap-3 overflow-y-auto pb-2">
+      <section className="flex flex-col gap-3 pb-2 lg:min-h-0 lg:overflow-y-auto">
         <div>
           <Etiqueta>Tipo de vehículo</Etiqueta>
-          <div className="grid grid-cols-4 gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {cat.tiposVehiculo.map((t) => (
               <Opcion key={t.id} activa={tipoId === t.id} onClick={() => setTipoId(t.id)}>
                 {t.nombre}
@@ -165,7 +165,7 @@ export function NuevoLavado() {
         {listaExtras.length > 0 && (
           <div>
             <Etiqueta>Extras</Etiqueta>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {listaExtras.map((s) => {
                 const precio = precioDe(s.id);
                 const activa = extras.includes(s.id);
@@ -189,7 +189,7 @@ export function NuevoLavado() {
         )}
         <div>
           <Etiqueta>¿Quién lo lava?</Etiqueta>
-          <div className="grid grid-cols-4 gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
             {lavadores.data?.map((u) => (
               <Opcion key={u.id} activa={lavadorId === u.id} onClick={() => setLavadorId(lavadorId === u.id ? null : u.id)}>
                 {u.nombre}
@@ -198,12 +198,12 @@ export function NuevoLavado() {
           </div>
         </div>
 
-        <div className="mt-auto flex items-center gap-4 rounded-3xl bg-secundario-800 p-4 text-white">
+        <div className="sticky bottom-0 z-10 mt-auto flex flex-wrap items-center gap-3 rounded-3xl bg-secundario-800 p-3 text-white shadow-lg sm:gap-4 sm:p-4 lg:static lg:shadow-none">
           <div className="flex-1">
             <div className="text-secundario-200">Total</div>
-            <div className="tabular text-5xl font-black">{formatoQ(total)}</div>
+            <div className="tabular text-4xl font-black whitespace-nowrap sm:text-5xl">{formatoQ(total)}</div>
           </div>
-          <Boton grande className="min-w-72" disabled={!listo || registrar.isPending} onClick={() => registrar.mutate()}>
+          <Boton grande className="w-full sm:w-auto sm:min-w-72" disabled={!listo || registrar.isPending} onClick={() => registrar.mutate()}>
             {registrar.isPending ? "Guardando…" : "Registrar lavado"}
           </Boton>
         </div>

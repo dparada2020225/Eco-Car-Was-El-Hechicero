@@ -66,7 +66,7 @@ export function DetalleLavado({
           {lavado.anuladoEn && ` el ${fechaHoraGuatemala(lavado.anuladoEn)}`}. Motivo: {lavado.anuladoMotivo}
         </div>
       )}
-      <div className="grid grid-cols-2 gap-x-8">
+      <div className="grid gap-x-8 md:grid-cols-2">
         <div>
           {fila("Estado", NOMBRE_ESTADO[lavado.estado])}
           {fila("Vehículo", lavado.tipoVehiculoNombre)}

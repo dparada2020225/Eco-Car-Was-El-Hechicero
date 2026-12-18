@@ -70,13 +70,13 @@ export function Entrar() {
   }
 
   return (
-    <div className="flex h-full bg-gradient-to-br from-secundario-900 via-secundario-800 to-primario-800">
-      <section className="flex w-1/2 flex-col p-6">
-        <div className="mb-6 flex items-center gap-4 text-white">
-          <img src={publico("logo.svg")} alt="" className="size-16 rounded-2xl bg-white p-1.5" />
-          <div>
-            <h1 className="text-3xl font-black">Eco Car Wash El Hechicero</h1>
-            <p className="text-lg text-secundario-200">¿Quién está en turno? Toca tu nombre.</p>
+    <div className="flex min-h-full flex-col bg-gradient-to-br from-secundario-900 via-secundario-800 to-primario-800 md:h-full md:flex-row">
+      <section className={`flex flex-col p-4 sm:p-6 md:w-1/2 ${elegido ? "max-md:hidden" : ""}`}>
+        <div className="mb-4 flex items-center gap-3 text-white sm:mb-6 sm:gap-4">
+          <img src={publico("logo.svg")} alt="" className="size-14 shrink-0 rounded-2xl bg-white p-1 sm:size-16 sm:p-1.5" />
+          <div className="min-w-0">
+            <h1 className="text-2xl font-black sm:text-3xl">Eco Car Wash El Hechicero</h1>
+            <p className="text-base text-secundario-200 sm:text-lg">¿Quién está en turno? Toca tu nombre.</p>
             {infoDemo() && (
               <p className="text-sm text-amber-200">
                 Demo: PIN del dueño {infoDemo()!.pinDueno} · {infoDemo()!.colaboradores.map((c) => `${c.nombre} ${c.pin}`).join(" · ")}
@@ -87,13 +87,13 @@ export function Entrar() {
         {usuarios.isLoading ? (
           <Cargando />
         ) : (
-          <div className="grid flex-1 auto-rows-min grid-cols-2 gap-3 overflow-y-auto p-1 pb-4">
+          <div className="grid flex-1 auto-rows-min grid-cols-1 gap-3 p-1 pb-4 sm:grid-cols-2 md:grid-cols-1 md:overflow-y-auto xl:grid-cols-2">
             {usuarios.data?.map((u) => (
               <button
                 key={u.id}
                 type="button"
                 onClick={() => elegir(u)}
-                className={`presionable flex min-h-20 items-center gap-3 rounded-3xl px-5 text-left text-2xl font-extrabold shadow-md ${
+                className={`presionable flex min-h-16 items-center gap-3 rounded-3xl px-4 text-left text-xl font-extrabold shadow-md sm:min-h-20 sm:px-5 sm:text-2xl ${
                   elegido?.id === u.id ? "bg-primario-500 text-white ring-4 ring-white" : "bg-white text-stone-800"
                 }`}
               >
@@ -117,12 +117,19 @@ export function Entrar() {
         )}
       </section>
 
-      <section className="flex w-1/2 items-center justify-center p-6">
-        <div className="w-full max-w-sm rounded-3xl bg-stone-50 p-6 shadow-2xl">
+      <section className={`flex items-center justify-center p-4 sm:p-6 md:w-1/2 md:overflow-y-auto ${elegido ? "" : "max-md:hidden"}`}>
+        <div className="w-full max-w-sm rounded-3xl bg-stone-50 p-5 shadow-2xl sm:p-6">
           {!elegido ? (
             <p className="py-24 text-center text-2xl font-bold text-stone-500">← Primero toca tu nombre</p>
           ) : (
             <div className="space-y-4">
+              <button
+                type="button"
+                onClick={() => setElegido(null)}
+                className="presionable min-h-12 rounded-xl px-2 text-lg font-bold text-primario-700 md:hidden"
+              >
+                ← Cambiar de persona
+              </button>
               <div className="text-center">
                 <div className="text-lg text-stone-500">PIN de</div>
                 <div className="text-3xl font-black">{elegido.nombre}</div>

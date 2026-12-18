@@ -71,16 +71,16 @@ export function Modal({
     return () => window.removeEventListener("keydown", tecla);
   }, [alCerrar]);
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-stone-950/50 p-4" onClick={alCerrar}>
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-stone-950/50 sm:p-4" onClick={alCerrar}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label={titulo}
-        className={`flex max-h-[95vh] w-full ${ancho} flex-col overflow-hidden rounded-3xl bg-stone-50 shadow-2xl`}
+        className={`flex h-full w-full flex-col overflow-hidden bg-stone-50 shadow-2xl sm:h-auto sm:max-h-[95vh] sm:rounded-3xl ${ancho}`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-4 border-b border-stone-200 px-6 py-3">
-          <h2 className="text-2xl font-extrabold">{titulo}</h2>
+        <div className="flex items-center justify-between gap-4 border-b border-stone-200 px-4 py-2 sm:px-6 sm:py-3 [padding-top:max(0.5rem,env(safe-area-inset-top))]">
+          <h2 className="truncate text-xl font-extrabold sm:text-2xl">{titulo}</h2>
           <button
             type="button"
             onClick={alCerrar}
@@ -90,7 +90,7 @@ export function Modal({
             ×
           </button>
         </div>
-        <div className="overflow-y-auto p-6">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">{children}</div>
       </div>
     </div>
   );

@@ -39,51 +39,51 @@ export function Historial() {
   const totalValido = lista.filter((l) => !l.anulado).reduce((s, l) => s + l.totalCentavos, 0);
 
   return (
-    <div className="space-y-4 p-4">
-      <h1 className="text-3xl font-black">Historial</h1>
+    <div className="space-y-4 p-3 sm:p-4">
+      <h1 className="text-2xl font-black sm:text-3xl">Historial</h1>
       <form
-        className="flex flex-wrap items-end gap-3 rounded-3xl bg-white p-4 shadow-sm ring-2 ring-stone-200"
+        className="flex flex-wrap items-end gap-3 rounded-3xl bg-white p-3 shadow-sm ring-2 ring-stone-200 sm:p-4"
         onSubmit={(e) => {
           e.preventDefault();
           buscar();
         }}
       >
-        <label className="block">
+        <label className="block w-full sm:w-auto">
           <span className="mb-1 block font-bold text-stone-600">Placa</span>
           <input
             value={placa}
             onChange={(e) => setPlaca(e.target.value.toUpperCase())}
             placeholder="P123ABC"
             autoCapitalize="characters"
-            className="min-h-14 w-56 rounded-2xl border-2 border-stone-300 px-4 font-mono text-2xl font-bold focus:border-primario-500 focus:outline-none"
+            className="min-h-14 w-full rounded-2xl border-2 sm:w-56 border-stone-300 px-4 font-mono text-2xl font-bold focus:border-primario-500 focus:outline-none"
           />
         </label>
-        <label className="block">
+        <label className="block flex-1 sm:flex-none">
           <span className="mb-1 block font-bold text-stone-600">Fecha</span>
           <input
             type="date"
             value={dia}
             max={diaGuatemala()}
             onChange={(e) => setDia(e.target.value)}
-            className="min-h-14 rounded-2xl border-2 border-stone-300 px-4 text-xl focus:border-primario-500 focus:outline-none"
+            className="min-h-14 w-full rounded-2xl border-2 border-stone-300 px-4 text-xl focus:border-primario-500 focus:outline-none"
           />
         </label>
         <Boton variante="claro" onClick={() => setDia("")} disabled={!dia}>
           Cualquier fecha
         </Boton>
-        <div className="flex gap-2">
+        <div className="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto">
           {(["incluir", "excluir", "solo"] as const).map((a) => (
-            <Opcion key={a} activa={anulados === a} onClick={() => { setAnulados(a); buscar({ anulados: a }); }} className="min-h-14 text-base">
+            <Opcion key={a} activa={anulados === a} onClick={() => { setAnulados(a); buscar({ anulados: a }); }} className="min-h-14 px-2 text-sm sm:px-4 sm:text-base">
               {a === "incluir" ? "Todos" : a === "excluir" ? "Sin anulados" : "Solo anulados"}
             </Opcion>
           ))}
         </div>
-        <Boton type="submit" grande className="ml-auto">
+        <Boton type="submit" grande className="w-full sm:ml-auto sm:w-auto">
           🔍 Buscar
         </Boton>
       </form>
 
-      <div className="text-lg text-stone-600">
+      <div className="text-base text-stone-600 sm:text-lg">
         {busqueda.dia ? diaLargo(busqueda.dia) : "Todas las fechas"}
         {busqueda.placa && <> · placa con “{busqueda.placa}”</>} · {lista.length} lavado{lista.length === 1 ? "" : "s"}
         {lista.length > 0 && <> · <b className="tabular">{formatoQ(totalValido)}</b> sin contar anulados</>}
@@ -93,7 +93,45 @@ export function Historial() {
       {historial.isLoading && <Cargando />}
       <MensajeError error={historial.error} />
 
-      <div className="overflow-hidden rounded-3xl bg-white shadow-sm ring-2 ring-stone-200">
+      {/* Teléfono: tarjetas */}
+      <div className="space-y-2 md:hidden">
+        {lista.map((l) => (
+          <button
+            key={l.id}
+            type="button"
+            onClick={() => setDetalle(l)}
+            className={`presionable block w-full rounded-2xl bg-white p-3 text-left shadow-sm ring-2 ring-stone-200 ${l.anulado ? "bg-red-50 text-stone-500" : ""}`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className={`font-mono text-xl font-black ${l.anulado ? "line-through" : ""}`}>{l.placa}</span>
+              <span className="tabular text-lg font-black whitespace-nowrap">{formatoQ(l.totalCentavos)}</span>
+            </div>
+            <div className="text-sm text-stone-600">
+              {l.tipoVehiculoNombre} · {l.items.map((i) => i.nombre).join(" + ")}
+            </div>
+            <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 text-sm text-stone-500">
+              <span>
+                {!busqueda.dia && `${l.dia} · `}
+                {horaGuatemala(l.creadoEn)} · 🧽 {l.lavadorNombre ?? "—"}
+              </span>
+              {l.anulado ? (
+                <span className="rounded-full bg-red-100 px-2 font-bold text-red-700">Anulado</span>
+              ) : (
+                <span className="font-bold">
+                  {NOMBRE_ESTADO[l.estado]}
+                  {l.metodoPago && ` · ${NOMBRE_METODO[l.metodoPago]}`}
+                </span>
+              )}
+            </div>
+          </button>
+        ))}
+        {!historial.isLoading && lista.length === 0 && (
+          <p className="rounded-2xl bg-white p-8 text-center text-stone-400 ring-2 ring-stone-200">No hay lavados con esa búsqueda.</p>
+        )}
+      </div>
+
+      {/* Tablet y PC: tabla */}
+      <div className="hidden overflow-x-auto rounded-3xl bg-white shadow-sm ring-2 ring-stone-200 md:block">
         <table className="w-full text-left text-lg">
           <thead className="bg-stone-100 text-sm tracking-wider text-stone-500 uppercase">
             <tr>
