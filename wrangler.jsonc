@@ -20,7 +20,7 @@
     {
       "binding": "DB",
       "database_name": "car-wash",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "81c21cbf-c0fc-402b-a34c-2d9ecfc8ac58",
       "migrations_dir": "drizzle"
     }
   ],
