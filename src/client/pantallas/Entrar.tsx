@@ -6,6 +6,7 @@ import { useAcceso } from "../sesion";
 import type { UsuarioEntrada } from "../tipos";
 import { Boton, Cargando, MensajeError } from "../componentes/ui";
 import { TecladoNumerico } from "../componentes/Teclados";
+import { IconoAnterior, IconoCandado } from "../componentes/Iconos";
 import { infoDemo, publico } from "../demo";
 
 function useAhora(cadaMs = 1000) {
@@ -32,6 +33,8 @@ export function Entrar() {
   const [elegido, setElegido] = useState<UsuarioEntrada | null>(null);
   const [pin, setPin] = useState("");
   const [bloqueadoHasta, setBloqueadoHasta] = useState<number | null>(null);
+  // Cada PIN equivocado sacude los puntos una vez (aviso que se siente sin leer)
+  const [fallos, setFallos] = useState(0);
 
   const usuarios = useQuery({
     queryKey: ["usuarios-entrada"],
@@ -49,6 +52,7 @@ export function Entrar() {
     },
     onError: (e) => {
       setPin("");
+      setFallos((n) => n + 1);
       if (e instanceof ErrorApi && typeof e.datos.bloqueadoHasta === "number") {
         setBloqueadoHasta(e.datos.bloqueadoHasta);
         usuarios.refetch();
@@ -105,7 +109,11 @@ export function Entrar() {
                   {u.nombre.trim().charAt(0).toUpperCase()}
                 </span>
                 <span className="truncate">{u.nombre}</span>
-                {u.bloqueadoHasta && u.bloqueadoHasta > ahora && <span className="ml-auto text-xl">🔒</span>}
+                {u.bloqueadoHasta && u.bloqueadoHasta > ahora && (
+                  <span className="ml-auto" aria-label="Bloqueado">
+                    <IconoCandado tam={24} />
+                  </span>
+                )}
               </button>
             ))}
             {usuarios.data?.length === 0 && (
@@ -120,21 +128,32 @@ export function Entrar() {
       <section className={`flex items-center justify-center p-4 sm:p-6 md:w-1/2 md:overflow-y-auto ${elegido ? "" : "max-md:hidden"}`}>
         <div className="w-full max-w-sm rounded-3xl bg-stone-50 p-5 shadow-2xl sm:p-6">
           {!elegido ? (
-            <p className="py-24 text-center text-2xl font-bold text-stone-500">← Primero toca tu nombre</p>
+            <div className="flex flex-col items-center gap-3 py-16 text-center text-stone-600">
+              <span className="flex size-14 items-center justify-center rounded-full bg-secundario-100 text-secundario-800">
+                <IconoCandado tam={28} />
+              </span>
+              <p className="text-2xl font-bold text-stone-800">Toca tu nombre</p>
+              <p className="text-lg">y aquí escribes tu PIN.</p>
+            </div>
           ) : (
             <div className="space-y-4">
               <button
                 type="button"
                 onClick={() => setElegido(null)}
-                className="presionable min-h-12 rounded-xl px-2 text-lg font-bold text-primario-700 md:hidden"
+                className="presionable flex min-h-12 items-center gap-1 rounded-xl px-2 text-lg font-bold text-primario-700 md:hidden"
               >
-                ← Cambiar de persona
+                <IconoAnterior tam={20} />
+                Cambiar de persona
               </button>
               <div className="text-center">
-                <div className="text-lg text-stone-500">PIN de</div>
+                <div className="text-lg text-stone-600">PIN de</div>
                 <div className="text-3xl font-black">{elegido.nombre}</div>
               </div>
-              <div className="flex h-14 items-center justify-center gap-3" aria-label={`${pin.length} dígitos`}>
+              <div
+                key={fallos}
+                className={`flex h-14 items-center justify-center gap-3 ${fallos > 0 ? "sacudida" : ""}`}
+                aria-label={`${pin.length} dígitos`}
+              >
                 {Array.from({ length: 6 }, (_, i) => (
                   <span
                     key={i}
@@ -146,7 +165,8 @@ export function Entrar() {
               </div>
               {bloqueo ? (
                 <p className="rounded-2xl bg-amber-50 p-4 text-center text-lg font-bold text-amber-800 ring-2 ring-amber-200">
-                  🔒 Bloqueado por intentos fallidos.
+                  <IconoCandado className="mr-1 inline-block -translate-y-0.5" />
+                  Bloqueado por intentos fallidos.
                   <br />
                   Espera {restante(bloqueo, ahora)} o pide al dueño que te desbloquee.
                 </p>

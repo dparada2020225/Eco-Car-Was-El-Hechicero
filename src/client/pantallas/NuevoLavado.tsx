@@ -7,6 +7,7 @@ import type { Catalogo, Sugerencia, UsuarioEntrada } from "../tipos";
 import { formatoQ } from "../../shared/dinero";
 import { normalizarPlaca } from "../../shared/placa";
 import { Boton, Cargando, Etiqueta, MensajeError, Opcion } from "../componentes/ui";
+import { IconoCheck, IconoMas, IconoRepetir } from "../componentes/Iconos";
 import { TecladoPlaca } from "../componentes/Teclados";
 
 function usePlacaDiferida(placa: string, ms = 400) {
@@ -103,12 +104,13 @@ export function NuevoLavado() {
         <div className="rounded-3xl bg-white p-4 shadow-sm ring-2 ring-stone-200">
           <Etiqueta>Placa</Etiqueta>
           <div className="flex min-h-20 items-center justify-center rounded-2xl border-4 border-secundario-800 bg-stone-50 font-mono text-4xl font-black tracking-widest break-all sm:text-5xl">
-            {placa || <span className="text-3xl font-bold tracking-normal text-stone-300">P-123ABC</span>}
+            {placa || <span className="font-sans text-2xl font-bold tracking-normal text-stone-500">Ej. P-123ABC</span>}
           </div>
           {sug && (
             <div className="mt-3 rounded-2xl bg-secundario-50 p-3 ring-2 ring-secundario-200">
               <div className="font-bold text-secundario-900">
-                ✨ Ya vino {sug.visitas} {sug.visitas === 1 ? "vez" : "veces"}. Último: {sug.tipoVehiculoNombre} ·{" "}
+                <IconoRepetir className="mr-1.5 inline-block -translate-y-0.5" />
+                Ya vino {sug.visitas} {sug.visitas === 1 ? "vez" : "veces"}. Último: {sug.tipoVehiculoNombre} ·{" "}
                 {sug.nombres.join(" + ")} ({formatoQ(sug.totalCentavos)})
               </div>
               {sugerenciaUsada === sug.placa ? (
@@ -176,8 +178,10 @@ export function NuevoLavado() {
                     disabled={!tipoId || precio === undefined}
                     onClick={() => setExtras((xs) => (activa ? xs.filter((x) => x !== s.id) : [...xs, s.id]))}
                   >
-                    {activa ? "✓ " : "+ "}
-                    {s.nombre}
+                    <span className="flex items-center gap-1">
+                      {activa ? <IconoCheck /> : <IconoMas tam={18} />}
+                      {s.nombre}
+                    </span>
                     <span className="tabular text-base font-semibold opacity-80">
                       {precio !== undefined ? formatoQ(precio) : tipoId ? "No aplica" : "—"}
                     </span>

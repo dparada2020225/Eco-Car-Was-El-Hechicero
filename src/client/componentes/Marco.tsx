@@ -14,7 +14,7 @@ const enlace = ({ isActive }: { isActive: boolean }) =>
 
 const enlaceMovil = ({ isActive }: { isActive: boolean }) =>
   `flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-bold ${
-    isActive ? "text-primario-700" : "text-stone-500"
+    isActive ? "text-primario-700" : "text-stone-600"
   }`;
 
 /**

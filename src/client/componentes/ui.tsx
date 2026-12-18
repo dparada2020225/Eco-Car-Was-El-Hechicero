@@ -1,4 +1,5 @@
 import { useEffect, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { IconoCerrar } from "./Iconos";
 
 type Variante = "primario" | "secundario" | "claro" | "peligro" | "fantasma";
 
@@ -71,12 +72,12 @@ export function Modal({
     return () => window.removeEventListener("keydown", tecla);
   }, [alCerrar]);
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-stone-950/50 sm:p-4" onClick={alCerrar}>
+    <div className="fondo-modal fixed inset-0 z-40 flex items-center justify-center bg-stone-950/50 sm:p-4" onClick={alCerrar}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label={titulo}
-        className={`flex h-full w-full flex-col overflow-hidden bg-stone-50 shadow-2xl sm:h-auto sm:max-h-[95vh] sm:rounded-3xl ${ancho}`}
+        className={`panel-modal flex h-full w-full flex-col overflow-hidden bg-stone-50 shadow-2xl sm:h-auto sm:max-h-[95vh] sm:rounded-3xl ${ancho}`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-4 border-b border-stone-200 px-4 py-2 sm:px-6 sm:py-3 [padding-top:max(0.5rem,env(safe-area-inset-top))]">
@@ -84,10 +85,10 @@ export function Modal({
           <button
             type="button"
             onClick={alCerrar}
-            className="presionable flex size-12 items-center justify-center rounded-full text-3xl text-stone-500 hover:bg-stone-200"
+            className="presionable flex size-12 shrink-0 items-center justify-center rounded-full text-stone-600 hover:bg-stone-200"
             aria-label="Cerrar"
           >
-            ×
+            <IconoCerrar tam={26} />
           </button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">{children}</div>
@@ -105,6 +106,11 @@ export function Cargando({ texto = "Cargando…" }: { texto?: string }) {
   );
 }
 
+/** Bloques grises con la forma del contenido mientras carga (en vez de un spinner en medio). */
+export function Esqueleto({ className = "" }: { className?: string }) {
+  return <div aria-hidden className={`animate-pulse rounded-2xl bg-stone-200/80 ${className}`} />;
+}
+
 export function MensajeError({ error }: { error: unknown }) {
   if (!error) return null;
   return (
@@ -115,5 +121,5 @@ export function MensajeError({ error }: { error: unknown }) {
 }
 
 export function Etiqueta({ children }: { children: ReactNode }) {
-  return <h3 className="mb-2 text-sm font-extrabold tracking-wider text-stone-500 uppercase">{children}</h3>;
+  return <h3 className="mb-2 text-base font-extrabold text-stone-700">{children}</h3>;
 }

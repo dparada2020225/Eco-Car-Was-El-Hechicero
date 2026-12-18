@@ -7,6 +7,8 @@ import { diaGuatemala, diaLargo, horaGuatemala } from "../../shared/fechas";
 import { NOMBRE_ESTADO, NOMBRE_METODO } from "../../shared/estados";
 import { normalizarPlaca } from "../../shared/placa";
 import { Boton, Cargando, MensajeError, Opcion } from "../componentes/ui";
+import { IconoBuscar, IconoPersona } from "../componentes/Iconos";
+import { cuenta } from "../texto";
 import { DetalleLavado } from "../componentes/DetalleLavado";
 import { Cobrar } from "../componentes/Cobrar";
 
@@ -79,13 +81,14 @@ export function Historial() {
           ))}
         </div>
         <Boton type="submit" grande className="w-full sm:ml-auto sm:w-auto">
-          🔍 Buscar
+          <IconoBuscar />
+          Buscar
         </Boton>
       </form>
 
       <div className="text-base text-stone-600 sm:text-lg">
         {busqueda.dia ? diaLargo(busqueda.dia) : "Todas las fechas"}
-        {busqueda.placa && <> · placa con “{busqueda.placa}”</>} · {lista.length} lavado{lista.length === 1 ? "" : "s"}
+        {busqueda.placa && <> · placa con “{busqueda.placa}”</>} · {cuenta(lista.length, "lavado", "lavados")}
         {lista.length > 0 && <> · <b className="tabular">{formatoQ(totalValido)}</b> sin contar anulados</>}
         {lista.length === 200 && " (se muestran los 200 más recientes)"}
       </div>
@@ -109,10 +112,12 @@ export function Historial() {
             <div className="text-sm text-stone-600">
               {l.tipoVehiculoNombre} · {l.items.map((i) => i.nombre).join(" + ")}
             </div>
-            <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 text-sm text-stone-500">
-              <span>
+            <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 text-sm text-stone-600">
+              <span className="flex items-center gap-1">
                 {!busqueda.dia && `${l.dia} · `}
-                {horaGuatemala(l.creadoEn)} · 🧽 {l.lavadorNombre ?? "—"}
+                {horaGuatemala(l.creadoEn)} ·
+                <IconoPersona tam={15} />
+                {l.lavadorNombre ?? "—"}
               </span>
               {l.anulado ? (
                 <span className="rounded-full bg-red-100 px-2 font-bold text-red-700">Anulado</span>
@@ -126,14 +131,16 @@ export function Historial() {
           </button>
         ))}
         {!historial.isLoading && lista.length === 0 && (
-          <p className="rounded-2xl bg-white p-8 text-center text-stone-400 ring-2 ring-stone-200">No hay lavados con esa búsqueda.</p>
+          <p className="rounded-2xl bg-white p-8 text-center text-stone-600 ring-2 ring-stone-200">
+            No hay lavados con esa búsqueda. Prueba con otra fecha o con Cualquier fecha.
+          </p>
         )}
       </div>
 
       {/* Tablet y PC: tabla */}
       <div className="hidden overflow-x-auto rounded-3xl bg-white shadow-sm ring-2 ring-stone-200 md:block">
         <table className="w-full text-left text-lg">
-          <thead className="bg-stone-100 text-sm tracking-wider text-stone-500 uppercase">
+          <thead className="bg-stone-100 text-base text-stone-600">
             <tr>
               <th className="px-4 py-3">Hora</th>
               <th className="px-4 py-3">Placa</th>
@@ -148,7 +155,7 @@ export function Historial() {
               <tr
                 key={l.id}
                 onClick={() => setDetalle(l)}
-                className={`cursor-pointer border-t border-stone-100 hover:bg-primario-50 ${l.anulado ? "bg-red-50/60 text-stone-400" : ""}`}
+                className={`cursor-pointer border-t border-stone-100 hover:bg-primario-50 ${l.anulado ? "bg-red-50/60 text-stone-500" : ""}`}
               >
                 <td className="px-4 py-3 whitespace-nowrap">
                   {!busqueda.dia && <span className="block text-sm">{l.dia}</span>}
@@ -165,7 +172,7 @@ export function Historial() {
                   ) : (
                     <>
                       {NOMBRE_ESTADO[l.estado]}
-                      {l.metodoPago && <span className="block text-sm text-stone-500">{NOMBRE_METODO[l.metodoPago]}</span>}
+                      {l.metodoPago && <span className="block text-sm text-stone-600">{NOMBRE_METODO[l.metodoPago]}</span>}
                     </>
                   )}
                 </td>
@@ -174,8 +181,8 @@ export function Historial() {
             ))}
             {!historial.isLoading && lista.length === 0 && (
               <tr>
-                <td colSpan={6} className="p-10 text-center text-stone-400">
-                  No hay lavados con esa búsqueda.
+                <td colSpan={6} className="p-10 text-center text-stone-600">
+                  No hay lavados con esa búsqueda. Prueba con otra fecha o con Cualquier fecha.
                 </td>
               </tr>
             )}

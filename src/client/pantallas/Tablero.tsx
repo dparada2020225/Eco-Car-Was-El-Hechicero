@@ -6,15 +6,40 @@ import type { Lavado, Tablero } from "../tipos";
 import { formatoQ } from "../../shared/dinero";
 import { diaLargo } from "../../shared/fechas";
 import { ESTADOS, NOMBRE_ESTADO, NOMBRE_METODO, siguienteEstado, type EstadoLavado } from "../../shared/estados";
-import { Cargando, MensajeError } from "../componentes/ui";
+import { Esqueleto, MensajeError } from "../componentes/ui";
+import { IconoAviso, IconoMas, IconoOpciones, IconoPersona, IconoReloj } from "../componentes/Iconos";
 import { Cobrar } from "../componentes/Cobrar";
 import { DetalleLavado } from "../componentes/DetalleLavado";
 
-const COLUMNAS: Record<EstadoLavado, { fondo: string; titulo: string; tarjeta: string; accion: string }> = {
-  en_espera: { fondo: "bg-amber-50", titulo: "bg-amber-400 text-amber-950", tarjeta: "ring-amber-300", accion: "Empezar a lavar →" },
-  lavando: { fondo: "bg-agua-100", titulo: "bg-agua-500 text-white", tarjeta: "ring-agua-500/40", accion: "Marcar listo →" },
-  listo: { fondo: "bg-listo-50", titulo: "bg-listo-600 text-white", tarjeta: "ring-listo-300", accion: "Cobrar y entregar →" },
-  entregado: { fondo: "bg-secundario-50", titulo: "bg-secundario-700 text-white", tarjeta: "ring-secundario-200", accion: "Ver detalle" },
+const COLUMNAS: Record<EstadoLavado, { fondo: string; titulo: string; tarjeta: string; accion: string; vacio: string }> = {
+  en_espera: {
+    fondo: "bg-amber-50",
+    titulo: "bg-amber-400 text-amber-950",
+    tarjeta: "ring-amber-300",
+    accion: "Empezar a lavar",
+    vacio: "Nadie esperando. Toca Nuevo lavado para registrar el siguiente carro.",
+  },
+  lavando: {
+    fondo: "bg-agua-100",
+    titulo: "bg-agua-500 text-white",
+    tarjeta: "ring-agua-500/40",
+    accion: "Marcar listo",
+    vacio: "Ningún carro en lavado. Toca uno en espera para empezar.",
+  },
+  listo: {
+    fondo: "bg-listo-50",
+    titulo: "bg-listo-600 text-white",
+    tarjeta: "ring-listo-300",
+    accion: "Cobrar y entregar",
+    vacio: "Aquí llegan los carros terminados, listos para cobrar.",
+  },
+  entregado: {
+    fondo: "bg-secundario-50",
+    titulo: "bg-secundario-700 text-white",
+    tarjeta: "ring-secundario-200",
+    accion: "Ver detalle",
+    vacio: "Los carros cobrados y entregados hoy aparecen aquí.",
+  },
 };
 
 function minutosDesde(fecha: string | null, ahora: number) {
@@ -46,25 +71,34 @@ function Tarjeta({
   const principal = lavado.items.find((i) => i.tipo === "principal");
   const extras = lavado.items.filter((i) => i.tipo === "extra");
   return (
-    <div className={`relative rounded-2xl bg-white shadow-sm ring-2 ${col.tarjeta} ${ocupada ? "opacity-60" : ""}`}>
+    <div className={`aparece relative rounded-2xl bg-white shadow-sm ring-2 ${col.tarjeta} ${ocupada ? "opacity-60" : ""}`}>
       <button type="button" onClick={alTocar} disabled={ocupada} className="presionable block w-full p-3 text-left">
         <div className="flex min-h-10 items-center pr-12">
           <span className="truncate font-mono text-2xl font-black tracking-wide">{lavado.placa}</span>
         </div>
         {lavado.estado !== "entregado" && lavado.dia !== hoy && (
-          <div className="mb-1 inline-block rounded-lg bg-amber-100 px-2 text-sm font-bold text-amber-800">⚠ Es de un día anterior</div>
+          <div className="mb-1 inline-flex items-center gap-1 rounded-lg bg-amber-100 px-2 text-sm font-bold text-amber-800">
+            <IconoAviso tam={15} />
+            Es de un día anterior
+          </div>
         )}
         <div className="text-base font-bold text-stone-600">
           {lavado.tipoVehiculoNombre} · {principal?.nombre ?? "Solo extras"}
         </div>
         {extras.length > 0 && <div className="text-sm text-stone-600">+ {extras.map((e) => e.nombre).join(", ")}</div>}
-        <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 text-sm text-stone-500">
-          <span className="truncate">🧽 {lavado.lavadorNombre ?? "Sin lavador"}</span>
-          <span className="whitespace-nowrap">⏱ {minutosDesde(desde, ahora)}</span>
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 text-sm text-stone-600">
+          <span className="flex min-w-0 items-center gap-1">
+            <IconoPersona tam={15} />
+            <span className="truncate">{lavado.lavadorNombre ?? "Sin lavador"}</span>
+          </span>
+          <span className="tabular flex items-center gap-1 whitespace-nowrap">
+            <IconoReloj tam={15} />
+            {minutosDesde(desde, ahora)}
+          </span>
         </div>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2">
           <span className="tabular text-xl font-black whitespace-nowrap">{formatoQ(lavado.totalCentavos)}</span>
-          <span className="text-sm font-extrabold whitespace-nowrap text-stone-500">
+          <span className="text-sm font-extrabold whitespace-nowrap text-stone-600">
             {lavado.estado === "entregado" && lavado.metodoPago ? NOMBRE_METODO[lavado.metodoPago] : col.accion}
           </span>
         </div>
@@ -73,9 +107,9 @@ function Tarjeta({
         type="button"
         onClick={alDetalle}
         aria-label={`Detalle de ${lavado.placa}`}
-        className="presionable absolute top-1.5 right-1.5 flex size-12 items-center justify-center rounded-xl bg-stone-100 text-2xl font-black text-stone-600"
+        className="presionable absolute top-1.5 right-1.5 flex size-12 items-center justify-center rounded-xl bg-stone-100 text-stone-600 hover:bg-stone-200"
       >
-        ⋯
+        <IconoOpciones />
       </button>
     </div>
   );
@@ -145,8 +179,8 @@ export function TableroDelDia() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
         <div className="flex flex-1 flex-wrap items-center gap-x-6 gap-y-2 rounded-3xl bg-white px-4 py-2 shadow-sm ring-2 ring-stone-200 sm:px-5">
           <div>
-            <div className="text-sm font-bold text-stone-500">{datos ? diaLargo(datos.dia) : "Hoy"}</div>
-            <div className="text-sm text-stone-500">Total del día</div>
+            <div className="text-sm font-bold text-stone-600">{datos ? diaLargo(datos.dia) : "Hoy"}</div>
+            <div className="text-sm text-stone-600">Total del día</div>
             <div className="tabular text-3xl leading-none font-black whitespace-nowrap text-secundario-900 sm:text-4xl">
               {datos ? formatoQ(datos.totales.totalCentavos) : "—"}
             </div>
@@ -154,15 +188,15 @@ export function TableroDelDia() {
           {datos && (
             <div className="flex gap-4 text-base sm:gap-6 sm:text-lg">
               <div>
-                <div className="text-sm text-stone-500">Cobrado</div>
+                <div className="text-sm text-stone-600">Cobrado</div>
                 <div className="tabular font-extrabold whitespace-nowrap text-listo-700">{formatoQ(datos.totales.cobradoCentavos)}</div>
               </div>
               <div>
-                <div className="text-sm text-stone-500">Por cobrar</div>
+                <div className="text-sm text-stone-600">Por cobrar</div>
                 <div className="tabular font-extrabold whitespace-nowrap text-amber-700">{formatoQ(datos.totales.porCobrarCentavos)}</div>
               </div>
               <div>
-                <div className="text-sm text-stone-500">Vehículos</div>
+                <div className="text-sm text-stone-600">Vehículos</div>
                 <div className="tabular font-extrabold">{datos.totales.numLavados}</div>
               </div>
             </div>
@@ -171,13 +205,24 @@ export function TableroDelDia() {
         </div>
         <Link
           to="/nuevo"
-          className="presionable flex min-h-16 items-center justify-center rounded-3xl bg-primario-600 px-6 text-2xl font-black whitespace-nowrap text-white shadow-md hover:bg-primario-700 sm:min-h-20 sm:px-8 lg:text-3xl"
+          className="presionable flex min-h-16 items-center justify-center gap-2 rounded-3xl bg-primario-600 px-6 text-2xl font-black whitespace-nowrap text-white shadow-md hover:bg-primario-700 sm:min-h-20 sm:px-8 lg:text-3xl"
         >
-          + Nuevo lavado
+          <IconoMas tam={30} strokeWidth={2.75} />
+          Nuevo lavado
         </Link>
       </div>
 
-      {tablero.isLoading && <Cargando />}
+      {tablero.isLoading && (
+        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4" aria-label="Cargando el tablero">
+          {ESTADOS.map((e) => (
+            <div key={e} className={`space-y-2 rounded-3xl p-2 ${COLUMNAS[e].fondo} ${e === "en_espera" ? "" : "max-md:hidden"}`}>
+              <Esqueleto className="h-10 rounded-2xl" />
+              <Esqueleto className="h-32" />
+              <Esqueleto className="h-32 opacity-60" />
+            </div>
+          ))}
+        </div>
+      )}
       {tablero.error && <MensajeError error={tablero.error} />}
 
       {datos && (
@@ -194,7 +239,7 @@ export function TableroDelDia() {
                   role="tab"
                   aria-selected={activa}
                   onClick={() => setColumnaMovil(estado)}
-                  className={`flex min-h-14 flex-col items-center justify-center rounded-xl px-1 text-xs leading-tight font-extrabold ${
+                  className={`presionable flex min-h-14 flex-col items-center justify-center rounded-xl px-1 text-xs leading-tight font-extrabold ${
                     activa ? COLUMNAS[estado].titulo : "text-stone-600"
                   }`}
                 >
@@ -229,7 +274,7 @@ export function TableroDelDia() {
                         alDetalle={() => setDetalle(l)}
                       />
                     ))}
-                    {lista.length === 0 && <p className="p-4 text-center text-stone-400">Nada aquí</p>}
+                    {lista.length === 0 && <p className="mx-auto max-w-64 px-3 py-6 text-center text-base text-stone-600">{col.vacio}</p>}
                   </div>
                 </section>
               );
@@ -253,8 +298,9 @@ export function TableroDelDia() {
       )}
       {aviso && (
         <div
+          key={aviso.texto}
           role="status"
-          className={`fixed bottom-20 left-1/2 z-50 flex w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-3 rounded-2xl px-4 py-2 text-lg font-bold text-white shadow-xl sm:px-6 sm:py-3 sm:text-xl md:bottom-6 ${
+          className={`aviso fixed inset-x-3 bottom-20 z-50 mx-auto flex w-max max-w-[calc(100vw-1.5rem)] items-center gap-3 rounded-2xl px-4 py-2 text-lg font-bold text-white shadow-[0_8px_24px_-6px_rgb(0_0_0/0.35)] sm:px-6 sm:py-3 sm:text-xl md:bottom-6 ${
             aviso.tipo === "ok" ? "bg-primario-700" : "bg-red-600"
           }`}
         >

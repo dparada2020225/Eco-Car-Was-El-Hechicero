@@ -1,4 +1,5 @@
 import { PREFIJOS_PLACA } from "../../shared/placa";
+import { IconoBorrar } from "./Iconos";
 
 const tecla =
   "presionable flex min-h-14 items-center justify-center rounded-2xl bg-white text-2xl font-bold text-stone-800 shadow-sm ring-2 ring-stone-200 active:bg-stone-100";
@@ -21,7 +22,7 @@ export function TecladoNumerico({
   return (
     <div className="grid grid-cols-3 gap-2.5">
       {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((n) => (
-        <button key={n} type="button" className={`${tecla} ${alto}`} onClick={() => alTocar(n)}>
+        <button key={n} type="button" className={`${tecla} ${alto} tabular`} onClick={() => alTocar(n)}>
           {n}
         </button>
       ))}
@@ -30,7 +31,7 @@ export function TecladoNumerico({
           .
         </button>
       ) : alLimpiar ? (
-        <button type="button" className={`${tecla} ${alto} text-base text-stone-500`} onClick={alLimpiar}>
+        <button type="button" className={`${tecla} ${alto} text-base text-stone-600`} onClick={alLimpiar}>
           Borrar todo
         </button>
       ) : (
@@ -39,8 +40,8 @@ export function TecladoNumerico({
       <button type="button" className={`${tecla} ${alto}`} onClick={() => alTocar("0")}>
         0
       </button>
-      <button type="button" className={`${tecla} ${alto}`} onClick={alBorrar} aria-label="Borrar">
-        ⌫
+      <button type="button" className={`${tecla} ${alto} text-stone-700`} onClick={alBorrar} aria-label="Borrar">
+        <IconoBorrar tam={28} />
       </button>
     </div>
   );
@@ -99,7 +100,7 @@ export function TecladoPlaca({
                 className="presionable flex min-h-12 min-w-0 flex-[1.5] items-center justify-center rounded-lg bg-stone-200 text-xl font-bold sm:rounded-xl"
                 aria-label="Borrar"
               >
-                ⌫
+                <IconoBorrar />
               </button>
               <button
                 type="button"

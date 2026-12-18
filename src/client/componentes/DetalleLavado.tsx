@@ -7,6 +7,7 @@ import { formatoQ } from "../../shared/dinero";
 import { fechaHoraGuatemala, horaGuatemala } from "../../shared/fechas";
 import { estadoAnterior, NOMBRE_ESTADO, NOMBRE_METODO } from "../../shared/estados";
 import { Boton, MensajeError, Modal } from "./ui";
+import { IconoEfectivo } from "./Iconos";
 
 export function DetalleLavado({
   lavado,
@@ -93,7 +94,10 @@ export function DetalleLavado({
               ↩ Regresar a «{NOMBRE_ESTADO[anterior]}»
             </Boton>
           )}
-          {lavado.estado !== "entregado" && alCobrar && <Boton onClick={alCobrar}>💵 Cobrar y entregar</Boton>}
+          {lavado.estado !== "entregado" && alCobrar && <Boton onClick={alCobrar}>
+              <IconoEfectivo tam={24} />
+              Cobrar y entregar
+            </Boton>}
           {lavado.estado === "entregado" && puedeRevertir && (
             <Boton variante="claro" disabled={revertir.isPending} onClick={() => revertir.mutate()}>
               ↩ Deshacer cobro (regresa a «Listo»)

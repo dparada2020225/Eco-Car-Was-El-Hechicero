@@ -7,13 +7,20 @@ import { diaCorto, diaGuatemala, diaLargo, fechaHoraGuatemala, sumarDias } from 
 import { NOMBRE_ESTADO, NOMBRE_METODO, METODOS } from "../../shared/estados";
 import { Boton, Cargando, Etiqueta, MensajeError, Opcion } from "../componentes/ui";
 import { agregarAMonto, TecladoNumerico } from "../componentes/Teclados";
+import { IconoAnterior, IconoAviso, IconoCheck, IconoSiguiente } from "../componentes/Iconos";
+import { cuenta } from "../texto";
 
 function Diferencia({ centavos }: { centavos: number }) {
-  if (centavos === 0) return <span className="text-listo-700">Cuadra exacto ✓</span>;
+  if (centavos === 0)
+    return (
+      <span className="inline-flex items-center gap-1 text-listo-700">
+        Cuadra exacto <IconoCheck />
+      </span>
+    );
   return centavos < 0 ? (
     <span className="text-red-600">Faltan {formatoQ(-centavos)}</span>
   ) : (
-    <span className="text-amber-600">Sobran {formatoQ(centavos)}</span>
+    <span className="text-amber-700">Sobran {formatoQ(centavos)}</span>
   );
 }
 
@@ -65,13 +72,15 @@ export function CierreDelDia() {
         <>
           <div className="flex items-center gap-2 sm:gap-3">
             <Boton variante="claro" onClick={() => setDia(sumarDias(dia, -1))} aria-label="Día anterior">
-              ←<span className="hidden sm:inline"> Anterior</span>
+              <IconoAnterior />
+              <span className="hidden sm:inline">Anterior</span>
             </Boton>
             <div className="flex-1 text-center text-lg font-extrabold sm:text-2xl md:flex-none md:min-w-80">
               {dia === hoy ? `Hoy · ${diaLargo(dia).toLowerCase()}` : diaLargo(dia)}
             </div>
             <Boton variante="claro" onClick={() => setDia(sumarDias(dia, 1))} disabled={dia >= hoy} aria-label="Día siguiente">
-              <span className="hidden sm:inline">Siguiente </span>→
+              <span className="hidden sm:inline">Siguiente</span>
+              <IconoSiguiente />
             </Boton>
           </div>
 
@@ -82,10 +91,15 @@ export function CierreDelDia() {
             <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
               <div className="space-y-4">
                 {datos.data!.pendientes.length > 0 && (
-                  <div className="rounded-2xl bg-amber-50 p-4 text-base text-amber-900 ring-2 ring-amber-200 sm:text-lg">
-                    ⚠️ Hay {datos.data!.pendientes.length} vehículo(s) de este día sin cobrar:{" "}
-                    {datos.data!.pendientes.map((p) => `${p.placa} (${NOMBRE_ESTADO[p.estado]})`).join(", ")}. No entran en el cierre
-                    hasta que se cobren.
+                  <div className="flex gap-3 rounded-2xl bg-amber-50 p-4 text-base text-amber-900 ring-2 ring-amber-200 sm:text-lg">
+                    <IconoAviso tam={22} className="mt-0.5 shrink-0 text-amber-700" />
+                    <p>
+                      {datos.data!.pendientes.length === 1
+                        ? "Hay 1 vehículo de este día sin cobrar: "
+                        : `Hay ${datos.data!.pendientes.length} vehículos de este día sin cobrar: `}
+                      {datos.data!.pendientes.map((p) => `${p.placa} (${NOMBRE_ESTADO[p.estado]})`).join(", ")}. No entran en el cierre
+                      hasta que se cobren.
+                    </p>
                   </div>
                 )}
                 <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
@@ -93,13 +107,13 @@ export function CierreDelDia() {
                     <div className="text-secundario-200">Total cobrado</div>
                     <div className="tabular text-2xl font-black whitespace-nowrap sm:text-3xl">{formatoQ(r.totalCentavos)}</div>
                     <div className="text-secundario-200">
-                      {r.numLavados} lavado{r.numLavados === 1 ? "" : "s"}
-                      {r.numAnulados > 0 && ` · ${r.numAnulados} anulado(s)`}
+                      {cuenta(r.numLavados, "lavado", "lavados")}
+                      {r.numAnulados > 0 && ` · ${cuenta(r.numAnulados, "anulado", "anulados")}`}
                     </div>
                   </div>
                   {METODOS.map((m) => (
                     <div key={m} className="rounded-3xl bg-white p-4 ring-2 ring-stone-200">
-                      <div className="text-stone-500">{NOMBRE_METODO[m]}</div>
+                      <div className="text-stone-600">{NOMBRE_METODO[m]}</div>
                       <div className="tabular text-2xl font-black whitespace-nowrap sm:text-3xl">{formatoQ(r.porMetodo[m])}</div>
                     </div>
                   ))}
@@ -112,13 +126,13 @@ export function CierreDelDia() {
                       {r.porLavador.map((l) => (
                         <tr key={String(l.lavadorId)} className="border-t border-stone-100">
                           <td className="py-2 font-bold">{l.nombre}</td>
-                          <td className="py-2 text-stone-500">{l.numLavados} lavado{l.numLavados === 1 ? "" : "s"}</td>
+                          <td className="py-2 text-stone-600">{cuenta(l.numLavados, "lavado", "lavados")}</td>
                           <td className="tabular py-2 text-right font-extrabold">{formatoQ(l.totalCentavos)}</td>
                         </tr>
                       ))}
                       {r.porLavador.length === 0 && (
                         <tr>
-                          <td className="py-4 text-stone-400">No hay lavados cobrados este día.</td>
+                          <td className="py-4 text-stone-600">Todavía no hay lavados cobrados este día.</td>
                         </tr>
                       )}
                     </tbody>
@@ -127,7 +141,8 @@ export function CierreDelDia() {
 
                 {datos.data!.cierre && (
                   <p className="rounded-2xl bg-primario-50 p-4 text-base text-primario-900 ring-2 ring-primario-200 sm:text-lg">
-                    ✓ Cerrado por {datos.data!.cierre.cerradoPorNombre ?? "—"} el {fechaHoraGuatemala(datos.data!.cierre.creadoEn)}. Contó{" "}
+                    <IconoCheck className="mr-1 inline-block -translate-y-px" />
+                    Cerrado por {datos.data!.cierre.cerradoPorNombre ?? "—"} el {fechaHoraGuatemala(datos.data!.cierre.creadoEn)}. Contó{" "}
                     {formatoQ(datos.data!.cierre.efectivoContadoCentavos)} · <Diferencia centavos={datos.data!.cierre.diferenciaCentavos} />.
                     Si cobraron algo después, puedes rehacer el cierre.
                   </p>
@@ -136,11 +151,11 @@ export function CierreDelDia() {
 
               <div className="space-y-3 rounded-3xl bg-white p-4 ring-2 ring-stone-200">
                 <div className="flex justify-between text-lg">
-                  <span className="text-stone-500">Efectivo esperado</span>
+                  <span className="text-stone-600">Efectivo esperado</span>
                   <span className="tabular font-extrabold">{formatoQ(r.efectivoEsperadoCentavos)}</span>
                 </div>
                 <div className="rounded-2xl bg-stone-50 p-3 ring-2 ring-stone-200">
-                  <div className="text-stone-500">Efectivo contado en caja</div>
+                  <div className="text-stone-600">Efectivo contado en caja</div>
                   <div className="tabular text-4xl font-black">{contado === null ? "Q —" : formatoQ(contado)}</div>
                   <div className="text-2xl font-extrabold">{diferencia !== null && <Diferencia centavos={diferencia} />}</div>
                 </div>
@@ -190,7 +205,7 @@ function ReporteDias({
     <div className="grid gap-4 xl:grid-cols-[minmax(0,7fr)_minmax(0,3fr)]">
       <div className="overflow-x-auto rounded-3xl bg-white ring-2 ring-stone-200">
         <table className="w-full text-lg whitespace-nowrap">
-          <thead className="bg-stone-100 text-left text-sm tracking-wider text-stone-500 uppercase">
+          <thead className="bg-stone-100 text-left text-base text-stone-600">
             <tr>
               <th className="px-4 py-3">Día</th>
               <th className="px-4 py-3 text-right">Lavados</th>
@@ -211,13 +226,13 @@ function ReporteDias({
                 <td className="tabular px-3 py-3 text-right text-base text-stone-600">{formatoQ(d.transferenciaCentavos)}</td>
                 <td className="tabular px-4 py-3 text-right font-bold">{formatoQ(d.totalCentavos)}</td>
                 <td className="px-4 py-3 text-base">
-                  {d.cerrado ? <Diferencia centavos={d.diferenciaCentavos ?? 0} /> : <span className="text-stone-400">Sin cerrar</span>}
+                  {d.cerrado ? <Diferencia centavos={d.diferenciaCentavos ?? 0} /> : <span className="text-stone-600">Sin cerrar</span>}
                 </td>
               </tr>
             ))}
             {reporte.porDia.length === 0 && (
               <tr>
-                <td colSpan={7} className="p-8 text-center text-stone-400">Sin lavados cobrados en estos días.</td>
+                <td colSpan={7} className="p-8 text-center text-stone-600">Sin lavados cobrados en estos días.</td>
               </tr>
             )}
           </tbody>
@@ -241,7 +256,7 @@ function ReporteDias({
             {reporte.porServicio.map((s) => (
               <tr key={s.nombre} className="border-t border-stone-100">
                 <td className="py-2 font-bold">{s.nombre}</td>
-                <td className="tabular py-2 text-right text-stone-500">{s.cantidad}</td>
+                <td className="tabular py-2 text-right text-stone-600">{s.cantidad}</td>
                 <td className="tabular py-2 text-right font-extrabold">{formatoQ(s.totalCentavos)}</td>
               </tr>
             ))}

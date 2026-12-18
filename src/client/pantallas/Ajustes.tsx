@@ -9,6 +9,8 @@ import { fechaHoraGuatemala } from "../../shared/fechas";
 import { NOMBRE_ROL, type Rol } from "../../shared/permisos";
 import { Boton, Cargando, Etiqueta, MensajeError, Modal, Opcion } from "../componentes/ui";
 import { agregarAMonto, TecladoNumerico } from "../componentes/Teclados";
+import { IconoCandado, IconoCheck, IconoX } from "../componentes/Iconos";
+import { cuenta } from "../texto";
 
 type Pestana = "catalogo" | "tipos" | "usuarios" | "respaldo" | "tablet";
 const PESTANAS: [Pestana, string][] = [
@@ -106,7 +108,7 @@ function CatalogoPrecios() {
       <p className="text-stone-600">Toca un precio para cambiarlo. Si un servicio no aplica a un tipo de vehículo, déjalo vacío.</p>
       <div className="overflow-x-auto rounded-3xl bg-white ring-2 ring-stone-200">
         <table className="w-full text-lg">
-          <thead className="bg-stone-100 text-left text-sm tracking-wider text-stone-500 uppercase">
+          <thead className="bg-stone-100 text-left text-base text-stone-600">
             <tr>
               <th className="px-4 py-3">Servicio</th>
               {tipos.map((t) => (
@@ -201,7 +203,7 @@ function EditarPrecio({ servicio, tipo, actual, alCerrar }: { servicio: Servicio
     <Modal titulo={`${servicio.nombre} · ${tipo.nombre}`} alCerrar={alCerrar} ancho="max-w-md">
       <div className="space-y-4">
         <div className="rounded-2xl bg-stone-100 p-4 text-center">
-          <div className="text-stone-500">Precio</div>
+          <div className="text-stone-600">Precio</div>
           <div className="tabular text-5xl font-black">{centavos === null ? "Q —" : formatoQ(centavos)}</div>
         </div>
         <TecladoNumerico conPunto alTocar={(t) => setTexto((a) => agregarAMonto(a, t))} alBorrar={() => setTexto((a) => a.slice(0, -1))} />
@@ -333,16 +335,17 @@ function Usuarios() {
             </span>
             <div className="min-w-0 flex-1">
               <div className="text-xl font-bold">
-                {u.nombre} {!u.activo && <span className="text-base text-stone-500">(inactivo)</span>}
+                {u.nombre} {!u.activo && <span className="text-base text-stone-600">(inactivo)</span>}
               </div>
-              <div className="text-stone-500">
+              <div className="text-stone-600">
                 {NOMBRE_ROL[u.rol]}
                 {u.correo && ` · ${u.correo}`}
               </div>
             </div>
             {u.bloqueadoHasta && (
               <Boton variante="claro" onClick={() => desbloquear.mutate(u.id)}>
-                🔒 Desbloquear
+                <IconoCandado />
+                Desbloquear
               </Boton>
             )}
             <Boton
@@ -397,7 +400,7 @@ function EditarUsuario({ inicial, alCerrar, alGuardar }: { inicial: FormUsuario;
                 </Opcion>
               ))}
             </div>
-            <p className="mt-2 text-sm text-stone-500">
+            <p className="mt-2 text-sm text-stone-600">
               {f.rol === "dueno"
                 ? "El dueño además edita catálogo, precios y personas, anula lavados, hace el cierre y ve reportes."
                 : "El colaborador registra lavados, cambia estados y cobra."}
@@ -424,7 +427,7 @@ function EditarUsuario({ inicial, alCerrar, alGuardar }: { inicial: FormUsuario;
         <div className="space-y-3">
           <Etiqueta>{nuevo ? "PIN (4 a 6 dígitos)" : "Nuevo PIN (vacío = no cambiar)"}</Etiqueta>
           <div className="flex h-14 items-center justify-center rounded-2xl bg-stone-100 font-mono text-4xl font-black tracking-[0.5em]">
-            {f.pin ? "•".repeat(f.pin.length) : <span className="text-xl tracking-normal text-stone-400">—</span>}
+            {f.pin ? "•".repeat(f.pin.length) : <span className="text-xl tracking-normal text-stone-500">—</span>}
           </div>
           <TecladoNumerico
             compacto
@@ -471,16 +474,19 @@ function Respaldo() {
           <Etiqueta>Último respaldo</Etiqueta>
           {u ? (
             <>
-              <div className="text-2xl font-black">
-                {u.ok ? "✓ Correcto" : "✗ Falló"} · {fechaHoraGuatemala(u.fecha)}
+              <div className="flex items-center gap-2 text-2xl font-black">
+                {u.ok ? <IconoCheck tam={24} className="text-primario-700" /> : <IconoX tam={24} className="text-red-600" />}
+                {u.ok ? "Correcto" : "Falló"} · {fechaHoraGuatemala(u.fecha)}
               </div>
               <div className="text-stone-700">
                 {u.origen === "cron" ? "Automático" : "Manual"} · {u.mensaje}
-                {u.lavados !== null && ` · ${u.lavados} lavado(s)`}
+                {u.lavados !== null && ` · ${cuenta(u.lavados, "lavado", "lavados")}`}
               </div>
               {!u.ok && u.ultimoOkFecha && <div className="mt-1 text-stone-600">Último correcto: {fechaHoraGuatemala(u.ultimoOkFecha)}</div>}
               <div className="mt-1 text-stone-600">
-                {u.pendientes === 0 ? "Todo está respaldado." : `${u.pendientes} lavado(s) con cambios esperan el próximo respaldo.`}
+                {u.pendientes === 0 ? "Todo está respaldado." : u.pendientes === 1
+                    ? "1 lavado con cambios espera el próximo respaldo."
+                    : `${u.pendientes} lavados con cambios esperan el próximo respaldo.`}
               </div>
             </>
           ) : (
@@ -530,7 +536,7 @@ function EstaTablet() {
           </div>
         </div>
       )}
-      <p className="text-stone-500">
+      <p className="text-stone-600">
         ¿Se perdió o robaron una tablet? Cambia el secreto SESSION_SECRET (ver README): todas las tablets tendrán que
         autorizarse de nuevo.
       </p>
