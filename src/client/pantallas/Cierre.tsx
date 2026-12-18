@@ -8,7 +8,7 @@ import { NOMBRE_ESTADO, NOMBRE_METODO, METODOS } from "../../shared/estados";
 import { Boton, Cargando, Etiqueta, MensajeError, Opcion } from "../componentes/ui";
 import { agregarAMonto, TecladoNumerico } from "../componentes/Teclados";
 import { IconoAnterior, IconoAviso, IconoCheck, IconoSiguiente } from "../componentes/Iconos";
-import { cuenta } from "../texto";
+import { cuenta } from "../../shared/texto";
 
 function Diferencia({ centavos }: { centavos: number }) {
   if (centavos === 0)

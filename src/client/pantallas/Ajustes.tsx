@@ -10,7 +10,7 @@ import { NOMBRE_ROL, type Rol } from "../../shared/permisos";
 import { Boton, Cargando, Etiqueta, MensajeError, Modal, Opcion } from "../componentes/ui";
 import { agregarAMonto, TecladoNumerico } from "../componentes/Teclados";
 import { IconoCandado, IconoCheck, IconoX } from "../componentes/Iconos";
-import { cuenta } from "../texto";
+import { cuenta } from "../../shared/texto";
 
 type Pestana = "catalogo" | "tipos" | "usuarios" | "respaldo" | "tablet";
 const PESTANAS: [Pestana, string][] = [

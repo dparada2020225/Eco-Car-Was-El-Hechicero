@@ -8,7 +8,7 @@ import { NOMBRE_ESTADO, NOMBRE_METODO } from "../../shared/estados";
 import { normalizarPlaca } from "../../shared/placa";
 import { Boton, Cargando, MensajeError, Opcion } from "../componentes/ui";
 import { IconoBuscar, IconoPersona } from "../componentes/Iconos";
-import { cuenta } from "../texto";
+import { cuenta } from "../../shared/texto";
 import { DetalleLavado } from "../componentes/DetalleLavado";
 import { Cobrar } from "../componentes/Cobrar";
 

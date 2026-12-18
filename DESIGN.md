@@ -19,7 +19,7 @@ Tablet en el car wash, a pleno sol y con manos mojadas: botones de 48 px o más,
 
 - Íconos: solo los de `componentes/Iconos.tsx` (trazo 2). No usar emoji ni símbolos de texto (×, ⋯, ⌫, ✓, →) como ícono.
 - Etiquetas de sección con `Etiqueta`, en oración normal. No usar MAYÚSCULAS con espaciado ni "eyebrows".
-- Cantidades con `cuenta(n, "lavado", "lavados")` de `src/client/texto.ts`, nunca "lavado(s)".
+- Cantidades con `cuenta(n, "lavado", "lavados")` de `src/shared/texto.ts`, nunca "lavado(s)".
 - Listas vacías explican qué va ahí y cómo llenarla, no "Nada aquí".
 - Mientras carga una lista se usan bloques `Esqueleto` con su forma, no un spinner en medio.
 - Ventanas (`Modal`) solo para tareas que necesitan atención completa: cobrar y detalle.

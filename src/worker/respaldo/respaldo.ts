@@ -5,6 +5,7 @@ import { fechaHoraGuatemala } from "../../shared/fechas";
 import type { Db } from "../db";
 import type { Env } from "../env";
 import { ClienteSheets, obtenerTokenGoogle } from "./google";
+import { cuenta } from "../../shared/texto";
 
 export const PESTANAS = {
   lavados: "Lavados",
@@ -182,7 +183,7 @@ export async function respaldar(env: Env, db: Db, origen: "cron" | "manual", usu
       ok: true,
       mensaje:
         filasLavados.length || filasCierres.length
-          ? `Respaldo correcto: ${filasLavados.length} lavado(s), ${items.length} detalle(s), ${filasCierres.length} cierre(s)${faltanMas ? ". Quedan más: vuelve a respaldar" : ""}`
+          ? `Respaldo correcto: ${cuenta(filasLavados.length, "lavado", "lavados")}, ${cuenta(items.length, "detalle", "detalles")}, ${cuenta(filasCierres.length, "cierre", "cierres")}${faltanMas ? ". Quedan más: vuelve a respaldar" : ""}`
           : "Respaldo correcto: no había cambios nuevos (catálogo actualizado)",
       lavados: filasLavados.length,
       items: items.length,
