@@ -117,7 +117,7 @@ npm run db:migrar:remoto        # crea las tablas y el catálogo de ejemplo
 npm run crear-dueno -- --remoto # primer dueño en la base de Cloudflare
 ```
 
-Cuando cambies el esquema (`src/db/schema.ts`): `npm run db:generar`, revisa el SQL nuevo en `/drizzle`, pruébalo con `npm run db:migrar:local` y súbelo. El despliegue (sección 6) aplica las migraciones pendientes antes de publicar.
+Cuando cambies el esquema (`src/db/schema.ts`): `npm run db:generar`, revisa el SQL nuevo en `/drizzle`, pruébalo con `npm run db:migrar:local` y luego **aplícalo en Cloudflare a mano con `npm run db:migrar:remoto` antes de hacer push**. El despliegue automático (sección 6) solo publica el código: no toca la base.
 
 **¿El dueño olvidó su contraseña?** Corre otra vez `npm run crear-dueno` (con `-- --remoto` para producción) con el mismo correo: le pone la contraseña y el PIN nuevos y lo desbloquea.
 
@@ -178,6 +178,16 @@ No hace falta crear pestañas: el primer respaldo crea **Lavados**, **Detalle**,
 - **Catálogo** se reescribe completo cada vez.
 - Cada respaldo queda en la tabla `respaldos` (fecha, resultado y cuántas filas). En Ajustes → Respaldo se ve el último y cuántos lavados esperan el siguiente.
 
+### Si se pierden o se dañan datos
+
+1. **Primero, Time Travel de D1** (incluido, sin configurar nada): regresa la base a cualquier minuto de los últimos **7 días** en el plan gratis (30 en el de pago).
+   ```bash
+   npx wrangler d1 time-travel info car-wash --timestamp="2026-12-20T15:00:00-06:00"
+   npx wrangler d1 time-travel restore car-wash --timestamp="2026-12-20T15:00:00-06:00"
+   ```
+   La restauración devuelve un *bookmark* para deshacerla si te equivocaste de hora.
+2. **Si pasó más tiempo o se borró la cuenta de Cloudflare:** la hoja de Google tiene todos los lavados, su detalle, los cierres y el catálogo, con sus IDs. Sirve para consultar a mano y para volver a cargar los datos en una base nueva.
+
 ---
 
 ## 6. Desplegar con Workers Builds (cada push a `main`)
@@ -189,11 +199,14 @@ No hace falta crear pestañas: el primer respaldo crea **Lavados**, **Detalle**,
    - **Project name:** `car-wash` (debe ser igual a `name` en `wrangler.jsonc`)
    - **Production branch:** `main`
    - **Build command:** `npm run build`
-   - **Deploy command:** `npx wrangler d1 migrations apply car-wash --remote && npx wrangler deploy`
+   - **Deploy command:** `npx wrangler deploy`
    - **Variables de build:** `NODE_VERSION` = `22`
-5. **Token de build con permiso de D1.** El token que Cloudflare crea por defecto para Workers Builds no incluye D1, y sin ese permiso el paso de migraciones falla. Crea uno en **My Profile → API Tokens → Create Custom Token** con *Account · Workers Scripts · Edit*, *Account · D1 · Edit*, *Account · Account Settings · Read*, *User · User Details · Read* y *User · Memberships · Read*, y selecciónalo en **Settings → Build → API token** del Worker.
-6. Pon los secretos con `wrangler secret put` (sección 4) o en **Settings → Variables and Secrets** del Worker (tipo *Secret*).
-7. Haz push a `main`: Cloudflare compila, aplica migraciones pendientes y publica. El cron queda registrado solo (viene en `wrangler.jsonc`).
+5. Pon los secretos con `wrangler secret put` (sección 4) o en **Settings → Variables and Secrets** del Worker (tipo *Secret*).
+6. Haz push a `main`: Cloudflare compila y publica. El cron queda registrado solo (viene en `wrangler.jsonc`).
+
+**Las migraciones van aparte, a mano:** el token que Cloudflare crea por defecto para Workers Builds no tiene permiso sobre D1, así que el despliegue automático no toca la base. Si cambias el esquema, corre `npm run db:migrar:remoto` desde tu compu **antes** del push (las migraciones solo agregan; el código viejo sigue funcionando con las tablas nuevas).
+
+> ¿Prefieres que el despliegue también migre? Crea un token en **My Profile → API Tokens → Create Custom Token** con *Account · Workers Scripts · Edit*, *Account · D1 · Edit*, *Account · Account Settings · Read*, *User · User Details · Read* y *User · Memberships · Read*, selecciónalo en **Settings → Build → API token** del Worker y cambia el deploy command a `npx wrangler d1 migrations apply car-wash --remote && npx wrangler deploy`.
 
 Después del primer despliegue: abre la URL `*.workers.dev` en la tablet, autoriza con el dueño y agrégala a la pantalla de inicio (Chrome → menú ⋮ → **Agregar a la pantalla principal** / **Instalar app**).
 
