@@ -4,25 +4,30 @@
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+
+  // El mismo Worker sirve la SPA (dist/client) y la API (/api/*)
   "assets": {
     "directory": "./dist/client",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
+
+  // Cloudflare D1. Al crear la base remota (npx wrangler d1 create car-wash)
+  // reemplaza database_id por el que te devuelva Cloudflare.
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "car-wash",
-      // Reemplaza con el ID que te da `wrangler d1 create car-wash`.
-      // Para desarrollo local este valor no importa.
       "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "drizzle"
     }
   ],
+
   // Respaldo diario a Google Sheets: 05:00 UTC = 11:00 p.m. en Guatemala
-  "triggers": {
-    "crons": ["0 5 * * *"]
-  },
-  "observability": { "enabled": true }
+  "triggers": { "crons": ["0 5 * * *"] }
+
+  // Secretos (no van aquí): SESSION_SECRET, GOOGLE_SERVICE_ACCOUNT_EMAIL,
+  // GOOGLE_PRIVATE_KEY, SHEETS_RESPALDO_ID -> .dev.vars en local, wrangler secret put en producción
 }

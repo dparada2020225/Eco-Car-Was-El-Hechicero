@@ -1,0 +1,214 @@
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, post } from "../api";
+import { useAcceso } from "../sesion";
+import type { Catalogo, Sugerencia, UsuarioEntrada } from "../tipos";
+import { formatoQ } from "../../shared/dinero";
+import { normalizarPlaca } from "../../shared/placa";
+import { Boton, Cargando, Etiqueta, MensajeError, Opcion } from "../componentes/ui";
+import { TecladoPlaca } from "../componentes/Teclados";
+
+function usePlacaDiferida(placa: string, ms = 400) {
+  const [valor, setValor] = useState(placa);
+  useEffect(() => {
+    const id = setTimeout(() => setValor(placa), ms);
+    return () => clearTimeout(id);
+  }, [placa, ms]);
+  return valor;
+}
+
+/** Nuevo lavado en un solo paso: placa, tipo, servicio, extras, lavador y total. */
+export function NuevoLavado() {
+  const navegar = useNavigate();
+  const cliente = useQueryClient();
+  const { data: acceso } = useAcceso();
+  const [placa, setPlaca] = useState("");
+  const [tipoId, setTipoId] = useState<number | null>(null);
+  const [principalId, setPrincipalId] = useState<number | null>(null);
+  const [extras, setExtras] = useState<number[]>([]);
+  const [lavadorId, setLavadorId] = useState<number | null>(acceso?.usuario?.id ?? null);
+  const [sugerenciaUsada, setSugerenciaUsada] = useState<string | null>(null);
+
+  const catalogo = useQuery({ queryKey: ["catalogo"], queryFn: () => api<Catalogo>("/catalogo") });
+  const lavadores = useQuery({ queryKey: ["usuarios-entrada"], queryFn: () => api<UsuarioEntrada[]>("/acceso/usuarios") });
+
+  const placaNormal = normalizarPlaca(placa);
+  const placaDiferida = usePlacaDiferida(placaNormal);
+  const sugerencia = useQuery({
+    queryKey: ["sugerencia", placaDiferida],
+    queryFn: () => api<{ sugerencia: Sugerencia | null }>(`/lavados/sugerencia?placa=${encodeURIComponent(placaDiferida)}`),
+    enabled: placaDiferida.length >= 4,
+    staleTime: 60_000,
+  });
+  const sug = placaDiferida === placaNormal ? sugerencia.data?.sugerencia : null;
+
+  const precioDe = useMemo(() => {
+    const mapa = new Map<string, number>();
+    for (const p of catalogo.data?.precios ?? []) mapa.set(`${p.servicioId}-${p.tipoVehiculoId}`, p.precioCentavos);
+    return (servicioId: number) => (tipoId ? mapa.get(`${servicioId}-${tipoId}`) : undefined);
+  }, [catalogo.data, tipoId]);
+
+  // Al cambiar el tipo de vehículo, se quitan los servicios que no tienen precio para ese tipo
+  useEffect(() => {
+    if (!tipoId) return;
+    if (principalId && precioDe(principalId) === undefined) setPrincipalId(null);
+    setExtras((xs) => xs.filter((x) => precioDe(x) !== undefined));
+  }, [tipoId, precioDe, principalId]);
+
+  // Sugerencia: si la placa ya vino y todavía no se ha elegido nada, se precarga su último servicio
+  function aplicarSugerencia(s: Sugerencia) {
+    const servs = catalogo.data?.servicios ?? [];
+    setTipoId(s.tipoVehiculoId);
+    setPrincipalId(s.servicioIds.find((id) => servs.find((x) => x.id === id)?.tipo === "principal") ?? null);
+    setExtras(s.servicioIds.filter((id) => servs.find((x) => x.id === id)?.tipo === "extra"));
+    setSugerenciaUsada(s.placa);
+  }
+  useEffect(() => {
+    if (sug && sugerenciaUsada !== sug.placa && !tipoId && !principalId && extras.length === 0 && catalogo.data) {
+      aplicarSugerencia(sug);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sug, catalogo.data]);
+
+  const seleccion = [principalId, ...extras].filter((x): x is number => x !== null);
+  const total = seleccion.reduce((s, id) => s + (precioDe(id) ?? 0), 0);
+  const listo = placaNormal.length >= 3 && tipoId !== null && seleccion.length > 0;
+
+  const registrar = useMutation({
+    mutationFn: () =>
+      post("/lavados", { placa: placaNormal, tipoVehiculoId: tipoId, servicioIds: seleccion, lavadorId }),
+    onSuccess: () => {
+      cliente.invalidateQueries({ queryKey: ["tablero"] });
+      navegar("/", { replace: true });
+    },
+  });
+
+  if (catalogo.isLoading) return <Cargando />;
+  if (catalogo.error) return <div className="p-6"><MensajeError error={catalogo.error} /></div>;
+  const cat = catalogo.data!;
+  const principales = cat.servicios.filter((s) => s.tipo === "principal");
+  const listaExtras = cat.servicios.filter((s) => s.tipo === "extra");
+
+  return (
+    <div className="grid h-full grid-cols-[minmax(0,5fr)_minmax(0,6fr)] gap-4 p-4">
+      {/* Placa */}
+      <section className="flex flex-col gap-3">
+        <div className="flex items-center justify-between">
+          <h1 className="text-3xl font-black">Nuevo lavado</h1>
+          <Boton variante="claro" onClick={() => navegar("/")}>
+            Cancelar
+          </Boton>
+        </div>
+        <div className="rounded-3xl bg-white p-4 shadow-sm ring-2 ring-stone-200">
+          <Etiqueta>Placa</Etiqueta>
+          <div className="flex min-h-20 items-center justify-center rounded-2xl border-4 border-secundario-800 bg-stone-50 font-mono text-5xl font-black tracking-widest">
+            {placa || <span className="text-3xl font-bold tracking-normal text-stone-300">P-123ABC</span>}
+          </div>
+          {sug && (
+            <div className="mt-3 rounded-2xl bg-secundario-50 p-3 ring-2 ring-secundario-200">
+              <div className="font-bold text-secundario-900">
+                ✨ Ya vino {sug.visitas} {sug.visitas === 1 ? "vez" : "veces"}. Último: {sug.tipoVehiculoNombre} ·{" "}
+                {sug.nombres.join(" + ")} ({formatoQ(sug.totalCentavos)})
+              </div>
+              {sugerenciaUsada === sug.placa ? (
+                <div className="text-sm text-secundario-700">Se cargó su último servicio. Cámbialo si pide otra cosa.</div>
+              ) : (
+                <Boton variante="secundario" className="mt-2" onClick={() => aplicarSugerencia(sug)}>
+                  Repetir último servicio
+                </Boton>
+              )}
+            </div>
+          )}
+        </div>
+        <TecladoPlaca
+          alTocar={(t) => setPlaca((p) => (p.length < 12 ? p + t : p))}
+          alBorrar={() => setPlaca((p) => p.slice(0, -1).replace(/-$/, ""))}
+          alLimpiar={() => setPlaca("")}
+          alPrefijo={(pre) => setPlaca(`${pre}-${placa.replace(/^[A-Z]{1,2}-/, "")}`)}
+        />
+      </section>
+
+      {/* Servicio */}
+      <section className="flex min-h-0 flex-col gap-3 overflow-y-auto pb-2">
+        <div>
+          <Etiqueta>Tipo de vehículo</Etiqueta>
+          <div className="grid grid-cols-4 gap-2">
+            {cat.tiposVehiculo.map((t) => (
+              <Opcion key={t.id} activa={tipoId === t.id} onClick={() => setTipoId(t.id)}>
+                {t.nombre}
+              </Opcion>
+            ))}
+          </div>
+        </div>
+        <div>
+          <Etiqueta>Lavado</Etiqueta>
+          <div className="grid grid-cols-2 gap-2">
+            {principales.map((s) => {
+              const precio = precioDe(s.id);
+              return (
+                <Opcion
+                  key={s.id}
+                  activa={principalId === s.id}
+                  disabled={!tipoId || precio === undefined}
+                  onClick={() => setPrincipalId(principalId === s.id ? null : s.id)}
+                >
+                  {s.nombre}
+                  <span className="tabular text-base font-semibold opacity-80">
+                    {precio !== undefined ? formatoQ(precio) : tipoId ? "No aplica" : "Elige el vehículo"}
+                  </span>
+                </Opcion>
+              );
+            })}
+          </div>
+        </div>
+        {listaExtras.length > 0 && (
+          <div>
+            <Etiqueta>Extras</Etiqueta>
+            <div className="grid grid-cols-3 gap-2">
+              {listaExtras.map((s) => {
+                const precio = precioDe(s.id);
+                const activa = extras.includes(s.id);
+                return (
+                  <Opcion
+                    key={s.id}
+                    activa={activa}
+                    disabled={!tipoId || precio === undefined}
+                    onClick={() => setExtras((xs) => (activa ? xs.filter((x) => x !== s.id) : [...xs, s.id]))}
+                  >
+                    {activa ? "✓ " : "+ "}
+                    {s.nombre}
+                    <span className="tabular text-base font-semibold opacity-80">
+                      {precio !== undefined ? formatoQ(precio) : tipoId ? "No aplica" : "—"}
+                    </span>
+                  </Opcion>
+                );
+              })}
+            </div>
+          </div>
+        )}
+        <div>
+          <Etiqueta>¿Quién lo lava?</Etiqueta>
+          <div className="grid grid-cols-4 gap-2">
+            {lavadores.data?.map((u) => (
+              <Opcion key={u.id} activa={lavadorId === u.id} onClick={() => setLavadorId(lavadorId === u.id ? null : u.id)}>
+                {u.nombre}
+              </Opcion>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-auto flex items-center gap-4 rounded-3xl bg-secundario-800 p-4 text-white">
+          <div className="flex-1">
+            <div className="text-secundario-200">Total</div>
+            <div className="tabular text-5xl font-black">{formatoQ(total)}</div>
+          </div>
+          <Boton grande className="min-w-72" disabled={!listo || registrar.isPending} onClick={() => registrar.mutate()}>
+            {registrar.isPending ? "Guardando…" : "Registrar lavado"}
+          </Boton>
+        </div>
+        <MensajeError error={registrar.error} />
+      </section>
+    </div>
+  );
+}

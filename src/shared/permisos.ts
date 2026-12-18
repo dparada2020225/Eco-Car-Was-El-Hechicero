@@ -1,24 +1,26 @@
-import type { Rol } from "./tipos";
+export type Rol = "dueno" | "colaborador";
 
 /**
- * Qué puede hacer cada rol. La API valida esto en cada ruta
- * (la interfaz solo esconde botones, no es la protección real).
+ * Qué puede hacer cada rol. La API valida cada ruta con esta tabla
+ * (la interfaz solo la usa para esconder botones).
  */
 export const PERMISOS = {
-  "lavado:ver": ["colaborador", "dueno"],
-  "lavado:crear": ["colaborador", "dueno"],
-  "lavado:estado": ["colaborador", "dueno"],
-  "lavado:cobrar": ["colaborador", "dueno"],
-  "lavado:anular": ["dueno"],
-  /** Regresar un lavado ya entregado (y cobrado) a "Listo" */
-  "lavado:revertir-cobro": ["dueno"],
-  "historial:ver": ["colaborador", "dueno"],
-  "catalogo:editar": ["dueno"],
-  "usuarios:editar": ["dueno"],
-  "cierre:hacer": ["dueno"],
-  "reportes:ver": ["dueno"],
-  "respaldo:ejecutar": ["dueno"],
-  "dispositivo:administrar": ["dueno"],
+  // Colaborador y dueño
+  ver_tablero: ["dueno", "colaborador"],
+  registrar_lavado: ["dueno", "colaborador"],
+  cambiar_estado: ["dueno", "colaborador"],
+  cobrar: ["dueno", "colaborador"],
+  ver_historial: ["dueno", "colaborador"],
+  // Solo dueño
+  anular_lavado: ["dueno"],
+  // Regresar un lavado ya cobrado a "Listo" (deshace el cobro)
+  revertir_cobro: ["dueno"],
+  editar_catalogo: ["dueno"],
+  editar_usuarios: ["dueno"],
+  hacer_cierre: ["dueno"],
+  ver_reportes: ["dueno"],
+  respaldar: ["dueno"],
+  autorizar_dispositivo: ["dueno"],
 } as const satisfies Record<string, readonly Rol[]>;
 
 export type Permiso = keyof typeof PERMISOS;
@@ -27,3 +29,8 @@ export function puede(rol: Rol | null | undefined, permiso: Permiso): boolean {
   if (!rol) return false;
   return (PERMISOS[permiso] as readonly Rol[]).includes(rol);
 }
+
+export const NOMBRE_ROL: Record<Rol, string> = {
+  dueno: "Dueño",
+  colaborador: "Colaborador",
+};

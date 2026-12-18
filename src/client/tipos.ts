@@ -1,0 +1,164 @@
+import type { EstadoLavado } from "../shared/estados";
+import type { Rol } from "../shared/permisos";
+import type { MetodoPago, ResumenCierre, TotalLavador } from "../shared/cierre";
+
+export interface UsuarioSesion {
+  id: number;
+  nombre: string;
+  rol: Rol;
+  correo: string | null;
+}
+
+export interface EstadoAcceso {
+  dispositivo: boolean;
+  usuario: UsuarioSesion | null;
+  turnoHasta?: number;
+}
+
+export interface UsuarioEntrada {
+  id: number;
+  nombre: string;
+  rol: Rol;
+  bloqueadoHasta: number | null;
+}
+
+export interface TipoVehiculo {
+  id: number;
+  nombre: string;
+  orden: number;
+  activo: boolean;
+}
+
+export interface Servicio {
+  id: number;
+  nombre: string;
+  tipo: "principal" | "extra";
+  orden: number;
+  activo: boolean;
+}
+
+export interface Precio {
+  servicioId: number;
+  tipoVehiculoId: number;
+  precioCentavos: number;
+  esEjemplo: boolean;
+}
+
+export interface Catalogo {
+  tiposVehiculo: TipoVehiculo[];
+  servicios: Servicio[];
+  precios: Precio[];
+}
+
+export interface ItemLavado {
+  id: number;
+  servicioId: number | null;
+  nombre: string;
+  tipo: "principal" | "extra";
+  precioCentavos: number;
+}
+
+export interface Lavado {
+  id: number;
+  placa: string;
+  tipoVehiculoId: number;
+  tipoVehiculoNombre: string;
+  lavadorId: number | null;
+  lavadorNombre: string | null;
+  registradoPor: number;
+  registradoPorNombre: string | null;
+  estado: EstadoLavado;
+  totalCentavos: number;
+  notas: string | null;
+  dia: string;
+  creadoEn: string;
+  lavandoEn: string | null;
+  listoEn: string | null;
+  entregadoEn: string | null;
+  entregadoPorNombre: string | null;
+  diaCobro: string | null;
+  metodoPago: MetodoPago | null;
+  montoRecibidoCentavos: number | null;
+  vueltoCentavos: number | null;
+  anulado: boolean;
+  anuladoMotivo: string | null;
+  anuladoPorNombre: string | null;
+  anuladoEn: string | null;
+  items: ItemLavado[];
+}
+
+export interface Tablero {
+  dia: string;
+  lavados: Lavado[];
+  totales: { cobradoCentavos: number; porCobrarCentavos: number; totalCentavos: number; numLavados: number };
+}
+
+export interface Sugerencia {
+  placa: string;
+  visitas: number;
+  dia: string;
+  tipoVehiculoId: number;
+  tipoVehiculoNombre: string;
+  servicioIds: number[];
+  nombres: string[];
+  totalCentavos: number;
+  lavadorId: number | null;
+}
+
+export interface CierreGuardado {
+  id: number;
+  dia: string;
+  efectivoContadoCentavos: number;
+  diferenciaCentavos: number;
+  notas: string | null;
+  cerradoPorNombre: string | null;
+  creadoEn: string;
+}
+
+export interface VistaCierre {
+  dia: string;
+  resumen: ResumenCierre;
+  cierre: CierreGuardado | null;
+  pendientes: { id: number; placa: string; estado: EstadoLavado; totalCentavos: number }[];
+}
+
+export interface Reporte {
+  desde: string;
+  hasta: string;
+  porDia: {
+    dia: string;
+    numLavados: number;
+    totalCentavos: number;
+    efectivoCentavos: number;
+    tarjetaCentavos: number;
+    transferenciaCentavos: number;
+    cerrado: boolean;
+    diferenciaCentavos: number | null;
+  }[];
+  porServicio: { nombre: string; cantidad: number; totalCentavos: number }[];
+}
+
+export interface UsuarioAdmin {
+  id: number;
+  nombre: string;
+  rol: Rol;
+  correo: string | null;
+  activo: boolean;
+  tieneContrasena: boolean;
+  bloqueadoHasta: number | null;
+}
+
+export interface EstadoRespaldo {
+  configurado: boolean;
+  ultimo: {
+    fecha: number;
+    origen: string | null;
+    ok: boolean;
+    mensaje: string;
+    lavados: number | null;
+    ultimoOkFecha: number | null;
+    pendientes: number;
+  } | null;
+}
+
+export type { TotalLavador };

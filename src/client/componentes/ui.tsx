@@ -1,0 +1,119 @@
+import { useEffect, type ButtonHTMLAttributes, type ReactNode } from "react";
+
+type Variante = "primario" | "secundario" | "claro" | "peligro" | "fantasma";
+
+const VARIANTES: Record<Variante, string> = {
+  primario: "bg-primario-600 text-white shadow-sm hover:bg-primario-700 disabled:bg-stone-300",
+  secundario: "bg-secundario-700 text-white shadow-sm hover:bg-secundario-800 disabled:bg-stone-300",
+  claro: "bg-white text-stone-800 ring-2 ring-stone-200 hover:ring-stone-300 disabled:text-stone-400",
+  peligro: "bg-red-600 text-white hover:bg-red-700 disabled:bg-stone-300",
+  fantasma: "bg-transparent text-stone-700 hover:bg-stone-200/60",
+};
+
+/** Botón grande (mínimo 48 px de alto) pensado para dedos mojados. */
+export function Boton({
+  variante = "primario",
+  grande = false,
+  className = "",
+  children,
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variante?: Variante; grande?: boolean }) {
+  return (
+    <button
+      type="button"
+      {...props}
+      className={`presionable inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-5 font-bold ${
+        grande ? "min-h-16 px-7 text-xl" : "text-lg"
+      } ${VARIANTES[variante]} ${className}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Botón de opción (servicios, tipos de vehículo, métodos de pago). */
+export function Opcion({
+  activa,
+  children,
+  className = "",
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { activa: boolean }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={activa}
+      {...props}
+      className={`presionable flex min-h-14 flex-col items-center justify-center rounded-2xl px-4 py-2 text-lg font-bold ring-2 ${
+        activa
+          ? "bg-primario-600 text-white ring-primario-700"
+          : "bg-white text-stone-800 ring-stone-200 hover:ring-primario-300 disabled:bg-stone-100 disabled:text-stone-400 disabled:ring-stone-200"
+      } ${className}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function Modal({
+  titulo,
+  alCerrar,
+  children,
+  ancho = "max-w-2xl",
+}: {
+  titulo: string;
+  alCerrar: () => void;
+  children: ReactNode;
+  ancho?: string;
+}) {
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => e.key === "Escape" && alCerrar();
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, [alCerrar]);
+  return (
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-stone-950/50 p-4" onClick={alCerrar}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={titulo}
+        className={`flex max-h-[95vh] w-full ${ancho} flex-col overflow-hidden rounded-3xl bg-stone-50 shadow-2xl`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-4 border-b border-stone-200 px-6 py-3">
+          <h2 className="text-2xl font-extrabold">{titulo}</h2>
+          <button
+            type="button"
+            onClick={alCerrar}
+            className="presionable flex size-12 items-center justify-center rounded-full text-3xl text-stone-500 hover:bg-stone-200"
+            aria-label="Cerrar"
+          >
+            ×
+          </button>
+        </div>
+        <div className="overflow-y-auto p-6">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+export function Cargando({ texto = "Cargando…" }: { texto?: string }) {
+  return (
+    <div className="flex items-center justify-center gap-3 p-10 text-xl text-stone-500">
+      <span className="size-6 animate-spin rounded-full border-4 border-primario-200 border-t-primario-600" />
+      {texto}
+    </div>
+  );
+}
+
+export function MensajeError({ error }: { error: unknown }) {
+  if (!error) return null;
+  return (
+    <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-lg font-semibold text-red-700 ring-2 ring-red-200">
+      {error instanceof Error ? error.message : String(error)}
+    </p>
+  );
+}
+
+export function Etiqueta({ children }: { children: ReactNode }) {
+  return <h3 className="mb-2 text-sm font-extrabold tracking-wider text-stone-500 uppercase">{children}</h3>;
+}

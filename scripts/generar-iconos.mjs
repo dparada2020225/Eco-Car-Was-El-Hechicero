@@ -1,29 +1,25 @@
-// Genera los PNG de la PWA a partir de public/iconos/icono.svg (usa Playwright/Chromium).
-//   npm i -D playwright && npx playwright install chromium && npm run iconos
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { chromium } from "playwright";
+// Genera los íconos PNG de la PWA a partir de public/logo.svg.
+// Uso: npm run iconos   (vuelve a correrlo cada vez que cambies el logo)
+import sharp from "sharp";
+import { mkdirSync, readFileSync } from "node:fs";
 
-const carpeta = join(import.meta.dirname, "..", "public", "iconos");
-const svg = readFileSync(join(carpeta, "icono.svg"), "utf8");
-const tamanos = [
-  ["icono-192.png", 192, false],
-  ["icono-512.png", 512, false],
-  ["icono-maskable-512.png", 512, true],
-  ["apple-touch-icon.png", 180, true],
-];
+const logo = readFileSync("public/logo.svg");
+const FONDO = "#ffffff"; // fondo de los íconos (cámbialo si el logo oficial lo pide)
+mkdirSync("public/iconos", { recursive: true });
 
-const navegador = await chromium.launch();
-const pagina = await navegador.newPage();
-for (const [nombre, tam, completo] of tamanos) {
-  // "maskable": fondo completo y el dibujo dentro de la zona segura (80 %)
-  const html = completo
-    ? `<body style="margin:0;background:#0b3a5b"><div style="width:${tam}px;height:${tam}px;display:flex;align-items:center;justify-content:center">
-         <div style="width:${tam * 0.8}px;height:${tam * 0.8}px">${svg.replace("<svg ", '<svg width="100%" height="100%" ')}</div></div></body>`
-    : `<body style="margin:0;background:transparent">${svg.replace("<svg ", `<svg width="${tam}" height="${tam}" `)}</body>`;
-  await pagina.setViewportSize({ width: tam, height: tam });
-  await pagina.setContent(html);
-  await pagina.screenshot({ path: join(carpeta, nombre), omitBackground: !completo, clip: { x: 0, y: 0, width: tam, height: tam } });
-  console.log("✔", nombre);
+async function icono(tamano, archivo, margen) {
+  const interior = Math.round(tamano * (1 - margen * 2));
+  const imagen = await sharp(logo, { density: 384 }).resize(interior, interior).png().toBuffer();
+  await sharp({ create: { width: tamano, height: tamano, channels: 4, background: FONDO } })
+    .composite([{ input: imagen, gravity: "center" }])
+    .png()
+    .toFile(`public/iconos/${archivo}`);
+  console.log(`✓ public/iconos/${archivo}`);
 }
-await navegador.close();
+
+await icono(192, "icono-192.png", 0.06);
+await icono(512, "icono-512.png", 0.06);
+// "maskable": Android recorta en círculo, así que el logo va más al centro
+await icono(512, "icono-maskable-512.png", 0.16);
+await icono(180, "apple-touch-icon.png", 0.08);
+await icono(32, "favicon-32.png", 0.02);

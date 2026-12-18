@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "emitDeclarationOnly": true,
+    "noEmit": false,
+    "declaration": true,
+    "outDir": "node_modules/.tmp/test",
+    "tsBuildInfoFile": "node_modules/.tmp/test.tsbuildinfo",
+    "lib": ["ES2023"],
+    "types": ["@cloudflare/workers-types", "node"],
+    "noImplicitAny": false
+  },
+  "include": ["tests", "src/worker", "src/db", "src/shared"]
+}

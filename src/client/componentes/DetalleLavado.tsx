@@ -1,153 +1,136 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { formatearQ } from "../../shared/dinero";
-import { fechaHoraGT } from "../../shared/fechas";
-import { puede } from "../../shared/permisos";
-import { estadoAnterior, NOMBRE_ESTADO, NOMBRE_METODO, type Lavado } from "../../shared/tipos";
-import { api, mensajeError } from "../api";
-import { useUsuario } from "../datos";
-import { useAviso } from "./Aviso";
-import { Modal } from "./Modal";
+import { post } from "../api";
+import { usePuede } from "../sesion";
+import type { Lavado } from "../tipos";
+import { formatoQ } from "../../shared/dinero";
+import { fechaHoraGuatemala, horaGuatemala } from "../../shared/fechas";
+import { estadoAnterior, NOMBRE_ESTADO, NOMBRE_METODO } from "../../shared/estados";
+import { Boton, MensajeError, Modal } from "./ui";
 
-export const COLOR_ESTADO = {
-  en_espera: "bg-espera",
-  lavando: "bg-lavando",
-  listo: "bg-listo",
-  entregado: "bg-entregado",
-} as const;
-
-export function DetalleLavado({ lavado, onCerrar }: { lavado: Lavado; onCerrar: () => void }) {
-  const usuario = useUsuario();
-  const qc = useQueryClient();
-  const aviso = useAviso();
+export function DetalleLavado({
+  lavado,
+  alCerrar,
+  alCobrar,
+}: {
+  lavado: Lavado;
+  alCerrar: () => void;
+  alCobrar?: () => void;
+}) {
+  const cliente = useQueryClient();
+  const puedeAnular = usePuede("anular_lavado");
+  const puedeRevertir = usePuede("revertir_cobro");
   const [anulando, setAnulando] = useState(false);
   const [motivo, setMotivo] = useState("");
   const anterior = estadoAnterior(lavado.estado);
-  const puedeRegresar =
-    !lavado.anulado && anterior && (lavado.estado !== "entregado" || puede(usuario.rol, "lavado:revertir-cobro"));
 
   const refrescar = () => {
-    qc.invalidateQueries({ queryKey: ["tablero"] });
-    qc.invalidateQueries({ queryKey: ["historial"] });
+    cliente.invalidateQueries({ queryKey: ["tablero"] });
+    cliente.invalidateQueries({ queryKey: ["historial"] });
   };
-
   const regresar = useMutation({
-    mutationFn: () => api(`/lavados/${lavado.id}/estado`, { cuerpo: { estado: anterior, desde: lavado.estado } }),
+    mutationFn: () => post(`/lavados/${lavado.id}/estado`, { de: lavado.estado, a: anterior }),
     onSuccess: () => {
       refrescar();
-      aviso({ tipo: "ok", texto: `${lavado.placa} regresó a ${NOMBRE_ESTADO[anterior!]}` });
-      onCerrar();
+      alCerrar();
+    },
+  });
+  const revertir = useMutation({
+    mutationFn: () => post(`/lavados/${lavado.id}/revertir-cobro`),
+    onSuccess: () => {
+      refrescar();
+      cliente.invalidateQueries({ queryKey: ["cierre"] });
+      alCerrar();
     },
   });
   const anular = useMutation({
-    mutationFn: () => api(`/lavados/${lavado.id}/anular`, { cuerpo: { motivo } }),
+    mutationFn: () => post(`/lavados/${lavado.id}/anular`, { motivo }),
     onSuccess: () => {
       refrescar();
-      aviso({ tipo: "ok", texto: `Lavado de ${lavado.placa} anulado` });
-      onCerrar();
+      alCerrar();
     },
   });
 
-  const fila = (etiqueta: string, valor: React.ReactNode) => (
-    <div className="flex justify-between gap-4 border-b border-slate-100 py-2 text-lg">
-      <span className="text-slate-500">{etiqueta}</span>
-      <span className="text-right font-semibold">{valor}</span>
+  const fila = (titulo: string, valor: ReactNode, clave?: number) => (
+    <div key={clave ?? titulo} className="flex justify-between gap-4 border-b border-stone-200 py-2 text-lg">
+      <span className="text-stone-500">{titulo}</span>
+      <span className="text-right font-bold">{valor}</span>
     </div>
   );
 
   return (
-    <Modal titulo={`Lavado ${lavado.placa}`} onCerrar={onCerrar}>
-      <div className="grid grid-cols-2 gap-6">
-        <div className="tarjeta">
-          <div className="mb-3 flex items-center gap-3">
-            <span className="font-mono text-3xl font-black">{lavado.placa}</span>
-            {lavado.anulado ? (
-              <span className="rounded-full bg-red-600 px-3 py-1 font-bold text-white">ANULADO</span>
-            ) : (
-              <span className={`rounded-full px-3 py-1 font-bold text-white ${COLOR_ESTADO[lavado.estado]}`}>
-                {NOMBRE_ESTADO[lavado.estado]}
-              </span>
-            )}
-          </div>
-          {fila("Vehículo", lavado.tipoVehiculo)}
-          {fila("Lavador", lavado.lavador)}
-          {fila("Registrado", fechaHoraGT(lavado.creadoEn))}
-          {lavado.entregadoEn && fila("Entregado", fechaHoraGT(lavado.entregadoEn))}
-          {lavado.metodoPago && fila("Pago", NOMBRE_METODO[lavado.metodoPago])}
-          {lavado.metodoPago === "efectivo" &&
-            fila("Pagó con / vuelto", `${formatearQ(lavado.pagadoConCentavos ?? 0)} / ${formatearQ(lavado.vueltoCentavos ?? 0)}`)}
-          {lavado.notas && fila("Notas", lavado.notas)}
-          {lavado.anulado && (
-            <div className="mt-3 rounded-2xl bg-red-50 p-3 text-red-800">
-              <b>Anulado por {lavado.anuladoPor}</b> el {fechaHoraGT(lavado.anuladoEn!)}
-              <br />
-              Motivo: {lavado.anuladoMotivo}
-            </div>
-          )}
+    <Modal titulo={`Lavado ${lavado.placa}`} alCerrar={alCerrar}>
+      {lavado.anulado && (
+        <div className="mb-4 rounded-2xl bg-red-50 p-4 text-lg text-red-800 ring-2 ring-red-200">
+          <b>ANULADO</b> por {lavado.anuladoPorNombre ?? "—"}
+          {lavado.anuladoEn && ` el ${fechaHoraGuatemala(lavado.anuladoEn)}`}. Motivo: {lavado.anuladoMotivo}
         </div>
-        <div className="space-y-4">
-          <div className="tarjeta">
-            {lavado.items.map((i) => (
-              <div key={i.id} className="flex justify-between py-1 text-lg">
-                <span>
-                  {i.nombre} {i.esExtra && <span className="text-sm text-slate-500">(extra)</span>}
-                </span>
-                <span>{formatearQ(i.precioCentavos)}</span>
-              </div>
-            ))}
-            <div className="mt-2 flex justify-between border-t-2 border-slate-200 pt-2 text-2xl font-black">
-              <span>Total</span>
-              <span>{formatearQ(lavado.totalCentavos)}</span>
-            </div>
-          </div>
-          {!lavado.anulado && (
-            <div className="space-y-3">
-              {puedeRegresar && (
-                <button className="btn-secundario w-full" disabled={regresar.isPending} onClick={() => regresar.mutate()}>
-                  ↩ Regresar a {NOMBRE_ESTADO[anterior!]}
-                </button>
-              )}
-              {puede(usuario.rol, "lavado:anular") &&
-                (anulando ? (
-                  <div className="space-y-3 rounded-2xl bg-red-50 p-4">
-                    <label className="block">
-                      <span className="etiqueta text-red-800">Motivo de la anulación</span>
-                      <input
-                        className="campo"
-                        autoFocus
-                        value={motivo}
-                        maxLength={200}
-                        onChange={(e) => setMotivo(e.target.value)}
-                        placeholder="Ej.: se registró dos veces"
-                      />
-                    </label>
-                    <div className="flex gap-3">
-                      <button className="btn-secundario flex-1" onClick={() => setAnulando(false)}>
-                        Cancelar
-                      </button>
-                      <button
-                        className="btn-peligro flex-1"
-                        disabled={motivo.trim().length < 3 || anular.isPending}
-                        onClick={() => anular.mutate()}
-                      >
-                        Anular lavado
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <button className="btn-secundario w-full border-red-300 text-red-700" onClick={() => setAnulando(true)}>
-                    Anular lavado…
-                  </button>
-                ))}
-              {(regresar.error || anular.error) && (
-                <p className="rounded-xl bg-red-50 p-3 font-semibold text-red-700">
-                  {mensajeError(regresar.error ?? anular.error)}
-                </p>
-              )}
-            </div>
-          )}
+      )}
+      <div className="grid grid-cols-2 gap-x-8">
+        <div>
+          {fila("Estado", NOMBRE_ESTADO[lavado.estado])}
+          {fila("Vehículo", lavado.tipoVehiculoNombre)}
+          {fila("Lavador", lavado.lavadorNombre ?? "—")}
+          {fila("Registró", `${lavado.registradoPorNombre ?? "—"} · ${horaGuatemala(lavado.creadoEn)}`)}
+          {lavado.lavandoEn && fila("Empezó a lavarse", horaGuatemala(lavado.lavandoEn))}
+          {lavado.listoEn && fila("Quedó listo", horaGuatemala(lavado.listoEn))}
+          {lavado.entregadoEn && fila("Entregado", `${lavado.entregadoPorNombre ?? "—"} · ${fechaHoraGuatemala(lavado.entregadoEn)}`)}
+          {lavado.notas && fila("Notas", lavado.notas)}
+        </div>
+        <div>
+          {lavado.items.map((i) => fila(i.nombre, <span className="tabular">{formatoQ(i.precioCentavos)}</span>, i.id))}
+          {fila("Total", <span className="tabular text-2xl">{formatoQ(lavado.totalCentavos)}</span>)}
+          {lavado.metodoPago && fila("Pago", NOMBRE_METODO[lavado.metodoPago])}
+          {lavado.montoRecibidoCentavos !== null && fila("Pagó con", formatoQ(lavado.montoRecibidoCentavos))}
+          {lavado.vueltoCentavos !== null && fila("Vuelto", formatoQ(lavado.vueltoCentavos))}
         </div>
       </div>
+
+      {!lavado.anulado && (
+        <div className="mt-6 flex flex-wrap gap-3">
+          {anterior && (
+            <Boton variante="claro" disabled={regresar.isPending} onClick={() => regresar.mutate()}>
+              ↩ Regresar a «{NOMBRE_ESTADO[anterior]}»
+            </Boton>
+          )}
+          {lavado.estado !== "entregado" && alCobrar && <Boton onClick={alCobrar}>💵 Cobrar y entregar</Boton>}
+          {lavado.estado === "entregado" && puedeRevertir && (
+            <Boton variante="claro" disabled={revertir.isPending} onClick={() => revertir.mutate()}>
+              ↩ Deshacer cobro (regresa a «Listo»)
+            </Boton>
+          )}
+          {puedeAnular && !anulando && (
+            <Boton variante="fantasma" className="ml-auto text-red-700" onClick={() => setAnulando(true)}>
+              Anular lavado
+            </Boton>
+          )}
+        </div>
+      )}
+      <MensajeError error={regresar.error ?? revertir.error} />
+
+      {anulando && (
+        <div className="mt-4 space-y-3 rounded-2xl bg-red-50 p-4 ring-2 ring-red-200">
+          <label className="block">
+            <span className="mb-1 block font-bold text-red-800">Motivo de la anulación (queda guardado)</span>
+            <textarea
+              value={motivo}
+              onChange={(e) => setMotivo(e.target.value)}
+              rows={2}
+              className="w-full rounded-xl border-2 border-red-200 p-3 text-lg focus:border-red-400 focus:outline-none"
+              placeholder="Ej.: se registró dos veces"
+            />
+          </label>
+          <MensajeError error={anular.error} />
+          <div className="flex gap-3">
+            <Boton variante="peligro" disabled={motivo.trim().length < 3 || anular.isPending} onClick={() => anular.mutate()}>
+              Confirmar anulación
+            </Boton>
+            <Boton variante="claro" onClick={() => setAnulando(false)}>
+              Cancelar
+            </Boton>
+          </div>
+        </div>
+      )}
     </Modal>
   );
 }

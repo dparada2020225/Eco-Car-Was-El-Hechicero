@@ -1,12 +1,14 @@
-// Service worker mínimo: permite instalar la app y abre más rápido.
+// Service worker mínimo: permite instalar la PWA y abrir la app aunque el Wi-Fi esté lento.
 // La API (/api) NUNCA se guarda en caché: los datos siempre vienen del servidor.
-const CACHE = "car-wash-v1";
+const CACHE = "hechicero-v1";
 
 self.addEventListener("install", () => self.skipWaiting());
-
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((claves) => Promise.all(claves.filter((c) => c !== CACHE).map((c) => caches.delete(c)))).then(() => self.clients.claim()),
+    caches
+      .keys()
+      .then((llaves) => Promise.all(llaves.filter((l) => l !== CACHE).map((l) => caches.delete(l))))
+      .then(() => self.clients.claim()),
   );
 });
 
@@ -14,7 +16,7 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/api/")) return;
 
-  // Páginas: primero la red (para tener siempre la última versión); si no hay internet, la copia guardada
+  // Pantallas: primero la red; si no hay, la última copia
   if (e.request.mode === "navigate") {
     e.respondWith(
       fetch(e.request)
@@ -27,21 +29,18 @@ self.addEventListener("fetch", (e) => {
     );
     return;
   }
-
-  // Archivos con hash (/assets/...) e íconos: caché primero
-  if (url.pathname.startsWith("/assets/") || url.pathname.startsWith("/iconos/")) {
-    e.respondWith(
-      caches.match(e.request).then(
-        (hit) =>
-          hit ||
-          fetch(e.request).then((r) => {
-            if (r.ok) {
-              const copia = r.clone();
-              caches.open(CACHE).then((c) => c.put(e.request, copia));
-            }
-            return r;
-          }),
-      ),
-    );
-  }
+  // Archivos con hash (JS/CSS), íconos y fuentes: caché primero
+  e.respondWith(
+    caches.match(e.request).then(
+      (guardado) =>
+        guardado ||
+        fetch(e.request).then((r) => {
+          if (r.ok) {
+            const copia = r.clone();
+            caches.open(CACHE).then((c) => c.put(e.request, copia));
+          }
+          return r;
+        }),
+    ),
+  );
 });

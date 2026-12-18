@@ -1,147 +1,155 @@
 import { Hono } from "hono";
-import { and, asc, eq, gte, isNotNull, lte, sql } from "drizzle-orm";
-import { alias } from "drizzle-orm/sqlite-core";
+import { zValidator } from "@hono/zod-validator";
+import { z } from "zod";
+import { and, desc, eq, gte, inArray, isNotNull, lte, ne, sql } from "drizzle-orm";
 import { cierres, lavados, usuarios } from "../../db/schema";
-import { calcularCierre, type LavadoParaCierre } from "../../shared/cierre";
-import { esCentavosValido } from "../../shared/dinero";
+import { calcularCierre, type MetodoPago } from "../../shared/cierre";
 import { diaGuatemala, esDiaValido, sumarDias } from "../../shared/fechas";
-import type { MetodoPago } from "../../shared/tipos";
-import { auditar, obtenerDb, type Db } from "../db";
+import { conSesion, requiere } from "../auth";
+import { auditar } from "../auditoria";
+import { obtenerDb, type Db } from "../db";
 import type { AppEnv } from "../env";
-import { conSesion, requiere } from "../sesion";
-import { ahoraIso, ErrorApi, leerJson, textoOpcional } from "../util";
+import { validacion } from "./util";
 
-/**
- * Lavados que cuentan para el cierre de un día:
- * los cobrados ese día + los registrados ese día (para contar pendientes y anulados).
- */
-export async function lavadosDelDia(db: Db, dia: string): Promise<LavadoParaCierre[]> {
-  const lavador = alias(usuarios, "lavador");
+export const rutasCierre = new Hono<AppEnv>();
+rutasCierre.use("*", conSesion);
+
+/** Lavados cobrados en un día (y los anulados de ese día), listos para calcular el cierre. */
+export async function lavadosDelCierre(db: Db, dia: string) {
   const filas = await db
     .select({
       totalCentavos: lavados.totalCentavos,
-      estado: lavados.estado,
       metodoPago: lavados.metodoPago,
       lavadorId: lavados.lavadorId,
-      lavador: lavador.nombre,
+      lavadorNombre: usuarios.nombre,
       anulado: lavados.anulado,
-      diaCobro: lavados.diaCobro,
-      diaNegocio: lavados.diaNegocio,
+      estado: lavados.estado,
     })
     .from(lavados)
-    .innerJoin(lavador, eq(lavador.id, lavados.lavadorId))
-    .where(sql`${lavados.diaCobro} = ${dia} OR ${lavados.diaNegocio} = ${dia}`);
-  return filas
-    .map((f) => {
-      // Un lavado registrado este día pero cobrado otro día no cuenta aquí como cobrado
-      const cobradoEsteDia = f.diaCobro === dia;
-      return {
-        totalCentavos: f.totalCentavos,
-        estado: cobradoEsteDia ? f.estado : f.estado === "entregado" ? "otro_dia" : f.estado,
-        metodoPago: cobradoEsteDia ? (f.metodoPago as MetodoPago | null) : null,
-        lavadorId: f.lavadorId,
-        lavador: f.lavador,
-        anulado: f.anulado,
-      };
-    })
-    .filter((f) => f.estado !== "otro_dia");
+    .leftJoin(usuarios, eq(usuarios.id, lavados.lavadorId))
+    .where(eq(lavados.diaCobro, dia));
+  return filas.map((f) => ({ ...f, metodoPago: f.metodoPago as MetodoPago | null }));
 }
 
-export const rutasCierre = new Hono<AppEnv>()
-  .use(conSesion)
-
-  /** Vista previa del cierre de un día y el cierre guardado (si existe). */
-  .get("/cierre", requiere("cierre:hacer"), async (c) => {
-    const dia = c.req.query("dia") || diaGuatemala();
-    if (!esDiaValido(dia)) throw new ErrorApi(400, "Fecha inválida");
-    const db = obtenerDb(c.env);
-    const [guardado] = await db
-      .select({ c: cierres, cerradoPor: usuarios.nombre })
-      .from(cierres)
-      .innerJoin(usuarios, eq(usuarios.id, cierres.cerradoPor))
-      .where(eq(cierres.diaNegocio, dia));
-    const resumen = calcularCierre(await lavadosDelDia(db, dia));
-    return c.json({
-      dia,
-      resumen,
-      cierre: guardado ? { ...guardado.c, porLavador: JSON.parse(guardado.c.porLavador), cerradoPorNombre: guardado.cerradoPor } : null,
-    });
-  })
-
-  /** Guardar (o rehacer) el cierre con el efectivo contado. */
-  .post("/cierre", requiere("cierre:hacer"), async (c) => {
-    const cuerpo = await leerJson<{ dia?: string; efectivoContadoCentavos?: number; notas?: string }>(c);
-    const dia = cuerpo.dia ?? diaGuatemala();
-    if (!esDiaValido(dia)) throw new ErrorApi(400, "Fecha inválida");
-    if (dia > diaGuatemala()) throw new ErrorApi(400, "No se puede cerrar un día que no ha llegado");
-    if (!esCentavosValido(cuerpo.efectivoContadoCentavos)) throw new ErrorApi(400, "Escribe el efectivo contado");
-    const notas = textoOpcional(cuerpo.notas);
-    const db = obtenerDb(c.env);
-    const usuario = c.get("usuario");
-    const r = calcularCierre(await lavadosDelDia(db, dia), cuerpo.efectivoContadoCentavos);
-    const valores = {
-      diaNegocio: dia,
-      cantidadLavados: r.cantidadLavados,
-      totalCentavos: r.totalCentavos,
-      efectivoCentavos: r.porMetodo.efectivo,
-      tarjetaCentavos: r.porMetodo.tarjeta,
-      transferenciaCentavos: r.porMetodo.transferencia,
-      efectivoContadoCentavos: r.efectivoContadoCentavos!,
-      diferenciaCentavos: r.diferenciaCentavos!,
-      porLavador: JSON.stringify(r.porLavador),
-      notas,
-      cerradoPor: usuario.id,
-      actualizadoEn: ahoraIso(),
-      respaldadoEn: null,
-    };
-    const [guardado] = await db
-      .insert(cierres)
-      .values(valores)
-      .onConflictDoUpdate({ target: cierres.diaNegocio, set: valores })
-      .returning();
-    await auditar(db, usuario.id, "cierre_guardado", "cierre", guardado.id, {
-      dia,
-      total: r.totalCentavos,
-      contado: r.efectivoContadoCentavos,
-      diferencia: r.diferenciaCentavos,
-    });
-    return c.json({ resumen: r, cierre: { ...guardado, porLavador: r.porLavador } });
-  })
-
-  /** Totales cobrados por día en un rango (por defecto, últimos 14 días). */
-  .get("/reportes", requiere("reportes:ver"), async (c) => {
-    const hasta = c.req.query("hasta") || diaGuatemala();
-    const desde = c.req.query("desde") || sumarDias(hasta, -13);
-    if (!esDiaValido(desde) || !esDiaValido(hasta) || desde > hasta) throw new ErrorApi(400, "Rango inválido");
-    const db = obtenerDb(c.env);
-    const filas = await db
-      .select({
-        dia: lavados.diaCobro,
-        cantidad: sql<number>`count(*)`,
-        totalCentavos: sql<number>`coalesce(sum(${lavados.totalCentavos}), 0)`,
-        efectivo: sql<number>`coalesce(sum(case when ${lavados.metodoPago} = 'efectivo' then ${lavados.totalCentavos} end), 0)`,
-        tarjeta: sql<number>`coalesce(sum(case when ${lavados.metodoPago} = 'tarjeta' then ${lavados.totalCentavos} end), 0)`,
-        transferencia: sql<number>`coalesce(sum(case when ${lavados.metodoPago} = 'transferencia' then ${lavados.totalCentavos} end), 0)`,
-      })
+rutasCierre.get("/:dia", requiere("hacer_cierre"), async (c) => {
+  const dia = c.req.param("dia") === "hoy" ? diaGuatemala() : c.req.param("dia");
+  if (!esDiaValido(dia)) return c.json({ error: "Fecha inválida." }, 400);
+  const db = obtenerDb(c.env.DB);
+  const [filas, existente, pendientes] = await Promise.all([
+    lavadosDelCierre(db, dia),
+    db.query.cierres.findFirst({ where: eq(cierres.dia, dia) }),
+    db
+      .select({ id: lavados.id, placa: lavados.placa, estado: lavados.estado, totalCentavos: lavados.totalCentavos })
       .from(lavados)
-      .where(
-        and(
-          eq(lavados.anulado, false),
-          isNotNull(lavados.diaCobro),
-          gte(lavados.diaCobro, desde),
-          lte(lavados.diaCobro, hasta),
-        ),
-      )
-      .groupBy(lavados.diaCobro)
-      .orderBy(asc(lavados.diaCobro));
-    const cerrados = await db
-      .select({ dia: cierres.diaNegocio, diferencia: cierres.diferenciaCentavos })
-      .from(cierres)
-      .where(and(gte(cierres.diaNegocio, desde), lte(cierres.diaNegocio, hasta)));
-    const mapaCierres = new Map(cerrados.map((x) => [x.dia, x.diferencia]));
-    return c.json({
-      desde,
-      hasta,
-      dias: filas.map((f) => ({ ...f, cerrado: mapaCierres.has(f.dia!), diferenciaCentavos: mapaCierres.get(f.dia!) ?? null })),
-    });
+      .where(and(eq(lavados.dia, dia), ne(lavados.estado, "entregado"), eq(lavados.anulado, false))),
+  ]);
+  const anulados = await db
+    .select({ id: lavados.id })
+    .from(lavados)
+    .where(and(eq(lavados.dia, dia), eq(lavados.anulado, true)));
+  const resumen = calcularCierre(filas, existente?.efectivoContadoCentavos ?? null);
+  let cerradoPorNombre: string | null = null;
+  if (existente) {
+    const u = await db.query.usuarios.findFirst({ where: eq(usuarios.id, existente.cerradoPor) });
+    cerradoPorNombre = u?.nombre ?? null;
+  }
+  return c.json({
+    dia,
+    resumen: { ...resumen, numAnulados: anulados.length },
+    cierre: existente ? { ...existente, cerradoPorNombre } : null,
+    pendientes,
   });
+});
+
+rutasCierre.post(
+  "/",
+  requiere("hacer_cierre"),
+  zValidator(
+    "json",
+    z.object({
+      dia: z.string().refine(esDiaValido, "Fecha inválida"),
+      efectivoContadoCentavos: z.number().int().min(0).max(100_000_000),
+      notas: z.string().trim().max(500).optional(),
+    }),
+    validacion,
+  ),
+  async (c) => {
+    const { dia, efectivoContadoCentavos, notas } = c.req.valid("json");
+    if (dia > diaGuatemala()) return c.json({ error: "No se puede cerrar un día que no ha llegado." }, 400);
+    const db = obtenerDb(c.env.DB);
+    const resumen = calcularCierre(await lavadosDelCierre(db, dia), efectivoContadoCentavos);
+    const valores = {
+      dia,
+      numLavados: resumen.numLavados,
+      totalCentavos: resumen.totalCentavos,
+      efectivoCentavos: resumen.porMetodo.efectivo,
+      tarjetaCentavos: resumen.porMetodo.tarjeta,
+      transferenciaCentavos: resumen.porMetodo.transferencia,
+      efectivoContadoCentavos,
+      diferenciaCentavos: resumen.diferenciaCentavos!,
+      porLavadorJson: JSON.stringify(resumen.porLavador),
+      notas: notas || null,
+      cerradoPor: c.get("usuario").id,
+      creadoEn: new Date(),
+    };
+    const anterior = await db.query.cierres.findFirst({ where: eq(cierres.dia, dia) });
+    await db.insert(cierres).values(valores).onConflictDoUpdate({ target: cierres.dia, set: valores });
+    await auditar(db, c.get("usuario").id, anterior ? "rehacer_cierre" : "cierre", "cierre", dia, {
+      total: resumen.totalCentavos,
+      efectivoContadoCentavos,
+      diferencia: resumen.diferenciaCentavos,
+      anterior: anterior ? { total: anterior.totalCentavos, diferencia: anterior.diferenciaCentavos } : undefined,
+    });
+    return c.json({ ok: true, resumen });
+  },
+);
+
+/** Reporte de los últimos días (solo dueño): totales por día cobrado y por servicio. */
+export const rutasReportes = new Hono<AppEnv>();
+rutasReportes.use("*", conSesion, requiere("ver_reportes"));
+
+rutasReportes.get("/", async (c) => {
+  const dias = Math.min(Math.max(Number(c.req.query("dias") ?? 14) || 14, 1), 90);
+  const hasta = diaGuatemala();
+  const desde = sumarDias(hasta, -(dias - 1));
+  const db = obtenerDb(c.env.DB);
+  const porDia = await db
+    .select({
+      dia: lavados.diaCobro,
+      numLavados: sql<number>`count(*)`,
+      totalCentavos: sql<number>`sum(${lavados.totalCentavos})`,
+      efectivoCentavos: sql<number>`coalesce(sum(case when ${lavados.metodoPago} = 'efectivo' then ${lavados.totalCentavos} end), 0)`,
+      tarjetaCentavos: sql<number>`coalesce(sum(case when ${lavados.metodoPago} = 'tarjeta' then ${lavados.totalCentavos} end), 0)`,
+      transferenciaCentavos: sql<number>`coalesce(sum(case when ${lavados.metodoPago} = 'transferencia' then ${lavados.totalCentavos} end), 0)`,
+    })
+    .from(lavados)
+    .where(
+      and(
+        isNotNull(lavados.diaCobro),
+        gte(lavados.diaCobro, desde),
+        lte(lavados.diaCobro, hasta),
+        eq(lavados.anulado, false),
+        eq(lavados.estado, "entregado"),
+      ),
+    )
+    .groupBy(lavados.diaCobro)
+    .orderBy(desc(lavados.diaCobro));
+  const cierresRango = porDia.length
+    ? await db
+        .select({ dia: cierres.dia, diferenciaCentavos: cierres.diferenciaCentavos })
+        .from(cierres)
+        .where(inArray(cierres.dia, porDia.map((d) => d.dia!)))
+    : [];
+  const difPorDia = new Map(cierresRango.map((x) => [x.dia, x.diferenciaCentavos]));
+  const porServicio = await db.all<{ nombre: string; cantidad: number; totalCentavos: number }>(sql`
+    select i.nombre as nombre, count(*) as cantidad, sum(i.precio_centavos) as totalCentavos
+    from lavado_items i join lavados l on l.id = i.lavado_id
+    where l.anulado = 0 and l.estado = 'entregado' and l.dia_cobro between ${desde} and ${hasta}
+    group by i.nombre order by totalCentavos desc`);
+  return c.json({
+    desde,
+    hasta,
+    porDia: porDia.map((d) => ({ ...d, cerrado: difPorDia.has(d.dia!), diferenciaCentavos: difPorDia.get(d.dia!) ?? null })),
+    porServicio,
+  });
+});

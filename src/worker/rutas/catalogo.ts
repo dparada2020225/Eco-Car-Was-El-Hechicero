@@ -1,131 +1,157 @@
 import { Hono } from "hono";
+import { zValidator } from "@hono/zod-validator";
+import { z } from "zod";
 import { and, asc, eq } from "drizzle-orm";
-import { precios, servicios, tiposVehiculo, usuarios } from "../../db/schema";
-import { esCentavosValido } from "../../shared/dinero";
-import { CATEGORIAS_SERVICIO, type Catalogo, type CategoriaServicio } from "../../shared/tipos";
-import { auditar, obtenerDb, type Db } from "../db";
+import { precios, servicios, tiposVehiculo } from "../../db/schema";
+import { puede } from "../../shared/permisos";
+import { conSesion, requiere } from "../auth";
+import { auditar } from "../auditoria";
+import { obtenerDb } from "../db";
 import type { AppEnv } from "../env";
-import { conSesion, requiere } from "../sesion";
-import { ErrorApi, idDeRuta, leerJson, textoRequerido } from "../util";
+import { idParam, validacion } from "./util";
 
-export async function leerCatalogo(db: Db): Promise<Catalogo> {
-  const [tipos, servs, ps] = await Promise.all([
-    db.select().from(tiposVehiculo).orderBy(asc(tiposVehiculo.orden), asc(tiposVehiculo.id)),
-    db.select().from(servicios).orderBy(asc(servicios.orden), asc(servicios.id)),
+export const rutasCatalogo = new Hono<AppEnv>();
+rutasCatalogo.use("*", conSesion);
+
+/** Catálogo completo. Con ?todos=1 (solo dueño) incluye lo desactivado. */
+rutasCatalogo.get("/", async (c) => {
+  const db = obtenerDb(c.env.DB);
+  const todos = c.req.query("todos") === "1" && puede(c.get("usuario").rol, "editar_catalogo");
+  const [tipos, servs, listaPrecios] = await Promise.all([
+    db.select().from(tiposVehiculo).where(todos ? undefined : eq(tiposVehiculo.activo, true)).orderBy(asc(tiposVehiculo.orden), asc(tiposVehiculo.id)),
+    db.select().from(servicios).where(todos ? undefined : eq(servicios.activo, true)).orderBy(asc(servicios.orden), asc(servicios.id)),
     db.select().from(precios),
   ]);
-  const mapa: Catalogo["precios"] = {};
-  for (const p of ps) (mapa[p.servicioId] ??= {})[p.tipoVehiculoId] = p.precioCentavos;
-  return {
-    tipos,
-    servicios: servs.map((s) => ({ ...s, categoria: s.categoria as CategoriaServicio })),
-    precios: mapa,
-  };
-}
+  return c.json({ tiposVehiculo: tipos, servicios: servs, precios: listaPrecios });
+});
 
-function ordenValido(v: unknown): number | undefined {
-  if (v === undefined) return undefined;
-  if (!Number.isSafeInteger(v) || (v as number) < 0) throw new ErrorApi(400, "Orden inválido");
-  return v as number;
-}
+const nombre = z.string().trim().min(1, "Escribe un nombre").max(60);
 
-export const rutasCatalogo = new Hono<AppEnv>()
-  .use(conSesion)
+rutasCatalogo.post(
+  "/tipos",
+  requiere("editar_catalogo"),
+  zValidator("json", z.object({ nombre, orden: z.number().int().min(0).max(999).optional() }), validacion),
+  async (c) => {
+    const datos = c.req.valid("json");
+    const db = obtenerDb(c.env.DB);
+    const [nuevo] = await db.insert(tiposVehiculo).values({ nombre: datos.nombre, orden: datos.orden ?? 99 }).returning();
+    await auditar(db, c.get("usuario").id, "crear_tipo_vehiculo", "tipo_vehiculo", nuevo.id, datos);
+    return c.json(nuevo, 201);
+  },
+);
 
-  /** Catálogo y lista de lavadores (para registrar lavados). */
-  .get("/", async (c) => {
-    const db = obtenerDb(c.env);
-    const lavadores = await db
-      .select({ id: usuarios.id, nombre: usuarios.nombre })
-      .from(usuarios)
-      .where(eq(usuarios.activo, true))
-      .orderBy(asc(usuarios.nombre));
-    return c.json({ ...(await leerCatalogo(db)), lavadores });
-  })
+rutasCatalogo.patch(
+  "/tipos/:id",
+  requiere("editar_catalogo"),
+  zValidator(
+    "json",
+    z.object({ nombre: nombre.optional(), orden: z.number().int().min(0).max(999).optional(), activo: z.boolean().optional() }),
+    validacion,
+  ),
+  async (c) => {
+    const id = idParam(c);
+    if (!id) return c.json({ error: "No encontrado." }, 404);
+    const datos = c.req.valid("json");
+    const db = obtenerDb(c.env.DB);
+    const [act] = await db.update(tiposVehiculo).set(datos).where(eq(tiposVehiculo.id, id)).returning();
+    if (!act) return c.json({ error: "No encontrado." }, 404);
+    await auditar(db, c.get("usuario").id, "editar_tipo_vehiculo", "tipo_vehiculo", id, datos);
+    return c.json(act);
+  },
+);
 
-  // ---------- Solo dueño ----------
-  .post("/tipos", requiere("catalogo:editar"), async (c) => {
-    const b = await leerJson<{ nombre?: string; orden?: number }>(c);
-    const db = obtenerDb(c.env);
-    const [t] = await db
-      .insert(tiposVehiculo)
-      .values({ nombre: textoRequerido(b.nombre, "el nombre", 40), orden: ordenValido(b.orden) ?? 99 })
-      .returning();
-    await auditar(db, c.get("usuario").id, "tipo_creado", "tipo_vehiculo", t.id, { nombre: t.nombre });
-    return c.json({ tipo: t }, 201);
-  })
-
-  .patch("/tipos/:id", requiere("catalogo:editar"), async (c) => {
-    const id = idDeRuta(c);
-    const b = await leerJson<{ nombre?: string; orden?: number; activo?: boolean }>(c);
-    const cambios: Partial<typeof tiposVehiculo.$inferInsert> = {};
-    if (b.nombre !== undefined) cambios.nombre = textoRequerido(b.nombre, "el nombre", 40);
-    if (b.orden !== undefined) cambios.orden = ordenValido(b.orden);
-    if (b.activo !== undefined) cambios.activo = Boolean(b.activo);
-    if (!Object.keys(cambios).length) throw new ErrorApi(400, "Nada que cambiar");
-    const db = obtenerDb(c.env);
-    const [t] = await db.update(tiposVehiculo).set(cambios).where(eq(tiposVehiculo.id, id)).returning();
-    if (!t) throw new ErrorApi(404, "No encontrado");
-    await auditar(db, c.get("usuario").id, "tipo_editado", "tipo_vehiculo", id, cambios);
-    return c.json({ tipo: t });
-  })
-
-  .post("/servicios", requiere("catalogo:editar"), async (c) => {
-    const b = await leerJson<{ nombre?: string; categoria?: CategoriaServicio; orden?: number }>(c);
-    if (!b.categoria || !CATEGORIAS_SERVICIO.includes(b.categoria)) throw new ErrorApi(400, "Categoría inválida");
-    const db = obtenerDb(c.env);
-    const [s] = await db
+rutasCatalogo.post(
+  "/servicios",
+  requiere("editar_catalogo"),
+  zValidator(
+    "json",
+    z.object({ nombre, tipo: z.enum(["principal", "extra"]), orden: z.number().int().min(0).max(999).optional() }),
+    validacion,
+  ),
+  async (c) => {
+    const datos = c.req.valid("json");
+    const db = obtenerDb(c.env.DB);
+    const [nuevo] = await db
       .insert(servicios)
-      .values({ nombre: textoRequerido(b.nombre, "el nombre", 60), categoria: b.categoria, orden: ordenValido(b.orden) ?? 99 })
+      .values({ nombre: datos.nombre, tipo: datos.tipo, orden: datos.orden ?? 99 })
       .returning();
-    await auditar(db, c.get("usuario").id, "servicio_creado", "servicio", s.id, { nombre: s.nombre });
-    return c.json({ servicio: s }, 201);
-  })
+    await auditar(db, c.get("usuario").id, "crear_servicio", "servicio", nuevo.id, datos);
+    return c.json(nuevo, 201);
+  },
+);
 
-  .patch("/servicios/:id", requiere("catalogo:editar"), async (c) => {
-    const id = idDeRuta(c);
-    const b = await leerJson<{ nombre?: string; categoria?: CategoriaServicio; orden?: number; activo?: boolean }>(c);
-    const cambios: Partial<typeof servicios.$inferInsert> = {};
-    if (b.nombre !== undefined) cambios.nombre = textoRequerido(b.nombre, "el nombre", 60);
-    if (b.categoria !== undefined) {
-      if (!CATEGORIAS_SERVICIO.includes(b.categoria)) throw new ErrorApi(400, "Categoría inválida");
-      cambios.categoria = b.categoria;
-    }
-    if (b.orden !== undefined) cambios.orden = ordenValido(b.orden);
-    if (b.activo !== undefined) cambios.activo = Boolean(b.activo);
-    if (!Object.keys(cambios).length) throw new ErrorApi(400, "Nada que cambiar");
-    const db = obtenerDb(c.env);
-    const [s] = await db.update(servicios).set(cambios).where(eq(servicios.id, id)).returning();
-    if (!s) throw new ErrorApi(404, "No encontrado");
-    await auditar(db, c.get("usuario").id, "servicio_editado", "servicio", id, cambios);
-    return c.json({ servicio: s });
-  })
+rutasCatalogo.patch(
+  "/servicios/:id",
+  requiere("editar_catalogo"),
+  zValidator(
+    "json",
+    z.object({
+      nombre: nombre.optional(),
+      tipo: z.enum(["principal", "extra"]).optional(),
+      orden: z.number().int().min(0).max(999).optional(),
+      activo: z.boolean().optional(),
+    }),
+    validacion,
+  ),
+  async (c) => {
+    const id = idParam(c);
+    if (!id) return c.json({ error: "No encontrado." }, 404);
+    const datos = c.req.valid("json");
+    const db = obtenerDb(c.env.DB);
+    const [act] = await db.update(servicios).set(datos).where(eq(servicios.id, id)).returning();
+    if (!act) return c.json({ error: "No encontrado." }, 404);
+    await auditar(db, c.get("usuario").id, "editar_servicio", "servicio", id, datos);
+    return c.json(act);
+  },
+);
 
-  /** Poner o quitar (precioCentavos = null) el precio de un servicio para un tipo de vehículo. */
-  .put("/precios", requiere("catalogo:editar"), async (c) => {
-    const b = await leerJson<{ servicioId?: number; tipoVehiculoId?: number; precioCentavos?: number | null }>(c);
-    const servicioId = Number(b.servicioId);
-    const tipoVehiculoId = Number(b.tipoVehiculoId);
-    if (!Number.isSafeInteger(servicioId) || !Number.isSafeInteger(tipoVehiculoId)) throw new ErrorApi(400, "Datos inválidos");
-    const db = obtenerDb(c.env);
-    const [s] = await db.select({ id: servicios.id }).from(servicios).where(eq(servicios.id, servicioId));
-    const [t] = await db.select({ id: tiposVehiculo.id }).from(tiposVehiculo).where(eq(tiposVehiculo.id, tipoVehiculoId));
-    if (!s || !t) throw new ErrorApi(404, "Servicio o tipo no encontrado");
-    const donde = and(eq(precios.servicioId, servicioId), eq(precios.tipoVehiculoId, tipoVehiculoId));
-    const [anterior] = await db.select().from(precios).where(donde);
-    if (b.precioCentavos === null) {
-      await db.delete(precios).where(donde);
+/** Fija el precio de un servicio para un tipo de vehículo. null = no se ofrece para ese tipo. */
+rutasCatalogo.put(
+  "/precios",
+  requiere("editar_catalogo"),
+  zValidator(
+    "json",
+    z.object({
+      servicioId: z.number().int().positive(),
+      tipoVehiculoId: z.number().int().positive(),
+      precioCentavos: z.number().int().min(0).max(10_000_000).nullable(),
+    }),
+    validacion,
+  ),
+  async (c) => {
+    const { servicioId, tipoVehiculoId, precioCentavos } = c.req.valid("json");
+    const db = obtenerDb(c.env.DB);
+    const anterior = await db.query.precios.findFirst({
+      where: and(eq(precios.servicioId, servicioId), eq(precios.tipoVehiculoId, tipoVehiculoId)),
+    });
+    if (precioCentavos === null) {
+      await db
+        .delete(precios)
+        .where(and(eq(precios.servicioId, servicioId), eq(precios.tipoVehiculoId, tipoVehiculoId)));
     } else {
-      if (!esCentavosValido(b.precioCentavos) || b.precioCentavos > 10_000_000) throw new ErrorApi(400, "Precio inválido");
+      const existe = await db.query.servicios.findFirst({ where: eq(servicios.id, servicioId) });
+      const existeTipo = await db.query.tiposVehiculo.findFirst({ where: eq(tiposVehiculo.id, tipoVehiculoId) });
+      if (!existe || !existeTipo) return c.json({ error: "Servicio o tipo de vehículo no existe." }, 400);
       await db
         .insert(precios)
-        .values({ servicioId, tipoVehiculoId, precioCentavos: b.precioCentavos })
-        .onConflictDoUpdate({ target: [precios.servicioId, precios.tipoVehiculoId], set: { precioCentavos: b.precioCentavos } });
+        .values({ servicioId, tipoVehiculoId, precioCentavos, esEjemplo: false })
+        .onConflictDoUpdate({
+          target: [precios.servicioId, precios.tipoVehiculoId],
+          set: { precioCentavos, esEjemplo: false },
+        });
     }
-    await auditar(db, c.get("usuario").id, "precio_editado", "servicio", servicioId, {
-      tipoVehiculoId,
+    await auditar(db, c.get("usuario").id, "editar_precio", "precio", `${servicioId}-${tipoVehiculoId}`, {
       antes: anterior?.precioCentavos ?? null,
-      despues: b.precioCentavos ?? null,
+      despues: precioCentavos,
     });
     return c.json({ ok: true });
-  });
+  },
+);
+
+/** Confirma todos los precios de ejemplo tal como están (les quita la marca "de ejemplo"). */
+rutasCatalogo.post("/precios/confirmar-ejemplo", requiere("editar_catalogo"), async (c) => {
+  const db = obtenerDb(c.env.DB);
+  await db.update(precios).set({ esEjemplo: false }).where(eq(precios.esEjemplo, true));
+  await auditar(db, c.get("usuario").id, "confirmar_precios_ejemplo", "precio", null);
+  return c.json({ ok: true });
+});

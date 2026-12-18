@@ -1,58 +1,62 @@
 import { describe, expect, it } from "vitest";
-import { calcularTotal, calcularVuelto, formatearQ, parsearQ } from "../src/shared/dinero";
+import { aCentavos, calcularTotal, calcularVuelto, formatoQ, sugerenciasDePago } from "../src/shared/dinero";
 import { normalizarPlaca } from "../src/shared/placa";
-import { diaGuatemala, sumarDias } from "../src/shared/fechas";
+import { diaCorto, diaGuatemala, diaLargo, sumarDias } from "../src/shared/fechas";
 
 describe("dinero en centavos", () => {
-  it("formatea en quetzales", () => {
-    expect(formatearQ(2550)).toBe("Q 25.50");
-    expect(formatearQ(0)).toBe("Q 0.00");
-    expect(formatearQ(125075)).toBe("Q 1,250.75");
-    expect(formatearQ(-500)).toBe("-Q 5.00");
-    expect(() => formatearQ(10.5)).toThrow();
+  it("convierte texto en quetzales a centavos sin errores de punto flotante", () => {
+    expect(aCentavos("50")).toBe(5000);
+    expect(aCentavos("50.5")).toBe(5050);
+    expect(aCentavos("0.10")).toBe(10);
+    expect(aCentavos("Q 1,234.75")).toBe(123475);
+    expect(aCentavos("19.99")).toBe(1999); // 19.99 * 100 = 1998.9999… en flotante
   });
 
-  it("convierte texto a centavos sin errores de punto flotante", () => {
-    expect(parsearQ("25")).toBe(2500);
-    expect(parsearQ("25.5")).toBe(2550);
-    expect(parsearQ("0.29")).toBe(29);
-    expect(parsearQ("Q 1,250.75")).toBe(125075);
-    expect(parsearQ("19.99")).toBe(1999);
-    expect(parsearQ("1.005")).toBeNull();
-    expect(parsearQ("abc")).toBeNull();
-    expect(parsearQ("-5")).toBeNull();
-    expect(parsearQ("")).toBeNull();
+  it("rechaza montos inválidos", () => {
+    expect(aCentavos("")).toBeNull();
+    expect(aCentavos("-5")).toBeNull();
+    expect(aCentavos("12.345")).toBeNull();
+    expect(aCentavos("abc")).toBeNull();
   });
 
-  it("suma el total de los servicios", () => {
+  it("da formato de quetzales", () => {
+    expect(formatoQ(123450)).toBe("Q 1,234.50");
+    expect(formatoQ(0)).toBe("Q 0.00");
+    expect(formatoQ(-2500)).toBe("-Q 25.00");
+  });
+
+  it("suma el total de servicio + extras", () => {
     expect(calcularTotal([{ precioCentavos: 6000 }, { precioCentavos: 1500 }, { precioCentavos: 4000 }])).toBe(11500);
     expect(calcularTotal([])).toBe(0);
-    // 0.1 + 0.2 en centavos no tiene problema
-    expect(calcularTotal([{ precioCentavos: 10 }, { precioCentavos: 20 }])).toBe(30);
     expect(() => calcularTotal([{ precioCentavos: 10.5 }])).toThrow();
     expect(() => calcularTotal([{ precioCentavos: -100 }])).toThrow();
   });
 
-  it("calcula el vuelto", () => {
+  it("calcula el vuelto o lo que falta", () => {
     expect(calcularVuelto(7500, 10000)).toEqual({ ok: true, vueltoCentavos: 2500 });
     expect(calcularVuelto(7500, 7500)).toEqual({ ok: true, vueltoCentavos: 0 });
     expect(calcularVuelto(7500, 5000)).toEqual({ ok: false, faltanCentavos: 2500 });
-    expect(() => calcularVuelto(7500, -1)).toThrow();
+  });
+
+  it("sugiere billetes que alcanzan para pagar", () => {
+    expect(sugerenciasDePago(7500)).toEqual([7500, 8000, 10000, 20000]);
+    expect(sugerenciasDePago(5000)).toEqual([5000, 10000, 20000]);
   });
 });
 
-describe("placas y fechas", () => {
-  it("normaliza placas", () => {
+describe("placa y fechas", () => {
+  it("normaliza la placa a mayúsculas sin guiones ni espacios", () => {
     expect(normalizarPlaca("p-123 abc")).toBe("P123ABC");
-    expect(normalizarPlaca(" M 456-DEF ")).toBe("M456DEF");
+    expect(normalizarPlaca(" M 456-def ")).toBe("M456DEF");
   });
 
-  it("calcula el día en Guatemala (UTC-6)", () => {
-    // 18 dic 23:30 en Guatemala = 19 dic 05:30 UTC
-    expect(diaGuatemala(new Date("2026-12-19T05:30:00Z"))).toBe("2026-12-18");
-    expect(diaGuatemala(new Date("2026-12-19T06:00:00Z"))).toBe("2026-12-19");
-    // El cron de las 05:00 UTC cae todavía en el día anterior en Guatemala
-    expect(diaGuatemala(new Date("2026-12-19T05:00:00Z"))).toBe("2026-12-18");
+  it("calcula el día en Guatemala (UTC-6), no en UTC", () => {
+    // 17 dic 2026 a las 11:30 p.m. en Guatemala = 18 dic 05:30 UTC
+    expect(diaGuatemala(new Date("2026-12-18T05:30:00Z"))).toBe("2026-12-17");
+    expect(diaGuatemala(new Date("2026-12-18T06:00:00Z"))).toBe("2026-12-18");
     expect(sumarDias("2026-12-31", 1)).toBe("2027-01-01");
+    expect(sumarDias("2026-03-01", -1)).toBe("2026-02-28");
+    expect(diaLargo("2026-12-17")).toBe("Jueves, 17 de diciembre de 2026");
+    expect(diaCorto("2026-12-17")).toMatch(/^Jue 17 dic/);
   });
 });

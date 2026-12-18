@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "2846c5f4-4ecd-410d-a0f2-28b17409065d",
+  "id": "f8d8ab8d-cd08-4291-90f0-178564003ece",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "auditoria": {
@@ -37,13 +37,13 @@
         },
         "entidad_id": {
           "name": "entidad_id",
-          "type": "integer",
+          "type": "text",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
-        "detalle": {
-          "name": "detalle",
+        "detalle_json": {
+          "name": "detalle_json",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -51,17 +51,18 @@
         },
         "creado_en": {
           "name": "creado_en",
-          "type": "text",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(unixepoch('subsec') * 1000)"
         }
       },
       "indexes": {
-        "auditoria_fecha_idx": {
-          "name": "auditoria_fecha_idx",
+        "auditoria_accion_idx": {
+          "name": "auditoria_accion_idx",
           "columns": [
+            "accion",
             "creado_en"
           ],
           "isUnique": false
@@ -96,15 +97,15 @@
           "notNull": true,
           "autoincrement": true
         },
-        "dia_negocio": {
-          "name": "dia_negocio",
+        "dia": {
+          "name": "dia",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
-        "cantidad_lavados": {
-          "name": "cantidad_lavados",
+        "num_lavados": {
+          "name": "num_lavados",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
@@ -152,8 +153,8 @@
           "notNull": true,
           "autoincrement": false
         },
-        "por_lavador": {
-          "name": "por_lavador",
+        "por_lavador_json": {
+          "name": "por_lavador_json",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -175,33 +176,25 @@
         },
         "creado_en": {
           "name": "creado_en",
-          "type": "text",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
-        },
-        "actualizado_en": {
-          "name": "actualizado_en",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(unixepoch('subsec') * 1000)"
         },
         "respaldado_en": {
           "name": "respaldado_en",
-          "type": "text",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         }
       },
       "indexes": {
-        "cierres_dia_negocio_unique": {
-          "name": "cierres_dia_negocio_unique",
+        "cierres_dia_unico": {
+          "name": "cierres_dia_unico",
           "columns": [
-            "dia_negocio"
+            "dia"
           ],
           "isUnique": true
         }
@@ -256,20 +249,19 @@
           "notNull": true,
           "autoincrement": false
         },
+        "tipo": {
+          "name": "tipo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
         "precio_centavos": {
           "name": "precio_centavos",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
-        },
-        "es_extra": {
-          "name": "es_extra",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
         }
       },
       "indexes": {
@@ -337,11 +329,18 @@
           "notNull": true,
           "autoincrement": false
         },
+        "tipo_vehiculo_nombre": {
+          "name": "tipo_vehiculo_nombre",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
         "lavador_id": {
           "name": "lavador_id",
           "type": "integer",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
         },
         "registrado_por": {
@@ -366,39 +365,54 @@
           "notNull": true,
           "autoincrement": false
         },
-        "metodo_pago": {
-          "name": "metodo_pago",
+        "notas": {
+          "name": "notas",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
-        "pagado_con_centavos": {
-          "name": "pagado_con_centavos",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "vuelto_centavos": {
-          "name": "vuelto_centavos",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "cobrado_por": {
-          "name": "cobrado_por",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "dia_negocio": {
-          "name": "dia_negocio",
+        "dia": {
+          "name": "dia",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
+          "autoincrement": false
+        },
+        "creado_en": {
+          "name": "creado_en",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch('subsec') * 1000)"
+        },
+        "lavando_en": {
+          "name": "lavando_en",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "listo_en": {
+          "name": "listo_en",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "entregado_en": {
+          "name": "entregado_en",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "entregado_por": {
+          "name": "entregado_por",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
           "autoincrement": false
         },
         "dia_cobro": {
@@ -408,32 +422,23 @@
           "notNull": false,
           "autoincrement": false
         },
-        "creado_en": {
-          "name": "creado_en",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
-        },
-        "actualizado_en": {
-          "name": "actualizado_en",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
-        },
-        "entregado_en": {
-          "name": "entregado_en",
+        "metodo_pago": {
+          "name": "metodo_pago",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
-        "notas": {
-          "name": "notas",
-          "type": "text",
+        "monto_recibido_centavos": {
+          "name": "monto_recibido_centavos",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "vuelto_centavos": {
+          "name": "vuelto_centavos",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
@@ -462,14 +467,22 @@
         },
         "anulado_en": {
           "name": "anulado_en",
-          "type": "text",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
+        "actualizado_en": {
+          "name": "actualizado_en",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch('subsec') * 1000)"
+        },
         "respaldado_en": {
           "name": "respaldado_en",
-          "type": "text",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
@@ -483,24 +496,31 @@
           ],
           "isUnique": false
         },
-        "lavados_dia_idx": {
-          "name": "lavados_dia_idx",
+        "lavados_respaldo_idx": {
+          "name": "lavados_respaldo_idx",
           "columns": [
-            "dia_negocio"
+            "respaldado_en"
           ],
           "isUnique": false
         },
-        "lavados_cobro_idx": {
-          "name": "lavados_cobro_idx",
+        "lavados_dia_idx": {
+          "name": "lavados_dia_idx",
+          "columns": [
+            "dia"
+          ],
+          "isUnique": false
+        },
+        "lavados_dia_cobro_idx": {
+          "name": "lavados_dia_cobro_idx",
           "columns": [
             "dia_cobro"
           ],
           "isUnique": false
         },
-        "lavados_respaldo_idx": {
-          "name": "lavados_respaldo_idx",
+        "lavados_estado_idx": {
+          "name": "lavados_estado_idx",
           "columns": [
-            "respaldado_en"
+            "estado"
           ],
           "isUnique": false
         }
@@ -545,12 +565,12 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "lavados_cobrado_por_usuarios_id_fk": {
-          "name": "lavados_cobrado_por_usuarios_id_fk",
+        "lavados_entregado_por_usuarios_id_fk": {
+          "name": "lavados_entregado_por_usuarios_id_fk",
           "tableFrom": "lavados",
           "tableTo": "usuarios",
           "columnsFrom": [
-            "cobrado_por"
+            "entregado_por"
           ],
           "columnsTo": [
             "id"
@@ -599,6 +619,14 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "es_ejemplo": {
+          "name": "es_ejemplo",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         }
       },
       "indexes": {},
@@ -659,16 +687,23 @@
           "notNull": true,
           "autoincrement": false
         },
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "iniciado_en": {
           "name": "iniciado_en",
-          "type": "text",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "terminado_en": {
           "name": "terminado_en",
-          "type": "text",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
@@ -696,8 +731,8 @@
           "autoincrement": false,
           "default": 0
         },
-        "detalles": {
-          "name": "detalles",
+        "items": {
+          "name": "items",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
@@ -713,8 +748,31 @@
           "default": 0
         }
       },
-      "indexes": {},
-      "foreignKeys": {},
+      "indexes": {
+        "respaldos_ok_idx": {
+          "name": "respaldos_ok_idx",
+          "columns": [
+            "ok",
+            "id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "respaldos_usuario_id_usuarios_id_fk": {
+          "name": "respaldos_usuario_id_usuarios_id_fk",
+          "tableFrom": "respaldos",
+          "tableTo": "usuarios",
+          "columnsFrom": [
+            "usuario_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
@@ -736,13 +794,12 @@
           "notNull": true,
           "autoincrement": false
         },
-        "categoria": {
-          "name": "categoria",
+        "tipo": {
+          "name": "tipo",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "autoincrement": false,
-          "default": "'principal'"
+          "autoincrement": false
         },
         "orden": {
           "name": "orden",
@@ -829,8 +886,7 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "autoincrement": false,
-          "default": "'colaborador'"
+          "autoincrement": false
         },
         "correo": {
           "name": "correo",
@@ -839,8 +895,8 @@
           "notNull": false,
           "autoincrement": false
         },
-        "password_hash": {
-          "name": "password_hash",
+        "contrasena_hash": {
+          "name": "contrasena_hash",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -850,7 +906,7 @@
           "name": "pin_hash",
           "type": "text",
           "primaryKey": false,
-          "notNull": false,
+          "notNull": true,
           "autoincrement": false
         },
         "activo": {
@@ -878,16 +934,16 @@
         },
         "creado_en": {
           "name": "creado_en",
-          "type": "text",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(unixepoch('subsec') * 1000)"
         }
       },
       "indexes": {
-        "usuarios_correo_idx": {
-          "name": "usuarios_correo_idx",
+        "usuarios_correo_unico": {
+          "name": "usuarios_correo_unico",
           "columns": [
             "correo"
           ],

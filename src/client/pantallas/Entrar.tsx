@@ -1,0 +1,162 @@
+import { useEffect, useState } from "react";
+import { Navigate, useLocation, useNavigate } from "react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, ErrorApi, post } from "../api";
+import { useAcceso } from "../sesion";
+import type { UsuarioEntrada } from "../tipos";
+import { Boton, Cargando, MensajeError } from "../componentes/ui";
+import { TecladoNumerico } from "../componentes/Teclados";
+
+function useAhora(cadaMs = 1000) {
+  const [ahora, setAhora] = useState(Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setAhora(Date.now()), cadaMs);
+    return () => clearInterval(id);
+  }, [cadaMs]);
+  return ahora;
+}
+
+function restante(hasta: number, ahora: number) {
+  const s = Math.max(0, Math.ceil((hasta - ahora) / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** Pantalla de entrada: tocar tu nombre y poner tu PIN. */
+export function Entrar() {
+  const acceso = useAcceso();
+  const navegar = useNavigate();
+  const ubicacion = useLocation();
+  const cliente = useQueryClient();
+  const ahora = useAhora();
+  const [elegido, setElegido] = useState<UsuarioEntrada | null>(null);
+  const [pin, setPin] = useState("");
+  const [bloqueadoHasta, setBloqueadoHasta] = useState<number | null>(null);
+
+  const usuarios = useQuery({
+    queryKey: ["usuarios-entrada"],
+    queryFn: () => api<UsuarioEntrada[]>("/acceso/usuarios"),
+    enabled: !!acceso.data?.dispositivo,
+    refetchInterval: 30_000,
+  });
+
+  const entrar = useMutation({
+    mutationFn: () => post("/acceso/entrar", { usuarioId: elegido!.id, pin }),
+    onSuccess: async () => {
+      await cliente.invalidateQueries({ queryKey: ["acceso"] });
+      const desde = (ubicacion.state as { desde?: string } | null)?.desde;
+      navegar(desde && desde !== "/entrar" ? desde : "/", { replace: true });
+    },
+    onError: (e) => {
+      setPin("");
+      if (e instanceof ErrorApi && typeof e.datos.bloqueadoHasta === "number") {
+        setBloqueadoHasta(e.datos.bloqueadoHasta);
+        usuarios.refetch();
+      }
+    },
+  });
+
+  if (acceso.isLoading) return <Cargando />;
+  if (acceso.data && !acceso.data.dispositivo) return <Navigate to="/autorizar" replace />;
+  if (acceso.data?.usuario) return <Navigate to="/" replace />;
+
+  const bloqueo = bloqueadoHasta && bloqueadoHasta > ahora ? bloqueadoHasta : null;
+
+  function elegir(u: UsuarioEntrada) {
+    setElegido(u);
+    setPin("");
+    setBloqueadoHasta(u.bloqueadoHasta);
+    entrar.reset();
+  }
+
+  return (
+    <div className="flex h-full bg-gradient-to-br from-secundario-900 via-secundario-800 to-primario-800">
+      <section className="flex w-1/2 flex-col p-6">
+        <div className="mb-6 flex items-center gap-4 text-white">
+          <img src="/logo.svg" alt="" className="size-16 rounded-2xl bg-white p-1.5" />
+          <div>
+            <h1 className="text-3xl font-black">Eco Car Wash El Hechicero</h1>
+            <p className="text-lg text-secundario-200">¿Quién está en turno? Toca tu nombre.</p>
+          </div>
+        </div>
+        {usuarios.isLoading ? (
+          <Cargando />
+        ) : (
+          <div className="grid flex-1 auto-rows-min grid-cols-2 gap-3 overflow-y-auto p-1 pb-4">
+            {usuarios.data?.map((u) => (
+              <button
+                key={u.id}
+                type="button"
+                onClick={() => elegir(u)}
+                className={`presionable flex min-h-20 items-center gap-3 rounded-3xl px-5 text-left text-2xl font-extrabold shadow-md ${
+                  elegido?.id === u.id ? "bg-primario-500 text-white ring-4 ring-white" : "bg-white text-stone-800"
+                }`}
+              >
+                <span
+                  className={`flex size-12 shrink-0 items-center justify-center rounded-full text-xl ${
+                    elegido?.id === u.id ? "bg-white/25" : "bg-secundario-100 text-secundario-800"
+                  }`}
+                >
+                  {u.nombre.trim().charAt(0).toUpperCase()}
+                </span>
+                <span className="truncate">{u.nombre}</span>
+                {u.bloqueadoHasta && u.bloqueadoHasta > ahora && <span className="ml-auto text-xl">🔒</span>}
+              </button>
+            ))}
+            {usuarios.data?.length === 0 && (
+              <p className="col-span-2 rounded-2xl bg-white/90 p-4 text-lg">
+                No hay usuarios. Crea el primer dueño con <code>npm run crear-dueno</code>.
+              </p>
+            )}
+          </div>
+        )}
+      </section>
+
+      <section className="flex w-1/2 items-center justify-center p-6">
+        <div className="w-full max-w-sm rounded-3xl bg-stone-50 p-6 shadow-2xl">
+          {!elegido ? (
+            <p className="py-24 text-center text-2xl font-bold text-stone-500">← Primero toca tu nombre</p>
+          ) : (
+            <div className="space-y-4">
+              <div className="text-center">
+                <div className="text-lg text-stone-500">PIN de</div>
+                <div className="text-3xl font-black">{elegido.nombre}</div>
+              </div>
+              <div className="flex h-14 items-center justify-center gap-3" aria-label={`${pin.length} dígitos`}>
+                {Array.from({ length: 6 }, (_, i) => (
+                  <span
+                    key={i}
+                    className={`size-5 rounded-full ${
+                      i < pin.length ? "bg-secundario-700" : i < 4 ? "bg-stone-300" : "bg-stone-200 ring-2 ring-stone-300 ring-inset"
+                    }`}
+                  />
+                ))}
+              </div>
+              {bloqueo ? (
+                <p className="rounded-2xl bg-amber-50 p-4 text-center text-lg font-bold text-amber-800 ring-2 ring-amber-200">
+                  🔒 Bloqueado por intentos fallidos.
+                  <br />
+                  Espera {restante(bloqueo, ahora)} o pide al dueño que te desbloquee.
+                </p>
+              ) : (
+                <MensajeError error={entrar.error} />
+              )}
+              <TecladoNumerico
+                alTocar={(t) => setPin((p) => (p.length < 6 ? p + t : p))}
+                alBorrar={() => setPin((p) => p.slice(0, -1))}
+                alLimpiar={() => setPin("")}
+              />
+              <Boton
+                grande
+                className="w-full"
+                disabled={pin.length < 4 || entrar.isPending || !!bloqueo}
+                onClick={() => entrar.mutate()}
+              >
+                {entrar.isPending ? "Entrando…" : "Entrar"}
+              </Boton>
+            </div>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}

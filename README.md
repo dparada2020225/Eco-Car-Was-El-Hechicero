@@ -1,179 +1,234 @@
-# Car Wash — app interna
+# Eco Car Wash El Hechicero
 
-Reemplaza el cuaderno del car wash. Se usa en una tablet horizontal del local para registrar lavados,
-moverlos por el tablero, cobrar y hacer el cierre del día. Es solo para uso interno: no tiene agenda,
-clientes ni parte pública. Todo en español de Guatemala y en quetzales (Q).
+App web interna para reemplazar el cuaderno del car wash. La usan el dueño y sus colaboradores en una tablet horizontal del local: registrar lavados, moverlos por el tablero (En espera → Lavando → Listo → Entregado), cobrar con vuelto, hacer el cierre del día y respaldar todo en Google Sheets.
 
-**Pantallas:** entrada con nombre + PIN · tablero del día (En espera, Lavando, Listo, Entregado) ·
-nuevo lavado en un paso · cobro con vuelto · cierre del día · historial · ajustes (solo dueño).
+Solo uso interno: no hay agenda, clientes ni parte pública.
 
-**Tecnología:** React 19 + Vite + TypeScript + Tailwind 4 + TanStack Query + React Router ·
-Hono en Cloudflare Workers (el mismo Worker sirve la app y `/api/*`) · Cloudflare D1 con Drizzle ORM ·
-PWA para ponerla en la pantalla de inicio · respaldo diario a Google Sheets.
+- **Interfaz:** React 19 + Vite + TypeScript + Tailwind 4 + TanStack Query + React Router
+- **Servidor:** Hono en Cloudflare Workers (el mismo Worker sirve la interfaz y `/api/*`)
+- **Base de datos:** Cloudflare D1 con Drizzle ORM (migraciones en `/drizzle`)
+- **PWA:** se instala en la pantalla de inicio y abre en pantalla completa
+- **Respaldo:** Google Sheets con una cuenta de servicio (cron diario a las 11:00 p.m. de Guatemala)
 
-Detalles de diseño y seguridad: [docs/arquitectura.md](docs/arquitectura.md).
+```
+src/client   interfaz (pantallas, componentes, estilos)
+src/worker   API Hono, acceso/roles, respaldo a Google Sheets, cron
+src/db       esquema de Drizzle
+src/shared   reglas compartidas: dinero, fechas, placa, permisos, PIN, cierre
+scripts      crear dueño, generar íconos
+drizzle      migraciones SQL (incluye la semilla de ejemplo)
+tests        pruebas con Vitest
+docs         notas de diseño
+```
 
 ---
 
 ## 1. Correrla en local
 
-Necesitas **Node.js 20.11 o más nuevo** (recomendado 22).
+Necesitas **Node 20.11 o más reciente** (recomendado Node 22 o 24).
 
 ```bash
 npm install
 
-# 1) Secretos locales: copia el ejemplo y pon un SESSION_SECRET propio
+# 1. Secretos locales (no se suben al repo)
 cp .dev.vars.example .dev.vars
-#    Genera un secreto con:
-node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+#    Abre .dev.vars y pon un SESSION_SECRET largo. Para generarlo:
+node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+#    Los de Google se pueden dejar con los valores falsos mientras no pruebes el respaldo.
 
-# 2) Crea las tablas y la semilla en la base D1 LOCAL (queda en .wrangler/)
-npm run db:migrate:local
+# 2. Base D1 local (queda en .wrangler/, también ignorada por git).
+#    Crea las tablas y carga el catálogo DE EJEMPLO (tipos de vehículo, servicios y precios).
+npm run db:migrar:local
 
-# 3) Crea la cuenta del dueño (pregunta nombre, correo, contraseña y PIN)
+# 3. Primer dueño (pide nombre, correo, contraseña y PIN)
 npm run crear-dueno
 
-# 4) Levanta todo
+# 4. A trabajar
 npm run dev
 ```
 
-- `npm run dev` levanta Vite en <http://localhost:5173> (con recarga en vivo) y `wrangler dev` en el puerto 8787 para la API.
-  Abre **http://localhost:5173**.
-- Para probar como quedará en producción (el Worker sirviendo la app ya compilada):
-  `npm run build` y luego `npx wrangler dev` → <http://localhost:8787>.
-- Para probarla en la tablet dentro de la misma red Wi-Fi: `npm run dev` y abre `http://IP-DE-TU-COMPU:5173` en la tablet.
+`npm run dev` levanta dos cosas a la vez:
 
-La primera vez la app pide el correo y la contraseña del dueño para **autorizar esa tablet** (90 días).
-Después, cada persona toca su nombre y pone su PIN. El dueño agrega a los colaboradores en **Ajustes → Colaboradores y PIN**.
+- `wrangler dev` en http://localhost:8787 (API + D1 local)
+- Vite en http://localhost:5173 con recarga en caliente; manda `/api` al Worker
 
-> La semilla trae tipos de vehículo (carro, camioneta, pick-up, moto), servicios y **precios de ejemplo**.
-> Cámbialos en **Ajustes → Precios** antes de usar la app de verdad.
+Abre **http://localhost:5173**. La primera vez te pide autorizar la tablet con el correo y la contraseña del dueño, y el dueño queda en turno de una vez. Cuando alguien toca **Cambiar usuario**, sale la pantalla de nombres + PIN.
 
-### Comandos
+Para probarla en la tablet real dentro de tu red: Vite escucha en todas las interfaces, así que abre `http://IP-DE-TU-COMPU:5173` desde la tablet.
+
+Otros comandos:
 
 | Comando | Qué hace |
 |---|---|
-| `npm run dev` | Vite + `wrangler dev` juntos |
-| `npm run build` | Revisa tipos y compila la app a `dist/client` |
-| `npm test` | Pruebas (Vitest) |
-| `npm run db:generate` | Genera una migración nueva en `/drizzle` después de cambiar `src/db/schema.ts` |
-| `npm run db:migrate:local` / `db:migrate:remote` | Aplica migraciones a la base local / remota |
-| `npm run crear-dueno` | Crea o actualiza un dueño en la base local (`-- --remote` para la remota) |
-| `npm run iconos` | Regenera los PNG de la PWA desde `public/iconos/icono.svg` (necesita Playwright) |
+| `npm run build` | Revisa tipos y genera la interfaz en `dist/client` |
+| `npm test` | Corre las pruebas (Vitest) |
+| `npm run preview` | Compila y corre todo como en producción con `wrangler dev` (http://localhost:8787) |
+| `npm run db:generar` | Genera una migración nueva en `/drizzle` después de cambiar `src/db/schema.ts` |
+| `npm run iconos` | Vuelve a generar los íconos PNG de la PWA desde `public/logo.svg` |
 
-### Pruebas
-
-`npm test` corre las pruebas de: cálculos de dinero y vuelto, cierre del día, permisos por rol
-(validados en la API, no solo en la interfaz), bloqueo de PIN, cookies firmadas, JWT de Google y respaldo
-(con un Google simulado). Las pruebas de la API usan una base D1 real en memoria (Miniflare); no tocan tu base local.
+> Para probar el respaldo nocturno en local: `npx wrangler dev --test-scheduled` y luego abre
+> `http://localhost:8787/cdn-cgi/handler/scheduled?cron=0+5+*+*+*`.
 
 ---
 
-## 2. Crear la base D1 en Cloudflare y aplicar migraciones
+## 2. Cómo funciona el acceso
+
+1. **El dueño autoriza la tablet** con su correo y contraseña (y queda en turno). Queda una cookie firmada de dispositivo por **90 días**. Sin esa cookie no aparece la pantalla de PIN ni responde la API.
+2. **Cada persona toca su nombre y pone su PIN** (4 a 6 dígitos, guardado con hash PBKDF2). La sesión dura **un turno: 12 horas**.
+3. **5 PIN incorrectos bloquean a esa persona 5 minutos.** El dueño la puede desbloquear antes en Ajustes → Colaboradores y PIN.
+4. **Roles** (validados en la API, no solo en la interfaz):
+   - **Colaborador:** registra lavados, cambia estados y cobra.
+   - **Dueño:** además edita catálogo, precios y personas, anula lavados, hace el cierre, ve reportes y respalda.
+
+Los lavados **nunca se borran**: el dueño los anula con un motivo y queda quién y cuándo. Si se cobró por error, el dueño puede **deshacer el cobro** (regresa a “Listo”). Todo cambio importante queda en la tabla `auditoria`.
+
+Para no depender de la buena puntería con las manos mojadas: al mover una tarjeta aparece **Deshacer** por unos segundos, y desde el detalle (⋯) se puede regresar un paso.
+
+**¿Se perdió o robaron una tablet?** Cambia `SESSION_SECRET` (ver sección 4): todas las tablets y turnos dejan de servir y el dueño vuelve a autorizar las que sí son del local.
+
+---
+
+## 3. Crear la base D1 en Cloudflare y aplicar migraciones
 
 ```bash
 npx wrangler login
 npx wrangler d1 create car-wash
 ```
 
-El comando muestra un `database_id`. Cópialo en `wrangler.jsonc`, en `d1_databases[0].database_id`
-(reemplaza el `00000000-...`). Ese ID no es secreto, se puede subir al repo.
+Copia el `database_id` que te devuelve y ponlo en `wrangler.jsonc` (reemplaza el de ceros). Ese ID **no es secreto**, se puede subir al repo.
 
 ```bash
-# Tablas + semilla de ejemplo en la base remota
-npm run db:migrate:remote
-
-# Cuenta del dueño en la base remota
-npm run crear-dueno -- --remote
+npm run db:migrar:remoto        # crea las tablas y el catálogo de ejemplo
+npm run crear-dueno -- --remoto # primer dueño en la base de Cloudflare
 ```
 
-Si olvidas la contraseña del dueño, vuelve a correr `npm run crear-dueno -- --remote` con el mismo correo:
-actualiza la contraseña y el PIN, y lo desbloquea.
+Cuando cambies el esquema (`src/db/schema.ts`): `npm run db:generar`, revisa el SQL nuevo en `/drizzle`, pruébalo con `npm run db:migrar:local` y súbelo. El despliegue (sección 6) aplica las migraciones pendientes antes de publicar.
+
+**¿El dueño olvidó su contraseña?** Corre otra vez `npm run crear-dueno` (con `-- --remoto` para producción) con el mismo correo: le pone la contraseña y el PIN nuevos y lo desbloquea.
+
+**Precios de ejemplo:** la semilla (migración `drizzle/0001_semilla.sql`) los marca como “ejemplo”. En Ajustes → Catálogo y precios salen en amarillo hasta que el dueño los edite o toque “Ya están bien”.
 
 ---
 
-## 3. Respaldo a Google Sheets (cuenta de servicio)
+## 4. Secretos
 
-Todas las noches a las **11:00 p. m. (hora de Guatemala)** el Worker copia a una hoja de Google
-los lavados (pestaña **Lavados**), sus servicios (**Detalle**) y los cierres (**Cierres**), y reescribe
-el **Catálogo**. También hay un botón **Respaldar ahora** en Ajustes → Respaldo.
+| Secreto | Para qué |
+|---|---|
+| `SESSION_SECRET` | Firmar las cookies de tablet y de turno (mínimo 32 caracteres, aleatorio) |
+| `GOOGLE_SERVICE_ACCOUNT_EMAIL` | Correo de la cuenta de servicio de Google |
+| `GOOGLE_PRIVATE_KEY` | Llave privada de esa cuenta de servicio |
+| `SHEETS_RESPALDO_ID` | ID de la hoja de respaldo |
 
-1. Entra a <https://console.cloud.google.com/> y crea un proyecto (por ejemplo `car-wash-respaldo`).
-2. En **APIs y servicios → Biblioteca**, busca **Google Sheets API** y actívala.
-3. En **IAM y administración → Cuentas de servicio**, crea una cuenta (por ejemplo `respaldo-car-wash`).
-   No necesita ningún rol del proyecto.
-4. Entra a la cuenta → pestaña **Claves** → **Agregar clave → Crear clave nueva → JSON**. Se descarga un archivo `.json`.
-   **Guárdalo fuera de la carpeta del proyecto** y nunca lo subas a GitHub.
-5. Crea una hoja nueva en Google Sheets (por ejemplo "Respaldo Car Wash").
-   Toca **Compartir** y agrega el correo de la cuenta de servicio
-   (`respaldo-car-wash@tu-proyecto.iam.gserviceaccount.com`, está en el JSON como `client_email`) con permiso de **Editor**.
-6. El ID de la hoja es lo que va entre `/d/` y `/edit` en el enlace:
-   `https://docs.google.com/spreadsheets/d/`**`ESTE-ES-EL-ID`**`/edit`.
-
-Las pestañas se crean solas en el primer respaldo. La app solo pide el permiso
-`https://www.googleapis.com/auth/spreadsheets`.
-
-Para probar el respaldo en local, pon los tres valores de Google en `.dev.vars`
-(la llave en una sola línea, con `\n`, tal como viene en el JSON) y usa **Respaldar ahora**.
-
----
-
-## 4. Secretos en Cloudflare (`wrangler secret put`)
-
-Los secretos **nunca** van en el código ni en `wrangler.jsonc`. En local van en `.dev.vars` (ignorado por git);
-en Cloudflare se guardan así:
+**En local** van en `.dev.vars` (ignorado por git). **En Cloudflare**, uno por uno:
 
 ```bash
-# Secreto para firmar las cookies (usa uno distinto al de local)
 npx wrangler secret put SESSION_SECRET
-
-# Correo de la cuenta de servicio (client_email del JSON)
 npx wrangler secret put GOOGLE_SERVICE_ACCOUNT_EMAIL
-
-# ID de la hoja
+npx wrangler secret put GOOGLE_PRIVATE_KEY
 npx wrangler secret put SHEETS_RESPALDO_ID
-
-# Llave privada: lo más fácil es sacarla directo del JSON descargado
-node -e "process.stdout.write(require('C:/ruta/al/archivo.json').private_key)" | npx wrangler secret put GOOGLE_PRIVATE_KEY
 ```
 
-Cada comando pide el valor (o lo recibe por la tubería, como el último). Para ver cuáles hay: `npx wrangler secret list`.
+Cada comando te pide el valor (pégalo y Enter). Para la llave privada pega el valor de `private_key` del JSON **tal cual, con los `\n`**; la app los convierte en saltos de línea.
 
-> Cambiar `SESSION_SECRET` cierra todas las sesiones y le quita la autorización a **todas** las tablets.
-> Úsalo si se pierde una tablet y no puedes quitarle la autorización desde Ajustes.
-
----
-
-## 5. Desplegar con Workers Builds (cada push a `main`)
-
-1. Sube el repo a GitHub.
-2. En el panel de Cloudflare: **Workers & Pages → Crear → Importar un repositorio** y escoge el repo.
-3. Configuración de compilación:
-   - **Nombre del Worker:** `car-wash` (debe coincidir con `name` en `wrangler.jsonc`).
-   - **Comando de compilación:** `npm run build`
-   - **Comando de despliegue:** `npx wrangler deploy`
-   - **Rama de producción:** `main`
-4. Guarda. Desde ahora, **cada push a `main` compila y despliega** solo. Los demás branches pueden generar
-   versiones de vista previa si activas esa opción.
-5. Los secretos del paso 4 se guardan una sola vez; los despliegues no los borran.
-
-**Migraciones:** cuando cambies el esquema (`npm run db:generate`), aplica la migración a la base remota
-**antes** de hacer push: `npm run db:migrate:remote`. Si prefieres que Workers Builds lo haga, cambia el comando
-de despliegue a `npx wrangler d1 migrations apply car-wash --remote && npx wrangler deploy`
-(el token de la compilación necesita permiso de edición de D1).
-
-El Cron Trigger del respaldo (`0 5 * * *`, en UTC) se registra solo al desplegar.
-
-### Instalar en la tablet
-
-Abre la URL del Worker (`https://car-wash.TU-SUBDOMINIO.workers.dev`) en Chrome de la tablet →
-menú ⋮ → **Agregar a la pantalla de inicio**. Se abre en pantalla completa como una app.
+Nunca pongas secretos en `wrangler.jsonc`, en el código ni en el README.
 
 ---
 
-## Seguridad del repositorio (es público)
+## 5. Respaldo en Google Sheets
 
-- `.dev.vars*`, `.env*`, `.wrangler/`, `node_modules/`, `dist/`, los JSON de la cuenta de servicio y cualquier
-  `.sql` de exportación están en `.gitignore`. Las únicas `.sql` del repo son las migraciones de `/drizzle`.
-- `.dev.vars.example` solo tiene valores falsos.
-- Antes de cada commit, revisa con `git status` que no aparezca ningún archivo de secretos ni de respaldo.
+El Worker firma un JWT RS256 con WebCrypto (sin librerías de Node), lo cambia por un token en `https://oauth2.googleapis.com/token` y usa **solo** el scope `https://www.googleapis.com/auth/spreadsheets`.
+
+### Crear la cuenta de servicio
+
+1. Entra a https://console.cloud.google.com y crea un proyecto (por ejemplo `car-wash-respaldo`).
+2. **APIs y servicios → Biblioteca →** busca **Google Sheets API** → **Habilitar**.
+3. **APIs y servicios → Credenciales → Crear credenciales → Cuenta de servicio.** Ponle un nombre (`respaldo-car-wash`), no le des roles y termina.
+4. Abre la cuenta de servicio → pestaña **Claves → Agregar clave → Crear clave nueva → JSON.** Se descarga un archivo.
+   - De ese archivo solo necesitas `client_email` → `GOOGLE_SERVICE_ACCOUNT_EMAIL` y `private_key` → `GOOGLE_PRIVATE_KEY`.
+   - **No guardes ese JSON dentro del proyecto** (el `.gitignore` ya bloquea `*service-account*.json` y `credenciales*.json`, pero mejor bórralo después de copiar los valores).
+
+### Crear y compartir la hoja
+
+1. Crea una hoja nueva en Google Sheets (en la cuenta de Google que va a guardar el respaldo).
+2. Copia su ID: es lo que va entre `/d/` y `/edit` en el enlace → `SHEETS_RESPALDO_ID`.
+3. **Compartir →** pega el `client_email` de la cuenta de servicio → rol **Editor** → quita “Notificar” → Compartir.
+
+No hace falta crear pestañas: el primer respaldo crea **Lavados**, **Detalle**, **Cierres** y **Catálogo** con sus encabezados.
+
+### Qué hace cada respaldo
+
+- Corre solo cada noche con el Cron Trigger `0 5 * * *` (05:00 UTC = **11:00 p.m. en Guatemala**), o cuando el dueño toca **Ajustes → Respaldo → Respaldar ahora**.
+- Manda **solo lo que cambió** desde el último respaldo: lavados nuevos, movidos, cobrados, anulados o con el cobro deshecho, su detalle, y cierres nuevos o rehechos (aunque sean de días anteriores).
+- Usa el ID como llave: si la fila ya está en la hoja la **actualiza**; si no, la agrega. Respaldar dos veces no duplica nada.
+- **Catálogo** se reescribe completo cada vez.
+- Cada respaldo queda en la tabla `respaldos` (fecha, resultado y cuántas filas). En Ajustes → Respaldo se ve el último y cuántos lavados esperan el siguiente.
+
+---
+
+## 6. Desplegar con Workers Builds (cada push a `main`)
+
+1. Sube el repo a GitHub (sin `.dev.vars`; el `.gitignore` ya lo cuida).
+2. Crea la base D1 remota y pon su `database_id` en `wrangler.jsonc` (sección 3).
+3. En https://dash.cloudflare.com → **Workers & Pages → Create → Import a repository** → elige el repo.
+4. Configura:
+   - **Project name:** `car-wash` (debe ser igual a `name` en `wrangler.jsonc`)
+   - **Production branch:** `main`
+   - **Build command:** `npm run build`
+   - **Deploy command:** `npx wrangler d1 migrations apply car-wash --remote && npx wrangler deploy`
+   - **Variables de build:** `NODE_VERSION` = `22`
+5. **Token de build con permiso de D1.** El token que Cloudflare crea por defecto para Workers Builds no incluye D1, y sin ese permiso el paso de migraciones falla. Crea uno en **My Profile → API Tokens → Create Custom Token** con *Account · Workers Scripts · Edit*, *Account · D1 · Edit*, *Account · Account Settings · Read*, *User · User Details · Read* y *User · Memberships · Read*, y selecciónalo en **Settings → Build → API token** del Worker.
+6. Pon los secretos con `wrangler secret put` (sección 4) o en **Settings → Variables and Secrets** del Worker (tipo *Secret*).
+7. Haz push a `main`: Cloudflare compila, aplica migraciones pendientes y publica. El cron queda registrado solo (viene en `wrangler.jsonc`).
+
+Después del primer despliegue: abre la URL `*.workers.dev` en la tablet, autoriza con el dueño y agrégala a la pantalla de inicio (Chrome → menú ⋮ → **Agregar a la pantalla principal** / **Instalar app**).
+
+> Si después pasan todo a cuentas de tu amigo (Google y Cloudflare), repite las secciones 3 a 6 con sus cuentas y exporta/importa los datos de D1 con `wrangler d1 export`. Los archivos `.sql` exportados están en el `.gitignore` a propósito: tienen datos reales.
+
+---
+
+## 7. Cambiar el logo, los íconos y los colores
+
+**Logo:** reemplaza `public/logo.svg` por el logo oficial (de preferencia SVG cuadrado). Se usa en el encabezado, en las pantallas de entrada y como ícono de la pestaña.
+
+**Íconos de la PWA:** después de cambiar el logo corre
+
+```bash
+npm run iconos
+```
+
+Genera en `public/iconos/` los PNG de 192 y 512 px, la versión *maskable* (con más margen, para Android) y el `apple-touch-icon`. El color de fondo de los íconos se cambia en `scripts/generar-iconos.mjs` (`FONDO`). Si tienes los PNG del diseñador, ponlos directamente con esos mismos nombres. Las tablets que ya tenían la app instalada pueden tardar en mostrar el ícono nuevo; si no cambia, quítala de la pantalla de inicio y vuélvela a agregar.
+
+**Colores:** están en **un solo lugar**, el bloque `@theme` de `src/client/estilos.css`:
+
+- `--color-primario-50 … 950` → verde ecológico (botones principales, columna “Listo”, seleccionados)
+- `--color-secundario-50 … 950` → morado “hechicero” (encabezado, total, acentos)
+
+Cambia esas escalas (puedes generarlas en https://uicolors.app a partir del color oficial) y toda la app se actualiza. Ajusta también `theme_color`/`background_color` en `public/manifest.webmanifest` y `<meta name="theme-color">` en `index.html`, que son el color de la barra del sistema.
+
+**Nombre:** “Eco Car Wash El Hechicero” en `index.html` y `manifest.webmanifest` (`name`); nombre corto “El Hechicero” en `short_name`.
+
+---
+
+## 8. Pruebas
+
+```bash
+npm test
+```
+
+- **Dinero:** conversión a centavos, totales, vuelto y sugerencias de billetes.
+- **Cierre del día:** totales por método de pago y por lavador, anulados y pendientes fuera, diferencia del efectivo; y el flujo completo por la API (registrar → avanzar → cobrar con vuelto → cerrar).
+- **Permisos por rol:** la tabla de permisos y cada ruta de dueño respondiendo 403 a un colaborador; sin tablet autorizada, 401; cookie alterada, 401.
+- **Bloqueo de PIN:** 5 intentos → 5 minutos, desbloqueo por el dueño, duración de cookies (90 días / 12 h).
+- **Respaldo:** JWT RS256 válido y respaldo contra una hoja falsa: no duplica filas, solo manda cambios y actualiza un lavado que se cobró después.
+
+Las pruebas de la API corren las rutas reales con las migraciones de `/drizzle` sobre una **D1 real en memoria con Miniflare** (el mismo motor de `wrangler dev`), ver `tests/ayudas.ts`. También se prueba que el dueño pueda deshacer un cobro y que se rechacen peticiones de otra página (CSRF).
+
+---
+
+## 9. Notas
+
+- Dinero siempre en **centavos enteros**; fechas en **UTC**; el “día” del negocio se calcula en **America/Guatemala**. Un lavado cuenta en el cierre del día en que **se cobró**.
+- La placa se guarda normalizada (mayúsculas, sin guiones ni espacios) y tiene índice; al escribirla, si ya vino antes, se carga su último servicio.
+- El tablero se refresca cada 15 segundos y dos tablets no pueden mover la misma tarjeta dos veces (la API rechaza el segundo toque).
+- Más detalle de las decisiones en [`docs/arquitectura.md`](docs/arquitectura.md).
+- Esta versión une las dos que se hicieron al inicio (la de la carpeta `car-wash` y la que estaba en este repo); qué se tomó de cada una está en `docs/arquitectura.md`.
