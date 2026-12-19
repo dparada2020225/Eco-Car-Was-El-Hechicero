@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
 import { and, eq, gte, inArray, lte, ne, sql } from "drizzle-orm";
-import { cierres, gastos, lavados, paquetesVendidos, usuarios } from "../../db/schema";
+import { cierres, lavados, usuarios } from "../../db/schema";
 import { calcularCierre, type LavadoParaCierre, type MetodoPago, type MovimientosDelDia } from "../../shared/cierre";
 import { diaGuatemala, esDiaValido, sumarDias } from "../../shared/fechas";
 import { conSesion, requiere } from "../auth";
@@ -21,11 +21,11 @@ interface DatosDelDia {
 }
 
 /**
- * Todo lo que mueve dinero entre dos días (incluidos): lavados entregados, anticipos,
- * paquetes vendidos y gastos. Siempre cuenta todo, aunque algún módulo esté apagado.
+ * Todo lo que mueve dinero entre dos días (incluidos): lavados entregados y anticipos.
+ * Siempre cuenta todo, aunque algún módulo esté apagado.
  */
 export async function datosCierre(db: Db, desde: string, hasta: string): Promise<Map<string, DatosDelDia>> {
-  const [cobrados, anticipos, paquetes, listaGastos] = await Promise.all([
+  const [cobrados, anticipos] = await Promise.all([
     db
       .select({
         dia: lavados.diaCobro,
@@ -45,28 +45,18 @@ export async function datosCierre(db: Db, desde: string, hasta: string): Promise
       .select({ dia: lavados.anticipoDia, centavos: lavados.anticipoCentavos, metodo: lavados.anticipoMetodo })
       .from(lavados)
       .where(and(gte(lavados.anticipoDia, desde), lte(lavados.anticipoDia, hasta), eq(lavados.anulado, false))),
-    db
-      .select({ dia: paquetesVendidos.dia, centavos: paquetesVendidos.precioCentavos, metodo: paquetesVendidos.metodoPago })
-      .from(paquetesVendidos)
-      .where(and(gte(paquetesVendidos.dia, desde), lte(paquetesVendidos.dia, hasta), eq(paquetesVendidos.anulado, false))),
-    db
-      .select({ dia: gastos.dia, centavos: gastos.montoCentavos, metodo: gastos.metodoPago })
-      .from(gastos)
-      .where(and(gte(gastos.dia, desde), lte(gastos.dia, hasta), eq(gastos.anulado, false))),
   ]);
   const porDia = new Map<string, DatosDelDia>();
   const del = (dia: string) => {
     let d = porDia.get(dia);
     if (!d) {
-      d = { lavados: [], movimientos: { anticipos: [], paquetes: [], gastos: [] } };
+      d = { lavados: [], movimientos: { anticipos: [] } };
       porDia.set(dia, d);
     }
     return d;
   };
   for (const l of cobrados) del(l.dia!).lavados.push({ ...l, metodoPago: l.metodoPago as MetodoPago | null });
   for (const a of anticipos) if (a.centavos > 0 && a.metodo) del(a.dia!).movimientos.anticipos.push({ centavos: a.centavos, metodo: a.metodo });
-  for (const p of paquetes) del(p.dia).movimientos.paquetes.push({ centavos: p.centavos, metodo: p.metodo });
-  for (const g of listaGastos) del(g.dia).movimientos.gastos.push({ centavos: g.centavos, metodo: g.metodo });
   return porDia;
 }
 
@@ -132,8 +122,6 @@ rutasCierre.post(
       transferenciaCentavos: resumen.porMetodo.transferencia,
       efectivoContadoCentavos,
       diferenciaCentavos: resumen.diferenciaCentavos!,
-      gastosCentavos: resumen.gastosCentavos,
-      gastosEfectivoCentavos: resumen.gastosPorMetodo.efectivo,
       descuentosCentavos: resumen.descuentosCentavos,
       porLavadorJson: JSON.stringify(resumen.porLavador),
       notas: notas || null,
@@ -172,11 +160,9 @@ rutasReportes.get("/", async (c) => {
         efectivoCentavos: r.porMetodo.efectivo,
         tarjetaCentavos: r.porMetodo.tarjeta,
         transferenciaCentavos: r.porMetodo.transferencia,
-        gastosCentavos: r.gastosCentavos,
-        gananciaCentavos: r.gananciaCentavos,
       };
     })
-    .filter((d) => d.numLavados > 0 || d.totalCentavos > 0 || d.gastosCentavos > 0)
+    .filter((d) => d.numLavados > 0 || d.totalCentavos > 0)
     .sort((a, b) => b.dia.localeCompare(a.dia));
   const cierresRango = porDia.length
     ? await db

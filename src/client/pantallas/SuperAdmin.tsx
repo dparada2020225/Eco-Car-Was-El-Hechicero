@@ -16,8 +16,8 @@ interface VistaSuperadmin {
 
 const GRUPOS: { titulo: string; claves: Modulo[] }[] = [
   { titulo: "Lo básico", claves: ["cobros", "historial", "cierre", "respaldo"] },
-  { titulo: "Clientes y ventas", claves: ["clientes", "whatsapp", "cobros_avanzados", "paquetes", "citas"] },
-  { titulo: "Administración", claves: ["inventario", "gastos", "estadisticas"] },
+  { titulo: "Clientes y ventas", claves: ["clientes", "whatsapp", "cobros_avanzados", "citas"] },
+  { titulo: "Administración", claves: ["inventario", "estadisticas"] },
   { titulo: "Internet", claves: ["pagina_publica"] },
 ];
 
@@ -26,7 +26,6 @@ const NOMBRES_CONTEO: [string, string][] = [
   ["usuarios", "Usuarios activos"],
   ["clientes", "Clientes"],
   ["inventario", "Cosas en inventario"],
-  ["gastos", "Gastos"],
   ["citas", "Citas"],
 ];
 

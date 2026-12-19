@@ -94,7 +94,7 @@ Para publicarla, sube el contenido de `dist/demo` a la rama `gh-pages` (GitHub �
 2. **Cada persona toca su nombre y pone su PIN** (4 a 6 dígitos, guardado con hash PBKDF2). La sesión dura **un turno: 12 horas**.
 3. **5 PIN incorrectos bloquean a esa persona 5 minutos.** El dueño la puede desbloquear antes en Ajustes → Colaboradores y PIN.
 4. **Roles** (validados en la API, no solo en la interfaz):
-   - **Colaborador:** solo ve el **Tablero** y las **Citas**. Registra lavados (ve de quién es la placa y cómo va en la promo), los mueve, recibe anticipos, cobra y entrega. No ve el dinero del día (en su tablero sale cuántos vehículos van), ni el historial, clientes, inventario, gastos, paquetes, cierre, reportes ni ajustes; solo puede abrir los lavados que están en el tablero de hoy.
+   - **Colaborador:** solo ve el **Tablero** y las **Citas**. Registra lavados (ve de quién es la placa y cómo va en la promo), los mueve, recibe anticipos, cobra y entrega. No ve el dinero del día (en su tablero sale cuántos vehículos van), ni el historial, clientes, inventario, cierre, reportes ni ajustes; solo puede abrir los lavados que están en el tablero de hoy.
    - **Dueño:** todo lo anterior y además edita catálogo, precios y personas, anula lavados, da descuentos, hace el cierre, ve reportes y respalda.
 
 Los lavados **nunca se borran**: el dueño los anula con un motivo y queda quién y cuándo. Si se cobró por error, el dueño puede **deshacer el cobro** (regresa a “Listo”). Todo cambio importante queda en la tabla `auditoria`.
@@ -177,7 +177,7 @@ El Worker firma un JWT RS256 con WebCrypto (sin librerías de Node), lo cambia p
 2. Copia su ID: es lo que va entre `/d/` y `/edit` en el enlace → `SHEETS_RESPALDO_ID`.
 3. **Compartir →** pega el `client_email` de la cuenta de servicio → rol **Editor** → quita “Notificar” → Compartir.
 
-No hace falta crear pestañas: el primer respaldo crea **Lavados**, **Detalle**, **Cierres** y **Catálogo** con sus encabezados. Las de los módulos (**Inventario**, **Movimientos inventario**, **Clientes**, **Gastos**, **Paquetes vendidos**, **Citas**) se crean solas la primera vez que tienen algo que guardar.
+No hace falta crear pestañas: el primer respaldo crea **Lavados**, **Detalle**, **Cierres** y **Catálogo** con sus encabezados. Las de los módulos (**Inventario**, **Movimientos inventario**, **Clientes**, **Citas**) se crean solas la primera vez que tienen algo que guardar.
 
 ### Qué hace cada respaldo
 
@@ -287,15 +287,13 @@ Cada parte de la app es un módulo. **Ajustes no lo es**: siempre está. Solo el
 | Clientes y fidelidad | Ficha del cliente con sus placas; promo «cada N lavados, 1 gratis» | |
 | Aviso por WhatsApp | Botón «Avisar» en los carros listos con el mensaje ya escrito | |
 | Cobros avanzados | Anticipos, descuentos y cortesías (estos dos solo el dueño, con motivo) | Cobros |
-| Paquetes | Vender lavados por adelantado y usarlos al cobrar | Cobros, Clientes |
 | Citas | Agenda para detallados; «Llegó» abre el lavado ya lleno | |
 | Inventario | Productos y herramientas: entradas, usos, conteos y aviso de «se está acabando» | |
-| Gastos | Gastos del negocio y ganancia (la ganancia solo la ve el dueño) | |
 | Estadísticas | Ingresos, horas y días con más trabajo, lo más vendido | Cobros |
 | Página pública | Prende el sitio público (sección 11) | |
 
 - Los módulos nuevos empiezan **apagados**. Apagar uno esconde sus pantallas y la API responde 403, pero **no se borra nada**.
-- El cierre cuenta todo el dinero del día aunque un módulo esté apagado: cobros (lo que faltaba después de descuento y anticipo), anticipos recibidos ese día, paquetes vendidos ese día y gastos. **Efectivo esperado = efectivo que entró − gastos pagados en efectivo.**
+- El cierre cuenta todo el dinero del día aunque un módulo esté apagado: cobros (lo que faltaba después de descuento y anticipo) y anticipos recibidos ese día. **Efectivo esperado = efectivo que entró ese día.**
 - Para que alguien sea súper admin se cambia directo en la base (a propósito no hay botón):
   ```sql
   UPDATE usuarios SET superadmin = 1 WHERE id = 1;

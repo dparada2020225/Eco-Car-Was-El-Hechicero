@@ -108,18 +108,17 @@ describe("respaldo a Google Sheets", () => {
     expect(ultimo).toMatchObject({ ok: true, origen: "cron", pendientes: 0 });
   });
 
-  it("respalda inventario, clientes y gastos en sus pestañas, sin duplicar", async () => {
+  it("respalda inventario y clientes en sus pestañas, sin duplicar", async () => {
     const t = await montarApp();
     const { pestanas, fetchFalso } = hojaFalsa();
     await t.DB.prepare("UPDATE usuarios SET superadmin = 1 WHERE id = 1").run();
     await t.autorizarTablet();
     await t.entrar(1, "1234");
-    for (const m of ["inventario", "clientes", "gastos"]) {
+    for (const m of ["inventario", "clientes"]) {
       await t.pedir(`/api/superadmin/modulos/${m}`, { method: "PUT", body: { activo: true } });
     }
     const item = await t.pedir("/api/inventario", { method: "POST", body: { tipo: "producto", nombre: "Cera", unidad: "litro", cantidad: 3 } });
     await t.pedir("/api/clientes", { method: "POST", body: { nombre: "Ana", telefono: "55551234", placas: ["P123ABC"] } });
-    await t.pedir("/api/gastos", { method: "POST", body: { categoria: "Agua", descripcion: "Garrafones", montoCentavos: 2500, metodoPago: "efectivo" } });
 
     const par = (await crypto.subtle.generateKey(
       { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
@@ -141,7 +140,6 @@ describe("respaldo a Google Sheets", () => {
     expect(pestanas.get("Inventario")?.[1]?.slice(0, 6)).toEqual([item.json.item.id, "Producto", "Cera", "", 3, "litro"]);
     expect(pestanas.get("Movimientos inventario")).toHaveLength(2);
     expect(pestanas.get("Clientes")?.[1]?.slice(1, 4)).toEqual(["Ana", "55551234", "P123ABC"]);
-    expect(pestanas.get("Gastos")?.[1]?.[4]).toBe(25);
     // Sin pestañas vacías de módulos sin datos
     expect(pestanas.has("Citas")).toBe(false);
 

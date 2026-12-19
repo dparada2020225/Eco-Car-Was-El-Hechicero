@@ -71,7 +71,7 @@ export const precios = sqliteTable(
 );
 
 export const ESTADOS_LAVADO = ["en_espera", "lavando", "listo", "entregado"] as const;
-export const TIPOS_DESCUENTO = ["descuento", "cortesia", "fidelidad", "paquete"] as const;
+export const TIPOS_DESCUENTO = ["descuento", "cortesia", "fidelidad"] as const;
 export const METODOS_PAGO = ["efectivo", "tarjeta", "transferencia"] as const;
 
 export const lavados = sqliteTable(
@@ -106,12 +106,11 @@ export const lavados = sqliteTable(
     metodoPago: text("metodo_pago", { enum: METODOS_PAGO }),
     montoRecibidoCentavos: integer("monto_recibido_centavos"),
     vueltoCentavos: integer("vuelto_centavos"),
-    // Descuento al cobrar (módulos Cobros avanzados, Clientes/fidelidad y Paquetes).
+    // Descuento al cobrar (módulos Cobros avanzados y Clientes/fidelidad).
     // Se cobra: total - descuento - anticipo.
     descuentoCentavos: integer("descuento_centavos").notNull().default(0),
     descuentoTipo: text("descuento_tipo", { enum: TIPOS_DESCUENTO }),
     descuentoMotivo: text("descuento_motivo"),
-    paqueteVendidoId: integer("paquete_vendido_id"),
     // Anticipo: dinero que se recibió antes de entregar; cuenta en el cierre de su propio día
     anticipoCentavos: integer("anticipo_centavos").notNull().default(0),
     anticipoMetodo: text("anticipo_metodo", { enum: METODOS_PAGO }),
@@ -169,9 +168,6 @@ export const cierres = sqliteTable(
     transferenciaCentavos: integer("transferencia_centavos").notNull(),
     efectivoContadoCentavos: integer("efectivo_contado_centavos").notNull(),
     diferenciaCentavos: integer("diferencia_centavos").notNull(),
-    // Gastos del día (módulo Gastos): el efectivo esperado ya los resta
-    gastosCentavos: integer("gastos_centavos").notNull().default(0),
-    gastosEfectivoCentavos: integer("gastos_efectivo_centavos").notNull().default(0),
     descuentosCentavos: integer("descuentos_centavos").notNull().default(0),
     // [{ lavadorId, nombre, numLavados, totalCentavos }]
     porLavadorJson: text("por_lavador_json").notNull(),
@@ -310,76 +306,6 @@ export const clientesPlacas = sqliteTable(
       .references(() => clientes.id),
   },
   (t) => [index("clientes_placas_cliente_idx").on(t.clienteId)],
-);
-
-// ───────────── Gastos ─────────────
-
-export const gastos = sqliteTable(
-  "gastos",
-  {
-    id: integer("id").primaryKey({ autoIncrement: true }),
-    dia: text("dia").notNull(),
-    categoria: text("categoria").notNull(),
-    descripcion: text("descripcion").notNull(),
-    montoCentavos: integer("monto_centavos").notNull(),
-    metodoPago: text("metodo_pago", { enum: METODOS_PAGO }).notNull(),
-    usuarioId: integer("usuario_id")
-      .notNull()
-      .references(() => usuarios.id),
-    inventarioMovimientoId: integer("inventario_movimiento_id"),
-    anulado: integer("anulado", { mode: "boolean" }).notNull().default(false),
-    anuladoMotivo: text("anulado_motivo"),
-    ...columnasRespaldo(),
-  },
-  (t) => [index("gastos_dia_idx").on(t.dia)],
-);
-
-// ───────────── Paquetes ─────────────
-
-export const paquetes = sqliteTable("paquetes", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  nombre: text("nombre").notNull(),
-  // Servicio principal que cubre cada uso (los extras se cobran aparte)
-  servicioId: integer("servicio_id")
-    .notNull()
-    .references(() => servicios.id),
-  // null = cualquier tipo de vehículo
-  tipoVehiculoId: integer("tipo_vehiculo_id").references(() => tiposVehiculo.id),
-  usos: integer("usos").notNull(),
-  precioCentavos: integer("precio_centavos").notNull(),
-  vigenciaDias: integer("vigencia_dias").notNull(),
-  activo: integer("activo", { mode: "boolean" }).notNull().default(true),
-  ...columnasRespaldo(),
-});
-
-export const paquetesVendidos = sqliteTable(
-  "paquetes_vendidos",
-  {
-    id: integer("id").primaryKey({ autoIncrement: true }),
-    paqueteId: integer("paquete_id")
-      .notNull()
-      .references(() => paquetes.id),
-    clienteId: integer("cliente_id")
-      .notNull()
-      .references(() => clientes.id),
-    // Copias al momento de vender
-    nombre: text("nombre").notNull(),
-    servicioId: integer("servicio_id").notNull(),
-    tipoVehiculoId: integer("tipo_vehiculo_id"),
-    usosTotal: integer("usos_total").notNull(),
-    usosRestantes: integer("usos_restantes").notNull(),
-    precioCentavos: integer("precio_centavos").notNull(),
-    metodoPago: text("metodo_pago", { enum: METODOS_PAGO }).notNull(),
-    dia: text("dia").notNull(),
-    venceDia: text("vence_dia").notNull(),
-    vendidoPor: integer("vendido_por")
-      .notNull()
-      .references(() => usuarios.id),
-    anulado: integer("anulado", { mode: "boolean" }).notNull().default(false),
-    anuladoMotivo: text("anulado_motivo"),
-    ...columnasRespaldo(),
-  },
-  (t) => [index("paq_vend_cliente_idx").on(t.clienteId), index("paq_vend_dia_idx").on(t.dia)],
 );
 
 // ───────────── Citas ─────────────

@@ -16,7 +16,6 @@ import { Ajustes } from "./pantallas/Ajustes";
 import { SuperAdmin } from "./pantallas/SuperAdmin";
 import { Inventario } from "./pantallas/Inventario";
 import { Clientes } from "./pantallas/Clientes";
-import { Gastos } from "./pantallas/Gastos";
 import { Citas } from "./pantallas/Citas";
 import { Estadisticas } from "./pantallas/Estadisticas";
 import { MODULOS, type Modulo } from "../shared/modulos";
@@ -66,7 +65,6 @@ export function App() {
       <Route path="/superadmin" element={<Protegida superadmin><SuperAdmin /></Protegida>} />
       <Route path="/inventario" element={<Protegida permiso="ver_inventario" modulo="inventario"><Inventario /></Protegida>} />
       <Route path="/clientes" element={<Protegida permiso="ver_clientes" modulo="clientes"><Clientes /></Protegida>} />
-      <Route path="/gastos" element={<Protegida permiso="registrar_gasto" modulo="gastos"><Gastos /></Protegida>} />
       <Route path="/citas" element={<Protegida permiso="gestionar_citas" modulo="citas"><Citas /></Protegida>} />
       <Route path="/estadisticas" element={<Protegida permiso="ver_reportes" modulo="estadisticas"><Estadisticas /></Protegida>} />
       <Route path="*" element={<Navigate to="/" replace />} />

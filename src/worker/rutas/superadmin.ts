@@ -23,8 +23,7 @@ rutasSuperadmin.get("/", async (c) => {
            (select count(*) from usuarios where activo = 1) as usuarios,
            (select count(*) from inventario_items where activo = 1) as inventario,
            (select count(*) from clientes where activo = 1) as clientes,
-           (select count(*) from citas) as citas,
-           (select count(*) from gastos where anulado = 0) as gastos`);
+           (select count(*) from citas) as citas`);
   const ultimoRespaldo = await db.select().from(respaldos).orderBy(desc(respaldos.id)).limit(1);
   return c.json({
     modulos: LISTA_MODULOS.map((m) => ({

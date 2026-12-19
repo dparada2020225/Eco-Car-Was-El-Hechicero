@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import {
-  cierres, citas, clientes, clientesPlacas, gastos, inventarioItems, inventarioMovimientos, lavadoItems, lavados,
-  paquetesVendidos, precios, respaldos, servicios, tiposVehiculo, usuarios,
+  cierres, citas, clientes, clientesPlacas, inventarioItems, inventarioMovimientos, lavadoItems, lavados,
+  precios, respaldos, servicios, tiposVehiculo, usuarios,
 } from "../../db/schema";
 import { deMilesimas, NOMBRE_ESTADO_HERRAMIENTA } from "../../shared/inventario";
 import { NOMBRE_ESTADO, NOMBRE_METODO } from "../../shared/estados";
@@ -28,7 +28,7 @@ const ENCABEZADOS = {
   detalle: ["ID item", "ID lavado", "Día", "Placa", "Servicio", "Lavado o extra", "Precio (Q)"],
   cierres: [
     "Día", "Lavados", "Total (Q)", "Efectivo (Q)", "Tarjeta (Q)", "Transferencia (Q)", "Efectivo contado (Q)",
-    "Diferencia (Q)", "Por lavador", "Notas", "Cerró", "Hora cierre", "Gastos (Q)", "Gastos en efectivo (Q)", "Descuentos (Q)",
+    "Diferencia (Q)", "Por lavador", "Notas", "Cerró", "Hora cierre", "Descuentos (Q)",
   ],
 };
 
@@ -147,7 +147,7 @@ export async function respaldar(env: Env, db: Db, origen: "cron" | "manual", usu
         (JSON.parse(ci.porLavadorJson) as { nombre: string; numLavados: number; totalCentavos: number }[])
           .map((x) => `${x.nombre}: ${x.numLavados} (Q ${(x.totalCentavos / 100).toFixed(2)})`)
           .join(" · "),
-        ci.notas ?? "", nombre(ci.cerradoPor), fechaHoraGuatemala(ci.creadoEn), q(ci.gastosCentavos), q(ci.gastosEfectivoCentavos),
+        ci.notas ?? "", nombre(ci.cerradoPor), fechaHoraGuatemala(ci.creadoEn),
         q(ci.descuentosCentavos),
       ]),
     );
@@ -241,17 +241,15 @@ export async function ultimoRespaldo(db: Db) {
 
 
 /**
- * Inventario, clientes, gastos, paquetes vendidos y citas: igual que los lavados,
+ * Inventario, clientes y citas: igual que los lavados,
  * solo se manda lo que cambió y nunca se borra nada de la hoja.
  */
 async function respaldarModulos(hoja: ClienteSheets, db: Db, existentes: string[], nombre: (id: number | null) => string) {
-  const metodo = (m: string | null) => (m ? NOMBRE_METODO[m as keyof typeof NOMBRE_METODO] : "");
   const placasPorCliente = new Map<number, string[]>();
   for (const p of await db.select().from(clientesPlacas)) {
     placasPorCliente.set(p.clienteId, [...(placasPorCliente.get(p.clienteId) ?? []), p.placa]);
   }
   const nombreItem = new Map((await db.select({ id: inventarioItems.id, nombre: inventarioItems.nombre }).from(inventarioItems)).map((i) => [i.id, i.nombre]));
-  const nombreCliente = new Map((await db.select({ id: clientes.id, nombre: clientes.nombre }).from(clientes)).map((x) => [x.id, x.nombre]));
 
   const tablas = [
     {
@@ -279,24 +277,6 @@ async function respaldarModulos(hoja: ClienteSheets, db: Db, existentes: string[
       encabezados: ["ID", "Nombre", "Teléfono", "Placas", "Notas", "Activo", "Creado"],
       fila: (x: typeof clientes.$inferSelect) => [
         x.id, x.nombre, x.telefono ?? "", (placasPorCliente.get(x.id) ?? []).join(", "), x.notas ?? "", x.activo ? "SÍ" : "NO", fechaHoraGuatemala(x.creadoEn),
-      ],
-    },
-    {
-      pestana: "Gastos",
-      tabla: gastos,
-      encabezados: ["ID", "Día", "Categoría", "Descripción", "Monto (Q)", "Método", "Registró", "Anulado", "Motivo anulación", "Hora"],
-      fila: (g: typeof gastos.$inferSelect) => [
-        g.id, g.dia, g.categoria, g.descripcion, q(g.montoCentavos), metodo(g.metodoPago), nombre(g.usuarioId), g.anulado ? "SÍ" : "NO",
-        g.anuladoMotivo ?? "", fechaHoraGuatemala(g.creadoEn),
-      ],
-    },
-    {
-      pestana: "Paquetes vendidos",
-      tabla: paquetesVendidos,
-      encabezados: ["ID", "Día", "Cliente", "Paquete", "Usos", "Quedan", "Precio (Q)", "Método", "Vence", "Vendió", "Anulado", "Motivo anulación"],
-      fila: (p: typeof paquetesVendidos.$inferSelect) => [
-        p.id, p.dia, nombreCliente.get(p.clienteId) ?? p.clienteId, p.nombre, p.usosTotal, p.usosRestantes, q(p.precioCentavos), metodo(p.metodoPago),
-        p.venceDia, nombre(p.vendidoPor), p.anulado ? "SÍ" : "NO", p.anuladoMotivo ?? "",
       ],
     },
     {

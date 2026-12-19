@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, patch, post, put } from "../api";
 import { useAcceso, useModulo, usePuede } from "../sesion";
-import { AjustesClientes, AjustesNegocio, AjustesPaquetes } from "./AjustesModulos";
+import { AjustesClientes, AjustesNegocio } from "./AjustesModulos";
 import type { Catalogo, EstadoRespaldo, Servicio, TipoVehiculo, UsuarioAdmin } from "../tipos";
 import { aCentavos, formatoQ } from "../../shared/dinero";
 import { fechaHoraGuatemala } from "../../shared/fechas";
@@ -13,7 +13,7 @@ import { agregarAMonto, TecladoNumerico } from "../componentes/Teclados";
 import { IconoCandado, IconoCheck, IconoX } from "../componentes/Iconos";
 import { cuenta } from "../../shared/texto";
 
-type Pestana = "catalogo" | "tipos" | "usuarios" | "negocio" | "clientes" | "paquetes" | "respaldo" | "tablet";
+type Pestana = "catalogo" | "tipos" | "usuarios" | "negocio" | "clientes" | "respaldo" | "tablet";
 
 const campo =
   "min-h-12 w-full rounded-2xl border-2 border-stone-300 bg-white px-4 text-lg focus:border-primario-500 focus:outline-none";
@@ -23,8 +23,6 @@ export function Ajustes() {
   const editarNegocio = usePuede("editar_negocio");
   const conClientes = useModulo("clientes");
   const conWhatsapp = useModulo("whatsapp");
-  const conPaquetes = useModulo("paquetes");
-  const editarPaquetes = usePuede("editar_paquetes");
   const conRespaldo = useModulo("respaldo");
   const PESTANAS: [Pestana, string][] = [
     ["catalogo", "Catálogo y precios"],
@@ -34,7 +32,6 @@ export function Ajustes() {
     ...(editarNegocio && (conClientes || conWhatsapp)
       ? [["clientes", conClientes && conWhatsapp ? "Promo y WhatsApp" : conClientes ? "Promo" : "Mensaje de WhatsApp"] as [Pestana, string]]
       : []),
-    ...(conPaquetes && editarPaquetes ? [["paquetes", "Paquetes"] as [Pestana, string]] : []),
     ...(conRespaldo ? [["respaldo", "Respaldo"] as [Pestana, string]] : []),
     ["tablet", "Esta tablet"],
   ];
@@ -62,7 +59,6 @@ export function Ajustes() {
         {visible === "usuarios" && <Usuarios />}
         {visible === "negocio" && <AjustesNegocio />}
         {visible === "clientes" && <AjustesClientes />}
-        {visible === "paquetes" && <AjustesPaquetes />}
         {visible === "respaldo" && <Respaldo />}
         {visible === "tablet" && <EstaTablet />}
       </div>
@@ -484,7 +480,7 @@ function Respaldo() {
     <div className="max-w-3xl space-y-4">
       <h2 className="text-2xl font-black">Respaldo en Google Sheets</h2>
       <p className="text-lg text-stone-600">
-        Cada noche a las 11:00 p.m. se copian los lavados, el detalle, el cierre y lo de los módulos (inventario, clientes, gastos, citas) de ayer y hoy a la hoja de respaldo, y se
+        Cada noche a las 11:00 p.m. se copian los lavados, el detalle, el cierre y lo de los módulos (inventario, clientes, citas) de ayer y hoy a la hoja de respaldo, y se
         reescribe la pestaña Catálogo. Respaldar varias veces no duplica filas.
       </p>
       {estado.isLoading && <Cargando />}

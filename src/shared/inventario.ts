@@ -19,4 +19,3 @@ export const NOMBRE_ESTADO_HERRAMIENTA = {
   baja: "De baja",
 } as const;
 
-export const CATEGORIAS_GASTO = ["Agua", "Luz", "Insumos", "Herramientas", "Sueldos", "Alquiler", "Mantenimiento", "Otros"] as const;

@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
 import { and, desc, eq, inArray, like, ne, or, sql, type SQL } from "drizzle-orm";
-import { ajustes, auditoria, citas, lavadoItems, lavados, paquetesVendidos, precios, servicios, tiposVehiculo, usuarios, type Lavado } from "../../db/schema";
+import { ajustes, auditoria, citas, lavadoItems, lavados, precios, servicios, tiposVehiculo, usuarios, type Lavado } from "../../db/schema";
 import { calcularTotal, calcularVuelto, formatoQ } from "../../shared/dinero";
 import { diaGuatemala, esDiaValido, sumarDias } from "../../shared/fechas";
 import { esPlacaValida, normalizarPlaca } from "../../shared/placa";
@@ -13,7 +13,7 @@ import { obtenerDb, type Db } from "../db";
 import type { AppEnv } from "../env";
 import { idParam, validacion } from "./util";
 import { leerModulos, requiereModulo } from "../modulos";
-import { clienteDePlaca, clientesDe, fidelidadDe, paquetesUsables, principalDe } from "../cobro";
+import { clienteDePlaca, clientesDe, fidelidadDe, principalDe } from "../cobro";
 import { puede } from "../../shared/permisos";
 
 export const rutasLavados = new Hono<AppEnv>();
@@ -268,7 +268,7 @@ rutasLavados.post(
   },
 );
 
-/** Lo que hace falta para cobrar: anticipo, descuentos posibles, paquetes y fidelidad del cliente. */
+/** Lo que hace falta para cobrar: anticipo, descuentos posibles y fidelidad del cliente. */
 rutasLavados.get("/:id/opciones-cobro", requiere("cobrar"), requiereModulo("cobros"), async (c) => {
   const id = idParam(c);
   if (!id) return c.json({ error: "Lavado no encontrado." }, 404);
@@ -276,19 +276,16 @@ rutasLavados.get("/:id/opciones-cobro", requiere("cobrar"), requiereModulo("cobr
   const lavado = await db.query.lavados.findFirst({ where: eq(lavados.id, id) });
   if (!lavado || lavado.anulado) return c.json({ error: "Lavado no encontrado o anulado." }, 404);
   const modulos = await leerModulos(db, c.env.DB);
-  const hoy = diaGuatemala();
   const principal = await principalDe(db, id);
   const fila = await db.query.ajustes.findFirst({ where: eq(ajustes.clave, "fidelidad_cada") });
   const cada = Number(fila?.valor ?? 0) || 0;
   const fidelidad = modulos.clientes && lavado.clienteId ? await fidelidadDe(db, lavado.clienteId, cada) : null;
-  const paquetes = modulos.paquetes ? await paquetesUsables(db, lavado, hoy) : [];
   return c.json({
     totalCentavos: lavado.totalCentavos,
     anticipoCentavos: lavado.anticipoCentavos,
     principal: principal ? { nombre: principal.nombre, precioCentavos: principal.precioCentavos } : null,
     puedeDescontar: modulos.cobros_avanzados && puede(c.get("usuario").rol, "dar_descuento"),
     fidelidad,
-    paquetes: paquetes.map((p) => ({ id: p.id, nombre: p.nombre, usosRestantes: p.usosRestantes, venceDia: p.venceDia })),
   });
 });
 
@@ -312,7 +309,6 @@ rutasLavados.post(
           motivo: z.string().trim().min(3, "Escribe el motivo").max(200),
         })
         .optional(),
-      paqueteVendidoId: z.number().int().positive().optional(),
       fidelidad: z.boolean().optional(),
     }),
     validacion,
@@ -329,43 +325,30 @@ rutasLavados.post(
     if (lavado.estado === "entregado") {
       return c.json({ error: "Este lavado ya se cobró.", codigo: "conflicto" }, 409);
     }
-    const formas = [datos.descuento, datos.paqueteVendidoId, datos.fidelidad].filter(Boolean).length;
-    if (formas > 1) return c.json({ error: "Elige solo una: descuento, paquete o premio de fidelidad." }, 400);
+    if (datos.descuento && datos.fidelidad) return c.json({ error: "Elige solo una: descuento o premio de fidelidad." }, 400);
     const modulos = await leerModulos(db, c.env.DB);
-    const hoy = diaGuatemala();
 
     // Descuento (si hay)
     let descuento = 0;
     let descuentoTipo: Lavado["descuentoTipo"] = null;
     let descuentoMotivo: string | null = null;
-    let paqueteId: number | null = null;
     if (datos.descuento) {
       if (!modulos.cobros_avanzados) return c.json({ error: "El módulo «Cobros avanzados» está apagado." }, 403);
       if (!puede(usuario.rol, "dar_descuento")) return c.json({ error: "Solo el dueño puede dar descuentos o cortesías." }, 403);
       descuento = datos.descuento.centavos;
       descuentoTipo = datos.descuento.tipo;
       descuentoMotivo = datos.descuento.motivo;
-    } else if (datos.paqueteVendidoId || datos.fidelidad) {
+    } else if (datos.fidelidad) {
       const principal = await principalDe(db, id);
       if (!principal) return c.json({ error: "Este lavado no tiene servicio principal." }, 400);
       // Cubre el servicio principal (sin pasarse de lo que falta, si ya dejó anticipo)
       descuento = Math.min(principal.precioCentavos, lavado.totalCentavos - lavado.anticipoCentavos);
-      if (datos.paqueteVendidoId) {
-        if (!modulos.paquetes) return c.json({ error: "El módulo «Paquetes» está apagado." }, 403);
-        const usables = await paquetesUsables(db, lavado, hoy);
-        const pv = usables.find((p) => p.id === datos.paqueteVendidoId);
-        if (!pv) return c.json({ error: "Ese paquete no sirve para este lavado (vencido, sin usos o de otro servicio)." }, 400);
-        descuentoTipo = "paquete";
-        descuentoMotivo = `Paquete «${pv.nombre}» #${pv.id}`;
-        paqueteId = pv.id;
-      } else {
-        if (!modulos.clientes || !lavado.clienteId) return c.json({ error: "Este lavado no tiene cliente." }, 400);
-        const fila = await db.query.ajustes.findFirst({ where: eq(ajustes.clave, "fidelidad_cada") });
-        const f = await fidelidadDe(db, lavado.clienteId, Number(fila?.valor ?? 0) || 0);
-        if (!f.elegible) return c.json({ error: "Este cliente todavía no tiene lavado gratis." }, 400);
-        descuentoTipo = "fidelidad";
-        descuentoMotivo = `Premio de fidelidad (cada ${f.cada} lavados)`;
-      }
+      if (!modulos.clientes || !lavado.clienteId) return c.json({ error: "Este lavado no tiene cliente." }, 400);
+      const fila = await db.query.ajustes.findFirst({ where: eq(ajustes.clave, "fidelidad_cada") });
+      const f = await fidelidadDe(db, lavado.clienteId, Number(fila?.valor ?? 0) || 0);
+      if (!f.elegible) return c.json({ error: "Este cliente todavía no tiene lavado gratis." }, 400);
+      descuentoTipo = "fidelidad";
+      descuentoMotivo = `Premio de fidelidad (cada ${f.cada} lavados)`;
     }
     const aPagar = lavado.totalCentavos - lavado.anticipoCentavos - descuento;
     if (aPagar < 0) return c.json({ error: "El descuento es mayor de lo que falta por pagar." }, 400);
@@ -381,15 +364,6 @@ rutasLavados.post(
       vuelto = v.vueltoCentavos;
     }
 
-    // El uso del paquete se descuenta primero (con condición), y se devuelve si el cobro choca
-    if (paqueteId) {
-      const usado = await db
-        .update(paquetesVendidos)
-        .set({ usosRestantes: sql`${paquetesVendidos.usosRestantes} - 1`, actualizadoEn: new Date() })
-        .where(and(eq(paquetesVendidos.id, paqueteId), sql`${paquetesVendidos.usosRestantes} > 0`))
-        .returning({ id: paquetesVendidos.id });
-      if (!usado.length) return c.json({ error: "Ese paquete ya no tiene usos." }, 400);
-    }
     const ahora = new Date();
     const actualizados = await db
       .update(lavados)
@@ -405,20 +379,11 @@ rutasLavados.post(
         descuentoCentavos: descuento,
         descuentoTipo,
         descuentoMotivo,
-        paqueteVendidoId: paqueteId,
         actualizadoEn: ahora,
       })
       .where(and(eq(lavados.id, id), ne(lavados.estado, "entregado"), eq(lavados.anulado, false)))
       .returning({ id: lavados.id });
-    if (actualizados.length === 0) {
-      if (paqueteId) {
-        await db
-          .update(paquetesVendidos)
-          .set({ usosRestantes: sql`${paquetesVendidos.usosRestantes} + 1`, actualizadoEn: new Date() })
-          .where(eq(paquetesVendidos.id, paqueteId));
-      }
-      return c.json({ error: "Este lavado ya se cobró.", codigo: "conflicto" }, 409);
-    }
+    if (actualizados.length === 0) return c.json({ error: "Este lavado ya se cobró.", codigo: "conflicto" }, 409);
     await auditar(db, usuario.id, "cobrar", "lavado", id, {
       metodoPago,
       total: lavado.totalCentavos,
@@ -531,18 +496,11 @@ rutasLavados.post("/:id/revertir-cobro", requiere("revertir_cobro"), requiereMod
       descuentoCentavos: 0,
       descuentoTipo: null,
       descuentoMotivo: null,
-      paqueteVendidoId: null,
       actualizadoEn: new Date(),
     })
     .where(and(eq(lavados.id, id), eq(lavados.estado, "entregado"), eq(lavados.anulado, false)))
     .returning({ id: lavados.id });
   if (actualizados.length === 0) return c.json({ error: "Este lavado ya cambió en otra pantalla.", codigo: "conflicto" }, 409);
-  if (lavado.paqueteVendidoId) {
-    await db
-      .update(paquetesVendidos)
-      .set({ usosRestantes: sql`${paquetesVendidos.usosRestantes} + 1`, actualizadoEn: new Date() })
-      .where(eq(paquetesVendidos.id, lavado.paqueteVendidoId));
-  }
   await auditar(db, c.get("usuario").id, "revertir_cobro", "lavado", id, {
     metodoPago: lavado.metodoPago,
     total: lavado.totalCentavos,
@@ -572,13 +530,6 @@ rutasLavados.post(
       .where(and(eq(lavados.id, id), eq(lavados.anulado, false)))
       .returning();
     if (actualizados.length === 0) return c.json({ error: "No existe o ya estaba anulado." }, 400);
-    // Si había usado un paquete, el uso se le devuelve al cliente
-    if (actualizados[0].paqueteVendidoId) {
-      await db
-        .update(paquetesVendidos)
-        .set({ usosRestantes: sql`${paquetesVendidos.usosRestantes} + 1`, actualizadoEn: new Date() })
-        .where(eq(paquetesVendidos.id, actualizados[0].paqueteVendidoId));
-    }
     await auditar(db, usuario.id, "anular_lavado", "lavado", id, {
       motivo,
       total: actualizados[0].totalCentavos,

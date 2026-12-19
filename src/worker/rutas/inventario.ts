@@ -2,14 +2,14 @@ import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
-import { gastos, inventarioItems, inventarioMovimientos, usuarios } from "../../db/schema";
+import { inventarioItems, inventarioMovimientos, usuarios } from "../../db/schema";
 import { aMilesimas } from "../../shared/inventario";
 import { diaGuatemala } from "../../shared/fechas";
 import { conSesion, requiere } from "../auth";
 import { auditar } from "../auditoria";
 import { obtenerDb } from "../db";
 import type { AppEnv } from "../env";
-import { leerModulos, requiereModulo } from "../modulos";
+import { requiereModulo } from "../modulos";
 import { idParam, validacion } from "./util";
 
 export const rutasInventario = new Hono<AppEnv>();
@@ -140,8 +140,6 @@ rutasInventario.post(
       cantidad: cantidad,
       costoCentavos: z.number().int().min(0).max(100_000_000).nullable().optional(),
       nota: z.string().trim().max(200).optional(),
-      // Compra pagada con dinero del negocio: se registra también como gasto (módulo Gastos)
-      gastoMetodo: z.enum(["efectivo", "tarjeta", "transferencia"]).optional(),
     }),
     validacion,
   ),
@@ -180,7 +178,7 @@ rutasInventario.post(
     const quedan = actualizado[0].cantidadMilesimas;
     const cambio = d.tipo === "ajuste" ? x - item.cantidadMilesimas : d.tipo === "entrada" ? x : -x;
     const ahora = new Date();
-    const [mov] = await db
+    await db
       .insert(inventarioMovimientos)
       .values({
         itemId: id,
@@ -193,31 +191,9 @@ rutasInventario.post(
         dia: diaGuatemala(ahora),
         creadoEn: ahora,
         actualizadoEn: ahora,
-      })
-      .returning();
-    let gastoId: number | null = null;
-    if (d.tipo === "entrada" && d.gastoMetodo && d.costoCentavos) {
-      const modulos = await leerModulos(db, c.env.DB);
-      if (modulos.gastos) {
-        const [g] = await db
-          .insert(gastos)
-          .values({
-            dia: diaGuatemala(ahora),
-            categoria: item.tipo === "herramienta" ? "Herramientas" : "Insumos",
-            descripcion: `Compra: ${item.nombre}`,
-            montoCentavos: d.costoCentavos,
-            metodoPago: d.gastoMetodo,
-            usuarioId: usuario.id,
-            inventarioMovimientoId: mov.id,
-            creadoEn: ahora,
-            actualizadoEn: ahora,
-          })
-          .returning({ id: gastos.id });
-        gastoId = g.id;
-      }
-    }
-    await auditar(db, usuario.id, "mover_inventario", "inventario", id, { tipo: d.tipo, cambio, quedan, gastoId });
-    return c.json({ ok: true, quedanMilesimas: quedan, gastoId });
+      });
+    await auditar(db, usuario.id, "mover_inventario", "inventario", id, { tipo: d.tipo, cambio, quedan });
+    return c.json({ ok: true, quedanMilesimas: quedan });
   },
 );
 

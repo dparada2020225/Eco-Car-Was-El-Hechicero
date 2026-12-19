@@ -1,16 +1,14 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, patch, post } from "../api";
-import { useModulo, usePuede } from "../sesion";
-import type { Cliente, Fidelidad, Paquete, PaqueteVendido } from "../tipos";
-import { aCentavos, formatoQ } from "../../shared/dinero";
-import { diaCorto, diaGuatemala } from "../../shared/fechas";
-import { METODOS, NOMBRE_METODO } from "../../shared/estados";
-import type { MetodoPago } from "../../shared/cierre";
+import { usePuede } from "../sesion";
+import type { Cliente, Fidelidad } from "../tipos";
+import { formatoQ } from "../../shared/dinero";
+import { diaCorto } from "../../shared/fechas";
 import { normalizarPlaca, esPlacaValida } from "../../shared/placa";
 import { numeroWhatsapp } from "../../shared/ajustes";
 import { cuenta } from "../../shared/texto";
-import { Boton, Cargando, Etiqueta, MensajeError, Modal, Opcion } from "../componentes/ui";
+import { Boton, Cargando, Etiqueta, MensajeError, Modal } from "../componentes/ui";
 import { Campo, campo, Encabezado, ListaCargando, Vacio } from "../componentes/campos";
 import { IconoEditar, IconoMas, IconoWhatsapp, IconoX } from "../componentes/Iconos";
 
@@ -26,7 +24,6 @@ interface DetalleCliente {
     descuentoTipo: string | null;
     anulado: boolean;
   }[];
-  paquetes: PaqueteVendido[];
   fidelidad: Fidelidad | null;
 }
 
@@ -120,20 +117,12 @@ export function ProgresoFidelidad({ f }: { f: Fidelidad }) {
 
 function DetalleDeCliente({ id, alCerrar }: { id: number; alCerrar: () => void }) {
   const [editar, setEditar] = useState(false);
-  const [vender, setVender] = useState(false);
-  const [anular, setAnular] = useState<PaqueteVendido | null>(null);
   const puedeEditar = usePuede("editar_clientes");
-  const conPaquetes = useModulo("paquetes");
-  const puedeVender = usePuede("vender_paquete");
-  const puedeAnular = usePuede("anular_paquete");
   const datos = useQuery({ queryKey: ["clientes", "detalle", id], queryFn: () => api<DetalleCliente>(`/clientes/${id}`) });
   const d = datos.data;
 
   if (editar && d) return <FormCliente inicial={d.cliente} alCerrar={() => setEditar(false)} />;
-  if (vender && d) return <VenderPaquete cliente={d.cliente} alCerrar={() => setVender(false)} />;
-  if (anular) return <AnularPaquete vendido={anular} clienteId={id} alCerrar={() => setAnular(null)} />;
 
-  const hoy = diaGuatemala();
   const wa = d?.cliente.telefono ? numeroWhatsapp(d.cliente.telefono) : null;
   return (
     <Modal titulo={d?.cliente.nombre ?? "Cliente"} alCerrar={alCerrar}>
@@ -173,45 +162,6 @@ function DetalleDeCliente({ id, alCerrar }: { id: number; alCerrar: () => void }
 
           {d.fidelidad && d.fidelidad.cada > 0 && <ProgresoFidelidad f={d.fidelidad} />}
 
-          {conPaquetes && (
-            <section className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <Etiqueta>Paquetes</Etiqueta>
-                {puedeVender && (
-                  <Boton variante="claro" onClick={() => setVender(true)}>
-                    <IconoMas /> Vender paquete
-                  </Boton>
-                )}
-              </div>
-              {d.paquetes.length === 0 && <p className="text-stone-500">No tiene paquetes.</p>}
-              <ul className="space-y-2">
-                {d.paquetes.map((p) => {
-                  const vencido = p.venceDia < hoy;
-                  const activo = !p.anulado && !vencido && p.usosRestantes > 0;
-                  return (
-                    <li key={p.id} className={`flex flex-wrap items-center gap-3 rounded-2xl p-3 ring-2 ${activo ? "bg-primario-50 ring-primario-200" : "bg-white ring-stone-200 text-stone-500"}`}>
-                      <div className="min-w-0 flex-1">
-                        <div className="font-extrabold">{p.nombre}</div>
-                        <div className="text-sm">
-                          {p.anulado
-                            ? "Anulado"
-                            : `Le quedan ${p.usosRestantes} de ${p.usosTotal} · ${vencido ? "venció" : "vence"} ${diaCorto(p.venceDia)}`}
-                          {" · "}
-                          {formatoQ(p.precioCentavos)} el {diaCorto(p.dia)}
-                        </div>
-                      </div>
-                      {puedeAnular && !p.anulado && p.usosRestantes === p.usosTotal && (
-                        <Boton variante="fantasma" className="text-red-700" onClick={() => setAnular(p)}>
-                          Anular
-                        </Boton>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          )}
-
           <section>
             <Etiqueta>Últimos lavados</Etiqueta>
             {d.lavados.length === 0 && <p className="text-stone-500">Todavía ninguno.</p>}
@@ -224,7 +174,7 @@ function DetalleDeCliente({ id, alCerrar }: { id: number; alCerrar: () => void }
                     {formatoQ(l.totalCentavos - l.descuentoCentavos)}
                     {l.descuentoTipo && (
                       <span className="block text-xs font-bold text-primario-700">
-                        {l.descuentoTipo === "fidelidad" ? "Gratis por promo" : l.descuentoTipo === "paquete" ? "Con paquete" : l.descuentoTipo === "cortesia" ? "Cortesía" : "Con descuento"}
+                        {l.descuentoTipo === "fidelidad" ? "Gratis por promo" : l.descuentoTipo === "cortesia" ? "Cortesía" : "Con descuento"}
                       </span>
                     )}
                   </span>
@@ -344,115 +294,6 @@ export function FormCliente({
             </Boton>
           )}
         </div>
-      </div>
-    </Modal>
-  );
-}
-
-function VenderPaquete({ cliente: c, alCerrar }: { cliente: Cliente; alCerrar: () => void }) {
-  const cliente = useQueryClient();
-  const lista = useQuery({ queryKey: ["paquetes"], queryFn: () => api<{ paquetes: Paquete[] }>("/paquetes") });
-  const activos = lista.data?.paquetes.filter((p) => p.activo) ?? [];
-  const [paqueteId, setPaqueteId] = useState<number | null>(null);
-  const [metodo, setMetodo] = useState<MetodoPago>("efectivo");
-  const [recibido, setRecibido] = useState("");
-  const elegido = activos.find((p) => p.id === paqueteId);
-  const recibidoC = recibido.trim() === "" ? null : aCentavos(recibido);
-  const vender = useMutation({
-    mutationFn: () =>
-      post<{ vueltoCentavos: number | null }>("/paquetes/vender", {
-        paqueteId,
-        clienteId: c.id,
-        metodoPago: metodo,
-        montoRecibidoCentavos: metodo === "efectivo" ? recibidoC : null,
-      }),
-    onSuccess: () => {
-      cliente.invalidateQueries({ queryKey: ["clientes"] });
-      cliente.invalidateQueries({ queryKey: ["cierre"] });
-    },
-  });
-  const faltan = elegido && metodo === "efectivo" && recibidoC !== null && recibidoC < elegido.precioCentavos;
-
-  return (
-    <Modal titulo={`Vender paquete a ${c.nombre}`} alCerrar={alCerrar}>
-      {vender.isSuccess ? (
-        <div className="space-y-4 text-center">
-          <p className="text-2xl font-black text-primario-700">Paquete vendido</p>
-          {vender.data.vueltoCentavos ? <p className="text-3xl font-black">Vuelto: {formatoQ(vender.data.vueltoCentavos)}</p> : null}
-          <Boton grande className="w-full" onClick={alCerrar}>
-            Listo
-          </Boton>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {lista.isLoading && <Cargando />}
-          {lista.data && activos.length === 0 && (
-            <Vacio>No hay paquetes creados. El dueño los crea en Ajustes, en «Paquetes».</Vacio>
-          )}
-          <div className="grid gap-2 sm:grid-cols-2">
-            {activos.map((p) => (
-              <Opcion key={p.id} activa={paqueteId === p.id} onClick={() => setPaqueteId(p.id)} className="flex-col items-start text-left">
-                <span>{p.nombre}</span>
-                <span className="text-sm font-semibold opacity-80">
-                  {p.usos} × {p.servicioNombre} · {formatoQ(p.precioCentavos)} · {p.vigenciaDias} días
-                </span>
-              </Opcion>
-            ))}
-          </div>
-          {elegido && (
-            <>
-              <div>
-                <Etiqueta>Cómo paga</Etiqueta>
-                <div className="flex flex-wrap gap-2">
-                  {METODOS.map((m) => (
-                    <Opcion key={m} activa={metodo === m} onClick={() => setMetodo(m)}>
-                      {NOMBRE_METODO[m]}
-                    </Opcion>
-                  ))}
-                </div>
-              </div>
-              {metodo === "efectivo" && (
-                <Campo etiqueta="Con cuánto paga (Q, opcional)">
-                  <input className={campo} inputMode="decimal" value={recibido} onChange={(e) => setRecibido(e.target.value)} />
-                </Campo>
-              )}
-              {faltan && <p className="font-bold text-red-600">Faltan {formatoQ(elegido.precioCentavos - recibidoC!)}</p>}
-              <MensajeError error={vender.error} />
-              <Boton grande className="w-full" disabled={vender.isPending || !!faltan} onClick={() => vender.mutate()}>
-                {vender.isPending ? "Guardando…" : `Cobrar ${formatoQ(elegido.precioCentavos)}`}
-              </Boton>
-            </>
-          )}
-        </div>
-      )}
-    </Modal>
-  );
-}
-
-function AnularPaquete({ vendido, clienteId, alCerrar }: { vendido: PaqueteVendido; clienteId: number; alCerrar: () => void }) {
-  const cliente = useQueryClient();
-  const [motivo, setMotivo] = useState("");
-  const anular = useMutation({
-    mutationFn: () => post(`/paquetes/vendidos/${vendido.id}/anular`, { motivo: motivo.trim() }),
-    onSuccess: () => {
-      cliente.invalidateQueries({ queryKey: ["clientes", "detalle", clienteId] });
-      cliente.invalidateQueries({ queryKey: ["cierre"] });
-      alCerrar();
-    },
-  });
-  return (
-    <Modal titulo="Anular paquete" alCerrar={alCerrar} ancho="max-w-lg">
-      <div className="space-y-4">
-        <p className="text-lg">
-          {vendido.nombre} · {formatoQ(vendido.precioCentavos)}. Se quita del cierre del {diaCorto(vendido.dia)} (devuelve el dinero al cliente).
-        </p>
-        <Campo etiqueta="Motivo">
-          <input className={campo} autoFocus maxLength={200} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
-        </Campo>
-        <MensajeError error={anular.error} />
-        <Boton grande variante="peligro" className="w-full" disabled={motivo.trim().length < 3 || anular.isPending} onClick={() => anular.mutate()}>
-          Anular paquete
-        </Boton>
       </div>
     </Modal>
   );

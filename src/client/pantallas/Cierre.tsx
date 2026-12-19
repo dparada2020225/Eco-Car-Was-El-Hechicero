@@ -104,7 +104,7 @@ export function CierreDelDia() {
                 )}
                 <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
                   <div className="rounded-3xl bg-secundario-800 p-4 text-white">
-                    <div className="text-secundario-200">{r.anticiposCentavos || r.paquetesCentavos ? "Total que entró" : "Total cobrado"}</div>
+                    <div className="text-secundario-200">{r.anticiposCentavos ? "Total que entró" : "Total cobrado"}</div>
                     <div className="tabular text-2xl font-black whitespace-nowrap sm:text-3xl">{formatoQ(r.totalCentavos)}</div>
                     <div className="text-secundario-200">
                       {cuenta(r.numLavados, "lavado", "lavados")}
@@ -119,7 +119,7 @@ export function CierreDelDia() {
                   ))}
                 </div>
 
-                {(r.anticiposCentavos > 0 || r.paquetesCentavos > 0 || r.descuentosCentavos > 0 || r.gastosCentavos > 0) && (
+                {(r.anticiposCentavos > 0 || r.descuentosCentavos > 0) && (
                   <div className="rounded-3xl bg-white p-4 ring-2 ring-stone-200">
                     <Etiqueta>Además de los lavados</Etiqueta>
                     <table className="w-full text-lg">
@@ -130,35 +130,10 @@ export function CierreDelDia() {
                             <td className="tabular py-2 text-right font-extrabold text-primario-700">+{formatoQ(r.anticiposCentavos)}</td>
                           </tr>
                         )}
-                        {r.paquetesCentavos > 0 && (
-                          <tr className="border-t border-stone-100">
-                            <td className="py-2">Paquetes vendidos</td>
-                            <td className="tabular py-2 text-right font-extrabold text-primario-700">+{formatoQ(r.paquetesCentavos)}</td>
-                          </tr>
-                        )}
                         {r.descuentosCentavos > 0 && (
                           <tr className="border-t border-stone-100">
-                            <td className="py-2">Descuentos, cortesías, promos y paquetes usados (no entró dinero)</td>
+                            <td className="py-2">Descuentos, cortesías y promos (no entró dinero)</td>
                             <td className="tabular py-2 text-right font-extrabold text-stone-600">{formatoQ(r.descuentosCentavos)}</td>
-                          </tr>
-                        )}
-                        {r.gastosCentavos > 0 && (
-                          <tr className="border-t border-stone-100">
-                            <td className="py-2">
-                              Gastos del día
-                              {r.gastosPorMetodo.efectivo > 0 && (
-                                <span className="block text-base text-stone-600">{formatoQ(r.gastosPorMetodo.efectivo)} salieron de la caja</span>
-                              )}
-                            </td>
-                            <td className="tabular py-2 text-right font-extrabold text-red-600">−{formatoQ(r.gastosCentavos)}</td>
-                          </tr>
-                        )}
-                        {r.gastosCentavos > 0 && (
-                          <tr className="border-t-2 border-stone-200">
-                            <td className="py-2 font-bold">Ganancia del día</td>
-                            <td className={`tabular py-2 text-right font-black ${r.gananciaCentavos >= 0 ? "text-primario-800" : "text-red-700"}`}>
-                              {formatoQ(r.gananciaCentavos)}
-                            </td>
                           </tr>
                         )}
                       </tbody>
@@ -201,11 +176,6 @@ export function CierreDelDia() {
                   <span className="text-stone-600">Efectivo esperado</span>
                   <span className="tabular font-extrabold">{formatoQ(r.efectivoEsperadoCentavos)}</span>
                 </div>
-                {r.gastosPorMetodo.efectivo > 0 && (
-                  <p className="-mt-2 text-base text-stone-600">
-                    Entraron {formatoQ(r.porMetodo.efectivo)} en efectivo y salieron {formatoQ(r.gastosPorMetodo.efectivo)} en gastos.
-                  </p>
-                )}
                 <div className="rounded-2xl bg-stone-50 p-3 ring-2 ring-stone-200">
                   <div className="text-stone-600">Efectivo contado en caja</div>
                   <div className="tabular text-4xl font-black">{contado === null ? "Q —" : formatoQ(contado)}</div>

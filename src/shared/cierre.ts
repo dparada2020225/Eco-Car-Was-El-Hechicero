@@ -5,11 +5,11 @@ const METODOS: MetodoPago[] = ["efectivo", "tarjeta", "transferencia"];
 
 export interface LavadoParaCierre {
   totalCentavos: number;
-  /** Descuento, cortesía, premio de fidelidad o uso de paquete */
+  /** Descuento, cortesía o premio de fidelidad */
   descuentoCentavos?: number;
   /** Lo que se pagó por adelantado (cuenta en el cierre del día del anticipo, no aquí) */
   anticipoCentavos?: number;
-  /** Método del resto; null si no quedó nada por pagar (cortesía, paquete, todo con anticipo) */
+  /** Método del resto; null si no quedó nada por pagar (cortesía, promo, todo con anticipo) */
   metodoPago: MetodoPago | null;
   lavadorId: number | null;
   lavadorNombre: string | null;
@@ -20,8 +20,6 @@ export interface LavadoParaCierre {
 /** Dinero que entró o salió ese día fuera de los cobros de lavados. */
 export interface MovimientosDelDia {
   anticipos?: { centavos: number; metodo: MetodoPago }[];
-  paquetes?: { centavos: number; metodo: MetodoPago }[];
-  gastos?: { centavos: number; metodo: MetodoPago }[];
 }
 
 export interface TotalLavador {
@@ -33,7 +31,7 @@ export interface TotalLavador {
 
 export interface ResumenCierre {
   numLavados: number;
-  /** Todo el dinero que entró ese día (cobros + anticipos + paquetes vendidos), antes de gastos */
+  /** Todo el dinero que entró ese día (cobros + anticipos) */
   totalCentavos: number;
   /** Lo que entró por cada método */
   porMetodo: Record<MetodoPago, number>;
@@ -42,12 +40,7 @@ export interface ResumenCierre {
   ventasCentavos: number;
   descuentosCentavos: number;
   anticiposCentavos: number;
-  paquetesCentavos: number;
-  gastosCentavos: number;
-  gastosPorMetodo: Record<MetodoPago, number>;
-  /** Entró - gastos del día */
-  gananciaCentavos: number;
-  /** Efectivo que debería haber en caja: efectivo que entró - gastos pagados en efectivo */
+  /** Efectivo que debería haber en caja */
   efectivoEsperadoCentavos: number;
   efectivoContadoCentavos: number | null;
   /** contado - esperado. Negativo = falta dinero; positivo = sobra. */
@@ -59,7 +52,7 @@ const vacio = (): Record<MetodoPago, number> => ({ efectivo: 0, tarjeta: 0, tran
 
 /**
  * Cierre de un día: los lavados ENTREGADOS ese día (solo cuenta lo que faltaba por pagar),
- * más los anticipos y paquetes que se cobraron ese día, menos los gastos.
+ * más los anticipos que se recibieron ese día.
  * Los anulados no suman (se cuentan aparte).
  */
 export function calcularCierre(
@@ -87,13 +80,9 @@ export function calcularCierre(
     lavadores.set(clave, actual);
   }
   for (const a of movimientos.anticipos ?? []) porMetodo[a.metodo] += a.centavos;
-  for (const p of movimientos.paquetes ?? []) porMetodo[p.metodo] += p.centavos;
-  const gastosPorMetodo = vacio();
-  for (const g of movimientos.gastos ?? []) gastosPorMetodo[g.metodo] += g.centavos;
 
   const total = sumarCentavos(METODOS.map((m) => porMetodo[m]));
-  const gastos = sumarCentavos(METODOS.map((m) => gastosPorMetodo[m]));
-  const efectivoEsperado = porMetodo.efectivo - gastosPorMetodo.efectivo;
+  const efectivoEsperado = porMetodo.efectivo;
   return {
     numLavados: validos.length,
     totalCentavos: total,
@@ -104,10 +93,6 @@ export function calcularCierre(
     ventasCentavos: sumarCentavos(validos.map((l) => l.totalCentavos - (l.descuentoCentavos ?? 0))),
     descuentosCentavos: sumarCentavos(validos.map((l) => l.descuentoCentavos ?? 0)),
     anticiposCentavos: sumarCentavos((movimientos.anticipos ?? []).map((a) => a.centavos)),
-    paquetesCentavos: sumarCentavos((movimientos.paquetes ?? []).map((p) => p.centavos)),
-    gastosCentavos: gastos,
-    gastosPorMetodo,
-    gananciaCentavos: total - gastos,
     efectivoEsperadoCentavos: efectivoEsperado,
     efectivoContadoCentavos,
     diferenciaCentavos: efectivoContadoCentavos === null ? null : efectivoContadoCentavos - efectivoEsperado,

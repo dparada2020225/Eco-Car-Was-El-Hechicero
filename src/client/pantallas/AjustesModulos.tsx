@@ -1,13 +1,11 @@
 import { useEffect, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, patch, post, put } from "../api";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { put } from "../api";
 import { useAjustes, useModulo } from "../sesion";
-import type { Catalogo, Paquete } from "../tipos";
-import { aCentavos, aTextoQuetzales, formatoQ } from "../../shared/dinero";
 import { llenarMensaje, type Ajustes, type ClaveAjuste } from "../../shared/ajustes";
-import { Boton, Cargando, Etiqueta, MensajeError, Modal, Opcion } from "../componentes/ui";
-import { Campo, campo, Interruptor, Vacio } from "../componentes/campos";
-import { IconoCheck, IconoEditar, IconoMas } from "../componentes/Iconos";
+import { Boton, Cargando, Etiqueta, MensajeError, Opcion } from "../componentes/ui";
+import { Campo, campo, Interruptor } from "../componentes/campos";
+import { IconoCheck } from "../componentes/Iconos";
 
 /** Formulario de varios ajustes que se guardan juntos. */
 function useFormAjustes(claves: ClaveAjuste[]) {
@@ -169,143 +167,5 @@ export function AjustesClientes() {
       )}
       <BotonGuardar f={f} />
     </div>
-  );
-}
-
-/* ---------------- Paquetes ---------------- */
-
-export function AjustesPaquetes() {
-  const [editar, setEditar] = useState<Paquete | "nuevo" | null>(null);
-  const datos = useQuery({ queryKey: ["paquetes"], queryFn: () => api<{ paquetes: Paquete[] }>("/paquetes") });
-  const cliente = useQueryClient();
-  const activar = useMutation({
-    mutationFn: (p: Paquete) => patch(`/paquetes/${p.id}`, { activo: !p.activo }),
-    onSuccess: () => cliente.invalidateQueries({ queryKey: ["paquetes"] }),
-  });
-  return (
-    <div className="max-w-4xl space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <h2 className="mr-auto text-2xl font-black">Paquetes y membresías</h2>
-        <Boton onClick={() => setEditar("nuevo")}>
-          <IconoMas /> Nuevo paquete
-        </Boton>
-      </div>
-      <p className="text-lg text-stone-600">
-        El cliente paga por adelantado varios lavados (ej. 5 lavados completos por Q 250) y los va usando al cobrar. Se venden desde la ficha del
-        cliente.
-      </p>
-      {datos.isLoading && <Cargando />}
-      <MensajeError error={datos.error ?? activar.error} />
-      {datos.data?.paquetes.length === 0 && <Vacio>Todavía no hay paquetes.</Vacio>}
-      <ul className="space-y-2">
-        {datos.data?.paquetes.map((p) => (
-          <li key={p.id} className={`flex flex-wrap items-center gap-3 rounded-3xl bg-white p-4 ring-2 ring-stone-200 ${p.activo ? "" : "opacity-60"}`}>
-            <div className="min-w-0 flex-1">
-              <div className="text-lg font-extrabold">{p.nombre}</div>
-              <div className="text-base text-stone-600">
-                {p.usos} × {p.servicioNombre} · {formatoQ(p.precioCentavos)} · vale {p.vigenciaDias} días
-              </div>
-            </div>
-            <Interruptor etiqueta={`Vender ${p.nombre}`} activo={p.activo} deshabilitado={activar.isPending} alCambiar={() => activar.mutate(p)} />
-            <Boton variante="claro" onClick={() => setEditar(p)}>
-              <IconoEditar /> Editar
-            </Boton>
-          </li>
-        ))}
-      </ul>
-      {editar && <FormPaquete inicial={editar === "nuevo" ? undefined : editar} alCerrar={() => setEditar(null)} />}
-    </div>
-  );
-}
-
-function FormPaquete({ inicial, alCerrar }: { inicial?: Paquete; alCerrar: () => void }) {
-  const cliente = useQueryClient();
-  const catalogo = useQuery({ queryKey: ["catalogo"], queryFn: () => api<Catalogo>("/catalogo") });
-  const [nombre, setNombre] = useState(inicial?.nombre ?? "");
-  const [servicioId, setServicioId] = useState<number | null>(inicial?.servicioId ?? null);
-  const [tipoId, setTipoId] = useState<number | null>(inicial?.tipoVehiculoId ?? null);
-  const [usos, setUsos] = useState(String(inicial?.usos ?? 5));
-  const [precio, setPrecio] = useState(inicial ? aTextoQuetzales(inicial.precioCentavos) : "");
-  const [vigencia, setVigencia] = useState(String(inicial?.vigenciaDias ?? 90));
-  const principales = catalogo.data?.servicios.filter((s) => s.tipo === "principal" && s.activo) ?? [];
-  const tipos = catalogo.data?.tiposVehiculo.filter((t) => t.activo) ?? [];
-  const precioC = aCentavos(precio);
-  const nUsos = Number(usos);
-  const nVigencia = Number(vigencia);
-  const valido =
-    nombre.trim().length >= 2 && servicioId !== null && Number.isInteger(nUsos) && nUsos >= 1 && !!precioC && Number.isInteger(nVigencia) && nVigencia >= 1;
-
-  // Precio normal, para comparar
-  const normal =
-    servicioId && tipoId
-      ? catalogo.data?.precios.find((p) => p.servicioId === servicioId && p.tipoVehiculoId === tipoId)?.precioCentavos
-      : undefined;
-
-  const guardar = useMutation({
-    mutationFn: () => {
-      const cuerpo = { nombre: nombre.trim(), servicioId, tipoVehiculoId: tipoId, usos: nUsos, precioCentavos: precioC, vigenciaDias: nVigencia };
-      return inicial ? patch(`/paquetes/${inicial.id}`, cuerpo) : post("/paquetes", cuerpo);
-    },
-    onSuccess: () => {
-      cliente.invalidateQueries({ queryKey: ["paquetes"] });
-      alCerrar();
-    },
-  });
-
-  return (
-    <Modal titulo={inicial ? `Editar ${inicial.nombre}` : "Nuevo paquete"} alCerrar={alCerrar}>
-      {catalogo.isLoading ? (
-        <Cargando />
-      ) : (
-        <div className="space-y-4">
-          <Campo etiqueta="Nombre">
-            <input className={campo} autoFocus maxLength={60} value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Ej. 5 lavados completos" />
-          </Campo>
-          <div>
-            <Etiqueta>Qué lavado incluye</Etiqueta>
-            <div className="flex flex-wrap gap-2">
-              {principales.map((s) => (
-                <Opcion key={s.id} activa={servicioId === s.id} onClick={() => setServicioId(s.id)}>
-                  {s.nombre}
-                </Opcion>
-              ))}
-            </div>
-          </div>
-          <div>
-            <Etiqueta>Para qué vehículo</Etiqueta>
-            <div className="flex flex-wrap gap-2">
-              <Opcion activa={tipoId === null} onClick={() => setTipoId(null)}>
-                Cualquiera
-              </Opcion>
-              {tipos.map((t) => (
-                <Opcion key={t.id} activa={tipoId === t.id} onClick={() => setTipoId(t.id)}>
-                  {t.nombre}
-                </Opcion>
-              ))}
-            </div>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Campo etiqueta="Cuántos lavados">
-              <input className={campo} inputMode="numeric" value={usos} onChange={(e) => setUsos(e.target.value)} />
-            </Campo>
-            <Campo etiqueta="Precio del paquete (Q)">
-              <input className={campo} inputMode="decimal" value={precio} onChange={(e) => setPrecio(e.target.value)} />
-            </Campo>
-            <Campo etiqueta="Vale por (días)">
-              <input className={campo} inputMode="numeric" value={vigencia} onChange={(e) => setVigencia(e.target.value)} />
-            </Campo>
-          </div>
-          {normal !== undefined && precioC && nUsos > 0 && (
-            <p className="text-base text-stone-600">
-              Normal serían {formatoQ(normal * nUsos)}; con el paquete cada lavado sale a {formatoQ(Math.round(precioC / nUsos))}.
-            </p>
-          )}
-          <MensajeError error={guardar.error} />
-          <Boton grande className="w-full" disabled={!valido || guardar.isPending} onClick={() => guardar.mutate()}>
-            {guardar.isPending ? "Guardando…" : "Guardar paquete"}
-          </Boton>
-        </div>
-      )}
-    </Modal>
   );
 }

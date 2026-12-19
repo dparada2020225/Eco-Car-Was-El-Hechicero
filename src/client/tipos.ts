@@ -76,7 +76,7 @@ export interface Lavado {
   /** Día prometido al cliente ("YYYY-MM-DD"); null = el mismo día */
   entregaPrometida: string | null;
   descuentoCentavos: number;
-  descuentoTipo: "descuento" | "cortesia" | "fidelidad" | "paquete" | null;
+  descuentoTipo: "descuento" | "cortesia" | "fidelidad" | null;
   descuentoMotivo: string | null;
   anticipoCentavos: number;
   anticipoMetodo: MetodoPago | null;
@@ -195,7 +195,6 @@ export interface OpcionesCobro {
   principal: { nombre: string; precioCentavos: number } | null;
   puedeDescontar: boolean;
   fidelidad: Fidelidad | null;
-  paquetes: { id: number; nombre: string; usosRestantes: number; venceDia: string }[];
 }
 
 export interface ItemInventario {
@@ -235,46 +234,6 @@ export interface Cliente {
   placas: string[];
   visitas?: number;
   ultimaVisita?: string | null;
-}
-
-export interface PaqueteVendido {
-  id: number;
-  paqueteId: number;
-  clienteId: number;
-  clienteNombre?: string;
-  nombre: string;
-  usosTotal: number;
-  usosRestantes: number;
-  precioCentavos: number;
-  metodoPago: MetodoPago;
-  dia: string;
-  venceDia: string;
-  anulado: boolean;
-}
-
-export interface Paquete {
-  id: number;
-  nombre: string;
-  servicioId: number;
-  servicioNombre: string;
-  tipoVehiculoId: number | null;
-  usos: number;
-  precioCentavos: number;
-  vigenciaDias: number;
-  activo: boolean;
-}
-
-export interface Gasto {
-  id: number;
-  dia: string;
-  categoria: string;
-  descripcion: string;
-  montoCentavos: number;
-  metodoPago: MetodoPago;
-  anulado: boolean;
-  anuladoMotivo: string | null;
-  usuarioNombre: string | null;
-  creadoEn: string;
 }
 
 export interface Cita {

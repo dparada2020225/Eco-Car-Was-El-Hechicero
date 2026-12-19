@@ -8,7 +8,7 @@ describe("permisos por rol (tabla)", () => {
     for (const p of ["registrar_lavado", "cambiar_estado", "cobrar", "ver_tablero", "gestionar_citas", "registrar_anticipo"] as const) {
       expect(puede("colaborador", p)).toBe(true);
     }
-    for (const p of ["ver_historial", "ver_totales_dia", "ver_clientes", "editar_clientes", "ver_inventario", "mover_inventario", "registrar_gasto", "vender_paquete"] as const) {
+    for (const p of ["ver_historial", "ver_totales_dia", "ver_clientes", "editar_clientes", "ver_inventario", "mover_inventario"] as const) {
       expect(puede("colaborador", p)).toBe(false);
     }
   });
@@ -170,7 +170,7 @@ describe("permisos validados en la API", () => {
 describe("colaborador con todos los módulos prendidos", () => {
   it("solo ve el tablero y las citas; lo demás le da 403", async () => {
     const t = await montarApp();
-    for (const m of ["inventario", "clientes", "whatsapp", "cobros_avanzados", "paquetes", "gastos", "citas", "estadisticas", "pagina_publica"])
+    for (const m of ["inventario", "clientes", "whatsapp", "cobros_avanzados", "citas", "estadisticas", "pagina_publica"])
       await t.DB.prepare("INSERT OR REPLACE INTO modulos (clave, activo) VALUES (?, 1)").bind(m).run();
     olvidarCacheModulos(t.env.DB);
     // Un lavado viejo ya cobrado (no está en el tablero de hoy)
@@ -201,9 +201,6 @@ describe("colaborador con todos los módulos prendidos", () => {
       "/api/clientes/1",
       "/api/inventario",
       "/api/inventario/alertas",
-      "/api/gastos",
-      "/api/paquetes",
-      "/api/paquetes/vendidos",
       "/api/usuarios",
       "/api/respaldo",
       "/api/superadmin",
@@ -213,10 +210,9 @@ describe("colaborador con todos los módulos prendidos", () => {
     }
     for (const [ruta, metodo, body] of [
       ["/api/ajustes", "PUT", { horario: "x" }],
-      ["/api/gastos", "POST", { categoria: "Agua", descripcion: "x", montoCentavos: 100, metodoPago: "efectivo" }],
       ["/api/clientes", "POST", { nombre: "Ana" }],
       ["/api/inventario", "POST", { tipo: "producto", nombre: "Cera", unidad: "litro" }],
-      ["/api/superadmin/modulos/gastos", "PUT", { activo: false }],
+      ["/api/superadmin/modulos/citas", "PUT", { activo: false }],
     ] as const) {
       const r = await t.pedir(ruta, { method: metodo, body });
       expect(r.status, `${metodo} ${ruta}`).toBe(403);

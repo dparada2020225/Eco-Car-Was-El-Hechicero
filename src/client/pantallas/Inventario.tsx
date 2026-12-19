@@ -1,12 +1,10 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, patch, post } from "../api";
-import { usePuede, useModulo } from "../sesion";
+import { usePuede } from "../sesion";
 import type { ItemInventario, MovimientoInventario } from "../tipos";
 import { aCentavos, aTextoQuetzales, formatoQ } from "../../shared/dinero";
 import { fechaHoraGuatemala } from "../../shared/fechas";
-import { METODOS, NOMBRE_METODO } from "../../shared/estados";
-import type { MetodoPago } from "../../shared/cierre";
 import { deMilesimas, formatoCantidad, NOMBRE_ESTADO_HERRAMIENTA, UNIDADES } from "../../shared/inventario";
 import { Boton, Cargando, Etiqueta, MensajeError, Modal, Opcion } from "../componentes/ui";
 import { Campo, campo, Encabezado, ListaCargando, Vacio } from "../componentes/campos";
@@ -135,14 +133,10 @@ const NOMBRE_MOV: Record<TipoMov, string> = { entrada: "Compré / llegó", salid
 function DetalleItem({ item, alCerrar }: { item: ItemInventario; alCerrar: () => void }) {
   const cliente = useQueryClient();
   const puedeEditar = usePuede("editar_inventario");
-  const moduloGastos = useModulo("gastos");
-  const puedeGasto = usePuede("registrar_gasto");
-  const conGastos = moduloGastos && puedeGasto;
   const [mov, setMov] = useState<TipoMov | null>(null);
   const [cantidad, setCantidad] = useState("");
   const [costo, setCosto] = useState("");
   const [nota, setNota] = useState("");
-  const [pagado, setPagado] = useState<MetodoPago | null>(null);
   const [editar, setEditar] = useState(false);
 
   const movs = useQuery({
@@ -159,16 +153,13 @@ function DetalleItem({ item, alCerrar }: { item: ItemInventario; alCerrar: () =>
         cantidad: n,
         costoCentavos: mov === "entrada" ? costoC : null,
         nota: nota.trim() || undefined,
-        gastoMetodo: mov === "entrada" && costoC && pagado ? pagado : undefined,
       }),
     onSuccess: () => {
       cliente.invalidateQueries({ queryKey: ["inventario"] });
-      cliente.invalidateQueries({ queryKey: ["gastos"] });
       setMov(null);
       setCantidad("");
       setCosto("");
       setNota("");
-      setPagado(null);
     },
   });
   const cambiarEstado = useMutation({
@@ -243,21 +234,6 @@ function DetalleItem({ item, alCerrar }: { item: ItemInventario; alCerrar: () =>
                   <input className={campo} maxLength={200} value={nota} onChange={(e) => setNota(e.target.value)} />
                 </Campo>
               </div>
-              {mov === "entrada" && conGastos && costoC ? (
-                <div className="sm:col-span-2">
-                  <Etiqueta>¿Se pagó con dinero del negocio? (se anota como gasto)</Etiqueta>
-                  <div className="flex flex-wrap gap-2">
-                    <Opcion activa={pagado === null} onClick={() => setPagado(null)}>
-                      No
-                    </Opcion>
-                    {METODOS.map((m) => (
-                      <Opcion key={m} activa={pagado === m} onClick={() => setPagado(m)}>
-                        Sí, {NOMBRE_METODO[m].toLowerCase()}
-                      </Opcion>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
               <div className="sm:col-span-2">
                 <MensajeError error={guardar.error} />
                 <Boton grande className="w-full" disabled={!valido || guardar.isPending} onClick={() => guardar.mutate()}>

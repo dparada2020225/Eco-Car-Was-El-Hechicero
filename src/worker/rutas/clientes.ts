@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
 import { and, asc, desc, eq, inArray, isNull, like, ne, or, sql } from "drizzle-orm";
-import { ajustes, clientes, clientesPlacas, lavados, paquetesVendidos } from "../../db/schema";
+import { ajustes, clientes, clientesPlacas, lavados } from "../../db/schema";
 import { esPlacaValida, normalizarPlaca } from "../../shared/placa";
 import { conSesion, requiere } from "../auth";
 import { auditar } from "../auditoria";
@@ -117,7 +117,7 @@ rutasClientes.get("/:id", requiere("ver_clientes"), async (c) => {
   const db = obtenerDb(c.env.DB);
   const cliente = await db.query.clientes.findFirst({ where: eq(clientes.id, id) });
   if (!cliente) return c.json({ error: "No encontrado." }, 404);
-  const [placas, ultimos, paquetes, fidelidad] = await Promise.all([
+  const [placas, ultimos, fidelidad] = await Promise.all([
     db.select().from(clientesPlacas).where(eq(clientesPlacas.clienteId, id)),
     db
       .select({
@@ -134,10 +134,9 @@ rutasClientes.get("/:id", requiere("ver_clientes"), async (c) => {
       .where(eq(lavados.clienteId, id))
       .orderBy(desc(lavados.id))
       .limit(30),
-    db.select().from(paquetesVendidos).where(eq(paquetesVendidos.clienteId, id)).orderBy(desc(paquetesVendidos.id)),
     fidelidadCada(db).then((cada) => fidelidadDe(db, id, cada)),
   ]);
-  return c.json({ cliente: { ...cliente, placas: placas.map((p) => p.placa) }, lavados: ultimos, paquetes, fidelidad });
+  return c.json({ cliente: { ...cliente, placas: placas.map((p) => p.placa) }, lavados: ultimos, fidelidad });
 });
 
 rutasClientes.post("/", requiere("editar_clientes"), zValidator("json", esquema, validacion), async (c) => {

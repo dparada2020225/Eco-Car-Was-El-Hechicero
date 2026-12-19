@@ -17,8 +17,8 @@ const ICONO_METODO: Record<MetodoPago, typeof IconoEfectivo> = {
   transferencia: IconoTransferencia,
 };
 
-/** Cómo se ajusta el cobro: normal, con paquete, premio de la promo, descuento o cortesía. */
-type Ajuste = { tipo: "ninguno" } | { tipo: "paquete"; id: number } | { tipo: "fidelidad" } | { tipo: "descuento" } | { tipo: "cortesia" };
+/** Cómo se ajusta el cobro: normal, premio de la promo, descuento o cortesía. */
+type Ajuste = { tipo: "ninguno" } | { tipo: "fidelidad" } | { tipo: "descuento" } | { tipo: "cortesia" };
 
 /** Cobrar al pasar a Entregado: ajustes del cobro, método de pago y, en efectivo, el vuelto. */
 export function Cobrar({ lavado, alCerrar, alCobrar }: { lavado: Lavado; alCerrar: () => void; alCobrar?: (mensaje: string) => void }) {
@@ -39,7 +39,7 @@ export function Cobrar({ lavado, alCerrar, alCobrar }: { lavado: Lavado; alCerra
   const pendiente = lavado.totalCentavos - anticipo;
   const principal = o?.principal?.precioCentavos ?? 0;
   const descuento =
-    ajuste.tipo === "paquete" || ajuste.tipo === "fidelidad"
+    ajuste.tipo === "fidelidad"
       ? Math.min(principal, pendiente)
       : ajuste.tipo === "cortesia"
         ? pendiente
@@ -58,7 +58,6 @@ export function Cobrar({ lavado, alCerrar, alCobrar }: { lavado: Lavado; alCerra
       post<{ vueltoCentavos: number | null }>(`/lavados/${lavado.id}/cobrar`, {
         metodoPago: aPagar > 0 ? metodo : null,
         montoRecibidoCentavos: aPagar > 0 && metodo === "efectivo" ? recibido : null,
-        ...(ajuste.tipo === "paquete" && { paqueteVendidoId: ajuste.id }),
         ...(ajuste.tipo === "fidelidad" && { fidelidad: true }),
         ...(necesitaMotivo && { descuento: { tipo: ajuste.tipo, centavos: descuento, motivo: motivo.trim() } }),
       }),
@@ -72,7 +71,7 @@ export function Cobrar({ lavado, alCerrar, alCobrar }: { lavado: Lavado; alCerra
   });
 
   const puedeCobrar = ajusteValido && aPagar >= 0 && (aPagar === 0 || metodo !== "efectivo" || (vuelto?.ok ?? false));
-  const hayAjustes = !!o && (o.puedeDescontar || o.paquetes.length > 0 || !!o.fidelidad?.elegible);
+  const hayAjustes = !!o && (o.puedeDescontar || !!o.fidelidad?.elegible);
   const elegir = (a: Ajuste) => {
     setAjuste(a);
     setTexto("");
@@ -101,7 +100,7 @@ export function Cobrar({ lavado, alCerrar, alCobrar }: { lavado: Lavado; alCerra
               {descuento > 0 && (
                 <li className="flex justify-between font-bold text-white">
                   <span>
-                    {ajuste.tipo === "paquete" ? "Paquete" : ajuste.tipo === "fidelidad" ? "Promo" : ajuste.tipo === "cortesia" ? "Cortesía" : "Descuento"}
+                    {ajuste.tipo === "fidelidad" ? "Promo" : ajuste.tipo === "cortesia" ? "Cortesía" : "Descuento"}
                   </span>
                   <span className="tabular">−{formatoQ(descuento)}</span>
                 </li>
@@ -122,11 +121,6 @@ export function Cobrar({ lavado, alCerrar, alCobrar }: { lavado: Lavado; alCerra
                 <Opcion activa={ajuste.tipo === "ninguno"} onClick={() => elegir({ tipo: "ninguno" })}>
                   Cobro normal
                 </Opcion>
-                {o!.paquetes.map((p) => (
-                  <Opcion key={p.id} activa={ajuste.tipo === "paquete" && ajuste.id === p.id} onClick={() => elegir({ tipo: "paquete", id: p.id })}>
-                    Usar {p.nombre} (le quedan {p.usosRestantes})
-                  </Opcion>
-                ))}
                 {o!.fidelidad?.elegible && (
                   <Opcion activa={ajuste.tipo === "fidelidad"} onClick={() => elegir({ tipo: "fidelidad" })}>
                     Gratis por la promo
@@ -143,7 +137,7 @@ export function Cobrar({ lavado, alCerrar, alCobrar }: { lavado: Lavado; alCerra
                   </>
                 )}
               </div>
-              {(ajuste.tipo === "paquete" || ajuste.tipo === "fidelidad") && o?.principal && (
+              {ajuste.tipo === "fidelidad" && o?.principal && (
                 <p className="text-base text-stone-600">Cubre el {o.principal.nombre.toLowerCase()}. Los extras se cobran aparte.</p>
               )}
               {ajuste.tipo === "descuento" && (

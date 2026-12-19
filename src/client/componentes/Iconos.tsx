@@ -181,12 +181,6 @@ export const IconoClientes = (p: Props) => (
     <path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.9.7 3.1 2.4 3.5 5.2" />
   </Svg>
 );
-export const IconoGastos = (p: Props) => (
-  <Svg tam={26} {...p}>
-    <path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" />
-    <path d="M9 8h6M9 12h6M9 16h3" />
-  </Svg>
-);
 export const IconoEstadisticas = (p: Props) => (
   <Svg tam={26} {...p}>
     <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />

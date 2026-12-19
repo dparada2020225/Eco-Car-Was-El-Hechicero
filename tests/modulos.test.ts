@@ -50,10 +50,15 @@ describe("panel de súper admin", () => {
     const panel = await t.pedir("/api/superadmin");
     expect(panel.status).toBe(200);
     expect(panel.json.modulos.length).toBeGreaterThan(10);
-    // Paquetes necesita Clientes
-    const sinClientes = await t.pedir("/api/superadmin/modulos/paquetes", { method: "PUT", body: { activo: true } });
-    expect(sinClientes.status).toBe(400);
-    expect(sinClientes.json.error).toMatch(/Clientes/);
+    // Cobros avanzados necesita Cobros
+    const prender = (m: string, activo: boolean) => t.pedir(`/api/superadmin/modulos/${m}`, { method: "PUT", body: { activo } });
+    expect((await prender("cierre", false)).status).toBe(200);
+    expect((await prender("cobros", false)).status).toBe(200);
+    const sinCobros = await prender("cobros_avanzados", true);
+    expect(sinCobros.status).toBe(400);
+    expect(sinCobros.json.error).toMatch(/Cobros/);
+    expect((await prender("cobros", true)).status).toBe(200);
+    expect((await prender("cierre", true)).status).toBe(200);
     // Cobros no se apaga mientras Cierre esté prendido
     const conCierre = await t.pedir("/api/superadmin/modulos/cobros", { method: "PUT", body: { activo: false } });
     expect(conCierre.status).toBe(400);
@@ -81,9 +86,9 @@ describe("panel de súper admin", () => {
 });
 
 describe("inventario", () => {
-  it("lleva existencias, avisa del stock bajo y una compra puede ir como gasto", async () => {
+  it("lleva existencias, avisa del stock bajo y registra compras", async () => {
     const t = await montarApp();
-    await conModulos(t, "inventario", "gastos");
+    await conModulos(t, "inventario");
     const creado = await t.pedir("/api/inventario", {
       method: "POST",
       body: { tipo: "producto", nombre: "Shampoo", unidad: "galón", cantidad: 2.5, minimo: 1, costoCentavos: 12000 },
@@ -103,17 +108,13 @@ describe("inventario", () => {
     expect(salida.json.quedanMilesimas).toBe(750);
     expect((await t.pedir("/api/inventario/alertas")).json.bajos.map((b: { nombre: string }) => b.nombre)).toEqual(["Shampoo"]);
 
-    // El dueño compra 4 galones con efectivo de la caja: va como gasto y baja el efectivo esperado
-    await cambiarA(t, 1, "1234");
+    // El dueño compra 4 galones: sube la existencia y no toca el cierre
     const compra = await t.pedir(`/api/inventario/${id}/movimiento`, {
       method: "POST",
-      body: { tipo: "entrada", cantidad: 4, costoCentavos: 30000, gastoMetodo: "efectivo" },
+      body: { tipo: "entrada", cantidad: 4, costoCentavos: 30000 },
     });
     expect(compra.json.quedanMilesimas).toBe(4750);
-    expect(compra.json.gastoId).toBeTruthy();
-    const r = await cierreHoy(t);
-    expect(r.gastosCentavos).toBe(30000);
-    expect(r.efectivoEsperadoCentavos).toBe(-30000);
+    expect((await cierreHoy(t)).efectivoEsperadoCentavos).toBe(0);
     // Ajuste por conteo
     const ajuste = await t.pedir(`/api/inventario/${id}/movimiento`, { method: "POST", body: { tipo: "ajuste", cantidad: 4 } });
     expect(ajuste.json.quedanMilesimas).toBe(4000);
@@ -175,14 +176,13 @@ describe("cobros avanzados", () => {
   });
 });
 
-describe("clientes, fidelidad y paquetes", () => {
-  it("cada N lavados el siguiente es gratis; los paquetes se venden y se usan", async () => {
+describe("clientes y fidelidad", () => {
+  it("cada N lavados el siguiente es gratis", async () => {
     const t = await montarApp();
-    await conModulos(t, "clientes", "paquetes");
+    await conModulos(t, "clientes");
     await t.pedir("/api/ajustes", { method: "PUT", body: { fidelidad_cada: "2" } });
     const cli = await t.pedir("/api/clientes", { method: "POST", body: { nombre: "Ana López", telefono: "5555-1234", placas: ["p-300ccc"] } });
     expect(cli.status).toBe(201);
-    const clienteId = cli.json.cliente.id as number;
     // Otra persona no puede tener la misma placa
     expect((await t.pedir("/api/clientes", { method: "POST", body: { nombre: "Otro", placas: ["P300CCC"] } })).status).toBe(400);
 
@@ -201,85 +201,13 @@ describe("clientes, fidelidad y paquetes", () => {
     const sinPremio = await lavadoListo(t, "P300CCC");
     expect((await t.pedir(`/api/lavados/${sinPremio.id}/cobrar`, { method: "POST", body: { fidelidad: true } })).status).toBe(400);
 
-    // Paquete de 2 lavados completos por Q100, 30 días
-    const paq = await t.pedir("/api/paquetes", {
-      method: "POST",
-      body: { nombre: "2 completos", servicioId: 2, tipoVehiculoId: null, usos: 2, precioCentavos: 10000, vigenciaDias: 30 },
-    });
-    expect(paq.status).toBe(201);
-    const venta = await t.pedir("/api/paquetes/vender", {
-      method: "POST",
-      body: { paqueteId: paq.json.paquete.id, clienteId, metodoPago: "efectivo", montoRecibidoCentavos: 10000 },
-    });
-    expect(venta.status).toBe(201);
-    const vendidoId = venta.json.vendido.id as number;
-    const opciones = (await t.pedir(`/api/lavados/${sinPremio.id}/opciones-cobro`)).json;
-    expect(opciones.paquetes).toEqual([expect.objectContaining({ id: vendidoId, usosRestantes: 2 })]);
-    const uso = await t.pedir(`/api/lavados/${sinPremio.id}/cobrar`, { method: "POST", body: { paqueteVendidoId: vendidoId } });
-    expect(uso.status).toBe(200);
-    expect(uso.json.aPagarCentavos).toBe(0);
-    let vendidos = (await t.pedir(`/api/paquetes/vendidos?clienteId=${clienteId}`)).json.vendidos;
-    expect(vendidos[0].usosRestantes).toBe(1);
-    // Ya usado, no se puede anular la venta
-    expect((await t.pedir(`/api/paquetes/vendidos/${vendidoId}/anular`, { method: "POST", body: { motivo: "error" } })).status).toBe(400);
-    // Revertir el cobro devuelve el uso
-    await t.pedir(`/api/lavados/${sinPremio.id}/revertir-cobro`, { method: "POST" });
-    vendidos = (await t.pedir(`/api/paquetes/vendidos?clienteId=${clienteId}`)).json.vendidos;
-    expect(vendidos[0].usosRestantes).toBe(2);
-
-    // Cierre: 2 cobros con tarjeta (Q60 c/u) + premio (Q15 efectivo) + paquete vendido (Q100 efectivo)
+    // Cierre: 2 cobros con tarjeta (Q60 c/u) + premio (Q15 efectivo)
     const r = await cierreHoy(t);
-    expect(r.porMetodo).toEqual({ efectivo: 11500, tarjeta: 12000, transferencia: 0 });
-    expect(r.paquetesCentavos).toBe(10000);
+    expect(r.porMetodo).toEqual({ efectivo: 1500, tarjeta: 12000, transferencia: 0 });
   });
 });
 
-describe("paquete con anticipo", () => {
-  it("el paquete cubre solo lo que falta si ya dejó anticipo", async () => {
-    const t = await montarApp();
-    await conModulos(t, "clientes", "paquetes", "cobros_avanzados");
-    const cli = await t.pedir("/api/clientes", { method: "POST", body: { nombre: "Beto", placas: ["P400DDD"] } });
-    const paq = await t.pedir("/api/paquetes", {
-      method: "POST",
-      body: { nombre: "3 completos", servicioId: 2, tipoVehiculoId: null, usos: 3, precioCentavos: 15000, vigenciaDias: 60 },
-    });
-    const venta = await t.pedir("/api/paquetes/vender", {
-      method: "POST",
-      body: { paqueteId: paq.json.paquete.id, clienteId: cli.json.cliente.id, metodoPago: "tarjeta" },
-    });
-    const { id } = await lavadoListo(t, "P400DDD");
-    expect((await t.pedir(`/api/lavados/${id}/anticipo`, { method: "POST", body: { centavos: 2000, metodoPago: "efectivo" } })).status).toBe(200);
-    const uso = await t.pedir(`/api/lavados/${id}/cobrar`, { method: "POST", body: { paqueteVendidoId: venta.json.vendido.id } });
-    expect(uso.status, JSON.stringify(uso.json)).toBe(200);
-    expect(uso.json.aPagarCentavos).toBe(0);
-    const detalle = (await t.pedir(`/api/lavados/${id}`)).json;
-    expect((detalle.lavado ?? detalle).descuentoCentavos).toBe(4000);
-  });
-});
-
-describe("gastos y citas", () => {
-  it("los gastos en efectivo bajan el efectivo esperado; solo el dueño los anula", async () => {
-    const t = await montarApp();
-    await conModulos(t, "gastos");
-    const { id } = await lavadoListo(t, "P400DDD");
-    await t.pedir(`/api/lavados/${id}/cobrar`, { method: "POST", body: { metodoPago: "efectivo" } });
-    // El colaborador no ve ni anota gastos
-    await cambiarA(t, 2, "5678");
-    expect((await t.pedir("/api/gastos")).status).toBe(403);
-    expect((await t.pedir("/api/gastos", { method: "POST", body: { categoria: "Agua", descripcion: "x", montoCentavos: 100, metodoPago: "efectivo" } })).status).toBe(403);
-    await cambiarA(t, 1, "1234");
-    const g = await t.pedir("/api/gastos", { method: "POST", body: { categoria: "Agua", descripcion: "Garrafones", montoCentavos: 2500, metodoPago: "efectivo" } });
-    expect(g.status).toBe(201);
-    const lista = (await t.pedir("/api/gastos")).json;
-    expect(lista.ganancia).toEqual({ ingresosCentavos: 6000, gastosCentavos: 2500, gananciaCentavos: 3500 });
-    expect((await cierreHoy(t)).efectivoEsperadoCentavos).toBe(3500);
-    // Cerrar el día guarda los gastos
-    const cierre = await t.pedir("/api/cierre", { method: "POST", body: { dia: diaGuatemala(), efectivoContadoCentavos: 3500 } });
-    expect(cierre.json.resumen.diferenciaCentavos).toBe(0);
-    expect((await t.pedir(`/api/gastos/${g.json.gasto.id}/anular`, { method: "POST", body: { motivo: "Se registró dos veces" } })).status).toBe(200);
-    expect((await cierreHoy(t)).efectivoEsperadoCentavos).toBe(6000);
-  });
-
+describe("citas y estadísticas", () => {
   it("una cita se convierte en lavado", async () => {
     const t = await montarApp();
     await conModulos(t, "citas");

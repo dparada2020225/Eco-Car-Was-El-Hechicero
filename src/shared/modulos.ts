@@ -2,8 +2,8 @@
  * Módulos de la app. El súper admin los prende y apaga desde su panel.
  * - Apagar un módulo lo esconde del menú y la API deja de aceptar sus rutas,
  *   pero sus datos NO se borran: al prenderlo otra vez todo sigue ahí.
- * - El dinero que ya entró o salió (anticipos, paquetes vendidos, gastos) siempre
- *   cuenta en el cierre de caja, aunque el módulo se apague después.
+ * - El dinero que ya entró (anticipos) siempre cuenta en el cierre de caja,
+ *   aunque el módulo se apague después.
  */
 export const MODULOS = {
   cobros: {
@@ -53,18 +53,6 @@ export const MODULOS = {
     descripcion: "Anticipos, descuentos y cortesías, siempre con motivo.",
     porDefecto: false,
     requiere: ["cobros"],
-  },
-  paquetes: {
-    nombre: "Paquetes y membresías",
-    descripcion: "Vender lavados por adelantado (ej. 4 al mes) y llevar cuántos le quedan a cada cliente.",
-    porDefecto: false,
-    requiere: ["cobros", "clientes"],
-  },
-  gastos: {
-    nombre: "Gastos y ganancia",
-    descripcion: "Registrar gastos (agua, luz, insumos) y ver la ganancia real; el cierre resta los gastos en efectivo.",
-    porDefecto: false,
-    requiere: [],
   },
   citas: {
     nombre: "Citas",

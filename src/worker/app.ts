@@ -11,8 +11,6 @@ import { rutasSuperadmin } from "./rutas/superadmin";
 import { rutasAjustes } from "./rutas/ajustes";
 import { rutasInventario } from "./rutas/inventario";
 import { rutasClientes } from "./rutas/clientes";
-import { rutasGastos } from "./rutas/gastos";
-import { rutasPaquetes } from "./rutas/paquetes";
 import { rutasCitas } from "./rutas/citas";
 import { rutasEstadisticas } from "./rutas/estadisticas";
 
@@ -51,8 +49,6 @@ export function crearApp() {
   api.route("/ajustes", rutasAjustes);
   api.route("/inventario", rutasInventario);
   api.route("/clientes", rutasClientes);
-  api.route("/gastos", rutasGastos);
-  api.route("/paquetes", rutasPaquetes);
   api.route("/citas", rutasCitas);
   api.route("/estadisticas", rutasEstadisticas);
 

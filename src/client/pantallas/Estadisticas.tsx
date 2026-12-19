@@ -8,14 +8,13 @@ import { Encabezado, Vacio } from "../componentes/campos";
 
 interface Periodo {
   ingresosCentavos: number;
-  gastosCentavos: number;
   numLavados: number;
   ticketPromedioCentavos: number;
 }
 interface VistaEstadisticas {
   desde: string;
   hasta: string;
-  actual: Periodo & { dias: { dia: string; ingresosCentavos: number; gastosCentavos: number; numLavados: number }[] };
+  actual: Periodo & { dias: { dia: string; ingresosCentavos: number; numLavados: number }[] };
   anterior: Periodo & { desde: string; hasta: string };
   servicios: { nombre: string; cantidad: number; totalCentavos: number }[];
   horas: { hora: number; cantidad: number }[];
@@ -158,7 +157,7 @@ export function Estadisticas() {
           <p className="text-base text-stone-600">
             Del {diaCorto(d.desde)} al {diaCorto(d.hasta)}, comparado con los {dias} días anteriores.
           </p>
-          <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+          <div className="grid grid-cols-3 gap-2">
             <Tarjeta titulo="Entró" valor={formatoQ(d.actual.ingresosCentavos)}>
               <Cambio actual={d.actual.ingresosCentavos} anterior={d.anterior.ingresosCentavos} />
             </Tarjeta>
@@ -167,9 +166,6 @@ export function Estadisticas() {
             </Tarjeta>
             <Tarjeta titulo="Promedio por lavado" valor={formatoQ(d.actual.ticketPromedioCentavos)}>
               <Cambio actual={d.actual.ticketPromedioCentavos} anterior={d.anterior.ticketPromedioCentavos} />
-            </Tarjeta>
-            <Tarjeta titulo="Gastos" valor={formatoQ(d.actual.gastosCentavos)}>
-              <Cambio actual={d.actual.gastosCentavos} anterior={d.anterior.gastosCentavos} alReves />
             </Tarjeta>
           </div>
 

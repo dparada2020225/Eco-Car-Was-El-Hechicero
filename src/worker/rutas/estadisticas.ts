@@ -13,24 +13,21 @@ rutasEstadisticas.use("*", conSesion, requiereModulo("estadisticas"), requiere("
 
 async function resumenPeriodo(db: Db, desde: string, hasta: string) {
   const datos = await datosCierre(db, desde, hasta);
-  const dias: { dia: string; ingresosCentavos: number; gastosCentavos: number; numLavados: number }[] = [];
+  const dias: { dia: string; ingresosCentavos: number; numLavados: number }[] = [];
   let ingresos = 0;
-  let gastos = 0;
   let ventas = 0;
   let lavados = 0;
   for (let d = desde; d <= hasta; d = sumarDias(d, 1)) {
     const x = datos.get(d);
     const r = calcularCierre(x?.lavados ?? [], null, x?.movimientos ?? {});
-    dias.push({ dia: d, ingresosCentavos: r.totalCentavos, gastosCentavos: r.gastosCentavos, numLavados: r.numLavados });
+    dias.push({ dia: d, ingresosCentavos: r.totalCentavos, numLavados: r.numLavados });
     ingresos += r.totalCentavos;
-    gastos += r.gastosCentavos;
     ventas += r.ventasCentavos;
     lavados += r.numLavados;
   }
   return {
     dias,
     ingresosCentavos: ingresos,
-    gastosCentavos: gastos,
     numLavados: lavados,
     ticketPromedioCentavos: lavados ? Math.round(ventas / lavados) : 0,
   };
