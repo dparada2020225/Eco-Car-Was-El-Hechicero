@@ -2,7 +2,8 @@ import { Fragment, useState } from "react";
 import { useNavigate } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, patch, post, put } from "../api";
-import { useAcceso } from "../sesion";
+import { useAcceso, useModulo, usePuede } from "../sesion";
+import { AjustesClientes, AjustesNegocio, AjustesPaquetes } from "./AjustesModulos";
 import type { Catalogo, EstadoRespaldo, Servicio, TipoVehiculo, UsuarioAdmin } from "../tipos";
 import { aCentavos, formatoQ } from "../../shared/dinero";
 import { fechaHoraGuatemala } from "../../shared/fechas";
@@ -12,20 +13,32 @@ import { agregarAMonto, TecladoNumerico } from "../componentes/Teclados";
 import { IconoCandado, IconoCheck, IconoX } from "../componentes/Iconos";
 import { cuenta } from "../../shared/texto";
 
-type Pestana = "catalogo" | "tipos" | "usuarios" | "respaldo" | "tablet";
-const PESTANAS: [Pestana, string][] = [
-  ["catalogo", "Catálogo y precios"],
-  ["tipos", "Tipos de vehículo"],
-  ["usuarios", "Colaboradores y PIN"],
-  ["respaldo", "Respaldo"],
-  ["tablet", "Esta tablet"],
-];
+type Pestana = "catalogo" | "tipos" | "usuarios" | "negocio" | "clientes" | "paquetes" | "respaldo" | "tablet";
 
 const campo =
   "min-h-12 w-full rounded-2xl border-2 border-stone-300 bg-white px-4 text-lg focus:border-primario-500 focus:outline-none";
 
 export function Ajustes() {
   const [pestana, setPestana] = useState<Pestana>("catalogo");
+  const editarNegocio = usePuede("editar_negocio");
+  const conClientes = useModulo("clientes");
+  const conWhatsapp = useModulo("whatsapp");
+  const conPaquetes = useModulo("paquetes");
+  const editarPaquetes = usePuede("editar_paquetes");
+  const conRespaldo = useModulo("respaldo");
+  const PESTANAS: [Pestana, string][] = [
+    ["catalogo", "Catálogo y precios"],
+    ["tipos", "Tipos de vehículo"],
+    ["usuarios", "Colaboradores y PIN"],
+    ...(editarNegocio ? [["negocio", "Negocio y página"] as [Pestana, string]] : []),
+    ...(editarNegocio && (conClientes || conWhatsapp)
+      ? [["clientes", conClientes && conWhatsapp ? "Promo y WhatsApp" : conClientes ? "Promo" : "Mensaje de WhatsApp"] as [Pestana, string]]
+      : []),
+    ...(conPaquetes && editarPaquetes ? [["paquetes", "Paquetes"] as [Pestana, string]] : []),
+    ...(conRespaldo ? [["respaldo", "Respaldo"] as [Pestana, string]] : []),
+    ["tablet", "Esta tablet"],
+  ];
+  const visible = PESTANAS.some(([id]) => id === pestana) ? pestana : "catalogo";
   return (
     <div className="flex flex-col lg:h-full lg:flex-row">
       <nav className="flex shrink-0 gap-2 overflow-x-auto border-b border-stone-200 bg-white p-2 lg:w-64 lg:flex-col lg:overflow-visible lg:border-r lg:border-b-0 lg:p-3">
@@ -36,7 +49,7 @@ export function Ajustes() {
             type="button"
             onClick={() => setPestana(id)}
             className={`presionable min-h-12 shrink-0 rounded-2xl px-4 text-left text-base font-bold whitespace-nowrap lg:min-h-14 lg:text-lg ${
-              pestana === id ? "bg-secundario-700 text-white" : "text-stone-700 hover:bg-stone-100"
+              visible === id ? "bg-secundario-700 text-white" : "text-stone-700 hover:bg-stone-100"
             }`}
           >
             {nombre}
@@ -44,11 +57,14 @@ export function Ajustes() {
         ))}
       </nav>
       <div className="min-w-0 flex-1 p-3 sm:p-4 lg:overflow-y-auto">
-        {pestana === "catalogo" && <CatalogoPrecios />}
-        {pestana === "tipos" && <TiposVehiculo />}
-        {pestana === "usuarios" && <Usuarios />}
-        {pestana === "respaldo" && <Respaldo />}
-        {pestana === "tablet" && <EstaTablet />}
+        {visible === "catalogo" && <CatalogoPrecios />}
+        {visible === "tipos" && <TiposVehiculo />}
+        {visible === "usuarios" && <Usuarios />}
+        {visible === "negocio" && <AjustesNegocio />}
+        {visible === "clientes" && <AjustesClientes />}
+        {visible === "paquetes" && <AjustesPaquetes />}
+        {visible === "respaldo" && <Respaldo />}
+        {visible === "tablet" && <EstaTablet />}
       </div>
     </div>
   );
@@ -468,7 +484,7 @@ function Respaldo() {
     <div className="max-w-3xl space-y-4">
       <h2 className="text-2xl font-black">Respaldo en Google Sheets</h2>
       <p className="text-lg text-stone-600">
-        Cada noche a las 11:00 p.m. se copian los lavados, el detalle y el cierre de ayer y hoy a la hoja de respaldo, y se
+        Cada noche a las 11:00 p.m. se copian los lavados, el detalle, el cierre y lo de los módulos (inventario, clientes, gastos, citas) de ayer y hoy a la hoja de respaldo, y se
         reescribe la pestaña Catálogo. Respaldar varias veces no duplica filas.
       </p>
       {estado.isLoading && <Cargando />}

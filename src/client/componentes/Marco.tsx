@@ -1,11 +1,13 @@
-import type { ReactNode } from "react";
-import { NavLink, useNavigate } from "react-router";
+import { useEffect, useState, type ReactNode } from "react";
+import { NavLink, useLocation, useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { post } from "../api";
 import { useAcceso } from "../sesion";
 import { puede } from "../../shared/permisos";
+import { MODULOS } from "../../shared/modulos";
 import { publico } from "../demo";
-import { IconoAjustes, IconoCambiar, IconoCierre, IconoHistorial, IconoTablero } from "./Iconos";
+import { SECCIONES, type Seccion } from "../navegacion";
+import { IconoCambiar, IconoCerrar, IconoMenu } from "./Iconos";
 
 const enlace = ({ isActive }: { isActive: boolean }) =>
   `presionable flex min-h-12 items-center rounded-2xl px-4 text-lg font-bold whitespace-nowrap ${
@@ -13,22 +15,84 @@ const enlace = ({ isActive }: { isActive: boolean }) =>
   }`;
 
 const enlaceMovil = ({ isActive }: { isActive: boolean }) =>
-  `flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-bold ${
+  `presionable flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-bold ${
     isActive ? "text-primario-700" : "text-stone-600"
   }`;
 
+/** Secciones que este usuario puede ver con los módulos que están prendidos. */
+export function useSecciones(): Seccion[] {
+  const { data } = useAcceso();
+  const usuario = data?.usuario;
+  return SECCIONES.filter((s) => {
+    if (s.soloSuperadmin) return !!usuario?.superadmin;
+    if (s.permiso && !puede(usuario?.rol, s.permiso)) return false;
+    if (s.modulo && !(data?.modulos?.[s.modulo] ?? MODULOS[s.modulo].porDefecto)) return false;
+    return true;
+  });
+}
+
+/** Panel con todas las secciones (botón "Más"). */
+function MenuMas({ secciones, alCerrar }: { secciones: Seccion[]; alCerrar: () => void }) {
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => e.key === "Escape" && alCerrar();
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, [alCerrar]);
+  return (
+    <div className="fondo-modal fixed inset-0 z-40 flex items-end justify-center bg-stone-950/40 md:items-start md:justify-end md:p-3 md:pt-16" onClick={alCerrar}>
+      <div
+        role="dialog"
+        aria-label="Todas las secciones"
+        className="panel-modal w-full rounded-t-3xl bg-white p-4 shadow-2xl md:w-96 md:rounded-3xl [padding-bottom:max(1rem,env(safe-area-inset-bottom))]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mb-3 flex items-center justify-between">
+          <span className="text-xl font-black">Secciones</span>
+          <button type="button" onClick={alCerrar} aria-label="Cerrar" className="presionable flex size-12 items-center justify-center rounded-full text-stone-600 hover:bg-stone-100">
+            <IconoCerrar />
+          </button>
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          {secciones.map(({ ruta, nombre, Icono }) => (
+            <NavLink
+              key={ruta}
+              to={ruta}
+              end={ruta === "/"}
+              onClick={alCerrar}
+              className={({ isActive }) =>
+                `presionable flex min-h-20 flex-col items-center justify-center gap-1 rounded-2xl px-1 text-center text-sm font-bold ring-2 ${
+                  isActive ? "bg-primario-600 text-white ring-primario-700" : "bg-stone-50 text-stone-800 ring-stone-200 hover:ring-primario-300"
+                }`
+              }
+            >
+              <Icono />
+              {nombre}
+            </NavLink>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /**
  * Marco de todas las pantallas con sesión.
- * - Tablet y PC: barra superior con la navegación.
- * - Teléfono: barra superior compacta y navegación abajo (a la mano del pulgar).
+ * - Tablet y PC: barra superior; si hay muchas secciones, las demás van en "Más".
+ * - Teléfono: navegación abajo (a la mano del pulgar), con "Más" cuando no caben.
  */
 export function Marco({ children }: { children: ReactNode }) {
   const { data } = useAcceso();
   const usuario = data?.usuario;
   const cliente = useQueryClient();
   const navegar = useNavigate();
-  const verCierre = puede(usuario?.rol, "hacer_cierre");
-  const verAjustes = puede(usuario?.rol, "editar_catalogo");
+  const ubicacion = useLocation();
+  const secciones = useSecciones();
+  const [menu, setMenu] = useState(false);
+
+  // En tablet caben 4 en la barra (5 en PC grande); en el teléfono, 3 + "Más"
+  const barra = secciones.length <= 5 ? secciones : secciones.slice(0, 4);
+  const abajo = secciones.length <= 4 ? secciones : secciones.slice(0, 3);
+  const enMas = (lista: Seccion[]) => secciones.some((s) => !lista.includes(s) && (s.ruta === "/" ? ubicacion.pathname === "/" : ubicacion.pathname.startsWith(s.ruta)));
 
   async function salir() {
     await post("/acceso/salir").catch(() => {});
@@ -45,21 +109,22 @@ export function Marco({ children }: { children: ReactNode }) {
           <div className="truncate text-xs font-semibold text-secundario-200">Eco Car Wash</div>
         </div>
         <nav className="hidden flex-1 gap-1 md:flex">
-          <NavLink to="/" end className={enlace}>
-            Tablero
-          </NavLink>
-          <NavLink to="/historial" className={enlace}>
-            Historial
-          </NavLink>
-          {verCierre && (
-            <NavLink to="/cierre" className={enlace}>
-              Cierre
+          {barra.map((s) => (
+            <NavLink key={s.ruta} to={s.ruta} end={s.ruta === "/"} className={enlace}>
+              {s.nombre}
             </NavLink>
-          )}
-          {verAjustes && (
-            <NavLink to="/ajustes" className={enlace}>
-              Ajustes
-            </NavLink>
+          ))}
+          {barra.length < secciones.length && (
+            <button
+              type="button"
+              onClick={() => setMenu(true)}
+              className={`presionable flex min-h-12 items-center gap-2 rounded-2xl px-4 text-lg font-bold ${
+                enMas(barra) ? "bg-white text-secundario-800" : "text-secundario-50 hover:bg-secundario-700"
+              }`}
+            >
+              <IconoMenu tam={20} />
+              Más
+            </button>
           )}
         </nav>
         {usuario && (
@@ -82,27 +147,20 @@ export function Marco({ children }: { children: ReactNode }) {
       </header>
       <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
       <nav className="flex border-t border-stone-200 bg-white md:hidden [padding-bottom:env(safe-area-inset-bottom)]">
-        <NavLink to="/" end className={enlaceMovil}>
-          <IconoTablero />
-          Tablero
-        </NavLink>
-        <NavLink to="/historial" className={enlaceMovil}>
-          <IconoHistorial />
-          Historial
-        </NavLink>
-        {verCierre && (
-          <NavLink to="/cierre" className={enlaceMovil}>
-            <IconoCierre />
-            Cierre
+        {abajo.map(({ ruta, nombre, Icono }) => (
+          <NavLink key={ruta} to={ruta} end={ruta === "/"} className={enlaceMovil}>
+            <Icono />
+            {nombre}
           </NavLink>
-        )}
-        {verAjustes && (
-          <NavLink to="/ajustes" className={enlaceMovil}>
-            <IconoAjustes />
-            Ajustes
-          </NavLink>
+        ))}
+        {abajo.length < secciones.length && (
+          <button type="button" onClick={() => setMenu(true)} className={enlaceMovil({ isActive: enMas(abajo) })}>
+            <IconoMenu />
+            Más
+          </button>
         )}
       </nav>
+      {menu && <MenuMas secciones={secciones} alCerrar={() => setMenu(false)} />}
     </div>
   );
 }

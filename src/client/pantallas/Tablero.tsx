@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ErrorApi, post } from "../api";
-import type { Lavado, Tablero } from "../tipos";
+import type { Cita, Lavado, Tablero } from "../tipos";
+import { useModulo, usePuede } from "../sesion";
+import { AvisarWhatsapp } from "../componentes/Whatsapp";
+import { horaBonita } from "./Citas";
 import { formatoQ } from "../../shared/dinero";
 import { diaLargo, diaRelativo, tiempoTranscurrido } from "../../shared/fechas";
 import { ESTADOS, NOMBRE_ESTADO, NOMBRE_METODO, siguienteEstado, type EstadoLavado } from "../../shared/estados";
@@ -93,6 +96,8 @@ function Tarjeta({
   alTocar,
   alDetalle,
   ocupada,
+  sinCobros,
+  conWhatsapp,
 }: {
   lavado: Lavado;
   hoy: string;
@@ -100,6 +105,8 @@ function Tarjeta({
   alTocar: () => void;
   alDetalle: () => void;
   ocupada: boolean;
+  sinCobros: boolean;
+  conWhatsapp: boolean;
 }) {
   const col = COLUMNAS[lavado.estado];
   const desde =
@@ -113,6 +120,7 @@ function Tarjeta({
           <span className="truncate font-mono text-2xl font-black tracking-wide">{lavado.placa}</span>
         </div>
         <AvisoEntrega lavado={lavado} hoy={hoy} />
+        {lavado.clienteNombre && <div className="truncate text-base font-extrabold text-secundario-800">{lavado.clienteNombre}</div>}
         <div className="text-base font-bold text-stone-600">
           {lavado.tipoVehiculoNombre} · {principal?.nombre ?? "Solo extras"}
         </div>
@@ -131,9 +139,22 @@ function Tarjeta({
           <div className="text-sm text-stone-600">Llegó {diaRelativo(lavado.dia, hoy)}</div>
         )}
         <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2">
-          <span className="tabular text-xl font-black whitespace-nowrap">{formatoQ(lavado.totalCentavos)}</span>
+          <span className="tabular text-xl font-black whitespace-nowrap">
+            {formatoQ(lavado.totalCentavos - lavado.descuentoCentavos)}
+            {lavado.anticipoCentavos > 0 && lavado.estado !== "entregado" && (
+              <span className="ml-1 text-sm font-bold text-primario-700">dejó {formatoQ(lavado.anticipoCentavos)}</span>
+            )}
+          </span>
           <span className="text-sm font-extrabold whitespace-nowrap text-stone-600">
-            {lavado.estado === "entregado" && lavado.metodoPago ? NOMBRE_METODO[lavado.metodoPago] : col.accion}
+            {lavado.estado === "entregado"
+              ? lavado.metodoPago
+                ? NOMBRE_METODO[lavado.metodoPago]
+                : lavado.descuentoTipo
+                  ? "Sin cobro"
+                  : col.accion
+              : lavado.estado === "listo" && sinCobros
+                ? "Entregar"
+                : col.accion}
           </span>
         </div>
       </button>
@@ -145,6 +166,62 @@ function Tarjeta({
       >
         <IconoOpciones />
       </button>
+      {conWhatsapp && lavado.estado === "listo" && (
+        <div className="flex px-3 pb-3">
+          <AvisarWhatsapp lavado={lavado} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Avisos arriba del tablero: productos por acabarse y citas de hoy. */
+function AvisosDelDia({ hoy }: { hoy: string }) {
+  const navegar = useNavigate();
+  const conInventario = useModulo("inventario");
+  const verInventario = usePuede("ver_inventario");
+  const conCitas = useModulo("citas");
+  const verCitas = usePuede("gestionar_citas");
+  const alertas = useQuery({
+    queryKey: ["inventario", "alertas"],
+    queryFn: () => api<{ bajos: { id: number; nombre: string }[] }>("/inventario/alertas"),
+    enabled: conInventario && verInventario,
+    refetchInterval: 5 * 60_000,
+  });
+  const citas = useQuery({
+    queryKey: ["citas", hoy, hoy],
+    queryFn: () => api<{ citas: Cita[] }>(`/citas?desde=${hoy}&hasta=${hoy}`),
+    enabled: conCitas && verCitas,
+    refetchInterval: 60_000,
+  });
+  const bajos = conInventario && verInventario ? (alertas.data?.bajos ?? []) : [];
+  const deHoy = conCitas && verCitas ? (citas.data?.citas ?? []).filter((c) => c.estado === "pendiente") : [];
+  if (!bajos.length && !deHoy.length) return null;
+  return (
+    <div className="flex flex-wrap gap-2">
+      {deHoy.map((c) => (
+        <button
+          key={c.id}
+          type="button"
+          onClick={() => navegar(`/nuevo?cita=${c.id}`)}
+          className="presionable flex min-h-12 items-center gap-2 rounded-2xl bg-white px-4 text-left ring-2 ring-secundario-200 hover:ring-secundario-400"
+        >
+          <IconoCalendario tam={18} className="text-secundario-700" />
+          <span className="font-black tabular-nums">{horaBonita(c.hora)}</span>
+          <span className="font-bold">{c.nombre}</span>
+          {c.servicio && <span className="text-stone-600">· {c.servicio}</span>}
+          <span className="text-sm font-extrabold text-primario-700">Llegó →</span>
+        </button>
+      ))}
+      {bajos.length > 0 && (
+        <Link
+          to="/inventario"
+          className="presionable flex min-h-12 items-center gap-2 rounded-2xl bg-red-50 px-4 font-bold text-red-800 ring-2 ring-red-200"
+        >
+          <IconoAviso tam={18} />
+          {bajos.length === 1 ? `Se está acabando: ${bajos[0].nombre}` : `${bajos.length} productos por acabarse`}
+        </Link>
+      )}
     </div>
   );
 }
@@ -157,6 +234,8 @@ export function TableroDelDia() {
   // En el teléfono se ve una columna a la vez (pestañas); en tablet y PC, todas
   const [columnaMovil, setColumnaMovil] = useState<EstadoLavado>("en_espera");
   const [aviso, setAviso] = useState<{ texto: string; tipo: "ok" | "error"; deshacer?: () => void } | null>(null);
+  const conCobros = useModulo("cobros");
+  const conWhatsapp = useModulo("whatsapp");
 
   // Refresca cada 15 segundos
   const tablero = useQuery({
@@ -200,8 +279,15 @@ export function TableroDelDia() {
     onSettled: () => cliente.invalidateQueries({ queryKey: ["tablero"] }),
   });
 
+  const entregar = useMutation({
+    mutationFn: (lavado: Lavado) => post(`/lavados/${lavado.id}/entregar`),
+    onSuccess: (_r, lavado) => setAviso({ texto: `${lavado.placa} entregado`, tipo: "ok" }),
+    onError: (e) => setAviso({ texto: e instanceof ErrorApi ? e.message : "No se pudo entregar", tipo: "error" }),
+    onSettled: () => cliente.invalidateQueries({ queryKey: ["tablero"] }),
+  });
+
   function tocar(lavado: Lavado) {
-    if (lavado.estado === "listo") return setCobrando(lavado);
+    if (lavado.estado === "listo") return conCobros ? setCobrando(lavado) : entregar.mutate(lavado);
     if (lavado.estado === "entregado") return setDetalle(lavado);
     const a = siguienteEstado(lavado.estado);
     if (a) avanzar.mutate({ lavado, a });
@@ -221,6 +307,8 @@ export function TableroDelDia() {
           </div>
           {datos && (
             <div className="flex gap-4 text-base sm:gap-6 sm:text-lg">
+              {conCobros && (
+              <>
               <div>
                 <div className="text-sm text-stone-600">Cobrado</div>
                 <div className="tabular font-extrabold whitespace-nowrap text-listo-700">{formatoQ(datos.totales.cobradoCentavos)}</div>
@@ -229,6 +317,8 @@ export function TableroDelDia() {
                 <div className="text-sm text-stone-600">Por cobrar</div>
                 <div className="tabular font-extrabold whitespace-nowrap text-amber-700">{formatoQ(datos.totales.porCobrarCentavos)}</div>
               </div>
+              </>
+              )}
               <div>
                 <div className="text-sm text-stone-600">Vehículos</div>
                 <div className="tabular font-extrabold">{datos.totales.numLavados}</div>
@@ -245,6 +335,8 @@ export function TableroDelDia() {
           Nuevo lavado
         </Link>
       </div>
+
+      {datos && <AvisosDelDia hoy={datos.dia} />}
 
       {tablero.isLoading && (
         <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4" aria-label="Cargando el tablero">
@@ -304,7 +396,9 @@ export function TableroDelDia() {
                         lavado={l}
                         hoy={datos.dia}
                         ahora={ahora}
-                        ocupada={avanzar.isPending && avanzar.variables?.lavado.id === l.id}
+                        ocupada={(avanzar.isPending && avanzar.variables?.lavado.id === l.id) || (entregar.isPending && entregar.variables?.id === l.id)}
+                        sinCobros={!conCobros}
+                        conWhatsapp={conWhatsapp}
                         alTocar={() => tocar(l)}
                         alDetalle={() => setDetalle(l)}
                       />

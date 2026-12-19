@@ -1,16 +1,58 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, post } from "../api";
-import { useAcceso } from "../sesion";
-import type { Catalogo, Sugerencia, UsuarioEntrada } from "../tipos";
+import { useAcceso, useModulo, usePuede } from "../sesion";
+import type { Catalogo, Cita, Fidelidad, Sugerencia, UsuarioEntrada } from "../tipos";
 import { formatoQ } from "../../shared/dinero";
-import { normalizarPlaca } from "../../shared/placa";
+import { esPlacaValida, normalizarPlaca } from "../../shared/placa";
 import { Boton, Cargando, Etiqueta, MensajeError, Opcion } from "../componentes/ui";
 import { IconoCheck, IconoMas, IconoRepetir } from "../componentes/Iconos";
 import { TecladoPlaca } from "../componentes/Teclados";
 import { SelectorEntrega } from "../componentes/SelectorEntrega";
 import { diaGuatemala } from "../../shared/fechas";
+import { FormCliente, ProgresoFidelidad } from "./Clientes";
+import { horaBonita } from "./Citas";
+
+/** Con el módulo Clientes: de quién es la placa y cómo va en la promo. */
+function PanelCliente({ placa }: { placa: string }) {
+  const puedeAgregar = usePuede("editar_clientes");
+  const [agregando, setAgregando] = useState(false);
+  const datos = useQuery({
+    queryKey: ["clientes", "placa", placa],
+    queryFn: () =>
+      api<{ cliente: { id: number; nombre: string; telefono: string | null; fidelidad: Fidelidad } | null }>(
+        `/clientes/por-placa/${encodeURIComponent(placa)}`,
+      ),
+    enabled: esPlacaValida(placa),
+    staleTime: 30_000,
+  });
+  if (!esPlacaValida(placa) || datos.isLoading) return null;
+  const c = datos.data?.cliente;
+  return (
+    <div className="mt-3 rounded-2xl bg-stone-50 p-3 ring-2 ring-stone-200">
+      {c ? (
+        <div className="space-y-2">
+          <div className="font-extrabold">
+            {c.nombre}
+            {c.telefono && <span className="ml-2 font-semibold text-stone-600">{c.telefono}</span>}
+          </div>
+          <ProgresoFidelidad f={c.fidelidad} />
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-stone-600">Placa sin cliente.</span>
+          {puedeAgregar && (
+            <Boton variante="claro" onClick={() => setAgregando(true)}>
+              <IconoMas tam={18} /> Agregar cliente
+            </Boton>
+          )}
+        </div>
+      )}
+      {agregando && <FormCliente placaInicial={placa} alCerrar={() => setAgregando(false)} />}
+    </div>
+  );
+}
 
 function usePlacaDiferida(placa: string, ms = 400) {
   const [valor, setValor] = useState(placa);
@@ -34,6 +76,19 @@ export function NuevoLavado() {
   const [sugerenciaUsada, setSugerenciaUsada] = useState<string | null>(null);
   const [entrega, setEntrega] = useState<string | null>(null);
   const hoy = diaGuatemala();
+  const conClientes = useModulo("clientes");
+  const conCitas = useModulo("citas");
+  const [params] = useSearchParams();
+  const citaId = conCitas ? Number(params.get("cita")) || null : null;
+  const cita = useQuery({
+    queryKey: ["citas", "una", citaId],
+    queryFn: () => api<{ cita: Cita }>(`/citas/${citaId}`),
+    enabled: !!citaId,
+  });
+  const datosCita = cita.data?.cita.estado === "pendiente" ? cita.data.cita : null;
+  useEffect(() => {
+    if (datosCita?.placa) setPlaca((p) => p || datosCita.placa!);
+  }, [datosCita]);
 
   const catalogo = useQuery({ queryKey: ["catalogo"], queryFn: () => api<Catalogo>("/catalogo") });
   const lavadores = useQuery({ queryKey: ["usuarios-entrada"], queryFn: () => api<UsuarioEntrada[]>("/acceso/usuarios") });
@@ -82,9 +137,17 @@ export function NuevoLavado() {
 
   const registrar = useMutation({
     mutationFn: () =>
-      post("/lavados", { placa: placaNormal, tipoVehiculoId: tipoId, servicioIds: seleccion, lavadorId, entregaPrometida: entrega }),
+      post("/lavados", {
+        placa: placaNormal,
+        tipoVehiculoId: tipoId,
+        servicioIds: seleccion,
+        lavadorId,
+        entregaPrometida: entrega,
+        ...(datosCita && { citaId: datosCita.id }),
+      }),
     onSuccess: () => {
       cliente.invalidateQueries({ queryKey: ["tablero"] });
+      cliente.invalidateQueries({ queryKey: ["citas"] });
       navegar("/", { replace: true });
     },
   });
@@ -105,6 +168,13 @@ export function NuevoLavado() {
             Cancelar
           </Boton>
         </div>
+        {datosCita && (
+          <div className="rounded-2xl bg-secundario-50 p-3 font-bold text-secundario-900 ring-2 ring-secundario-200">
+            Cita de las {horaBonita(datosCita.hora)}: {datosCita.nombre}
+            {datosCita.servicio ? ` · ${datosCita.servicio}` : ""}
+            {datosCita.notas && <div className="text-sm font-normal">{datosCita.notas}</div>}
+          </div>
+        )}
         <div className="rounded-3xl bg-white p-4 shadow-sm ring-2 ring-stone-200">
           <Etiqueta>Placa</Etiqueta>
           <div className="flex min-h-20 items-center justify-center rounded-2xl border-4 border-secundario-800 bg-stone-50 font-mono text-4xl font-black tracking-widest break-all sm:text-5xl">
@@ -126,6 +196,7 @@ export function NuevoLavado() {
               )}
             </div>
           )}
+          {conClientes && placaDiferida === placaNormal && <PanelCliente placa={placaNormal} />}
         </div>
         <TecladoPlaca
           alTocar={(t) => setPlaca((p) => (p.length < 12 ? p + t : p))}

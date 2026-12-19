@@ -13,9 +13,26 @@ import { NuevoLavado } from "./pantallas/NuevoLavado";
 import { Historial } from "./pantallas/Historial";
 import { CierreDelDia } from "./pantallas/Cierre";
 import { Ajustes } from "./pantallas/Ajustes";
+import { SuperAdmin } from "./pantallas/SuperAdmin";
+import { Inventario } from "./pantallas/Inventario";
+import { Clientes } from "./pantallas/Clientes";
+import { Gastos } from "./pantallas/Gastos";
+import { Citas } from "./pantallas/Citas";
+import { Estadisticas } from "./pantallas/Estadisticas";
+import { MODULOS, type Modulo } from "../shared/modulos";
 
 /** Decide a dónde mandar según la tablet y el turno. */
-function Protegida({ children, permiso }: { children: ReactNode; permiso?: Permiso }) {
+function Protegida({
+  children,
+  permiso,
+  modulo,
+  superadmin,
+}: {
+  children: ReactNode;
+  permiso?: Permiso;
+  modulo?: Modulo;
+  superadmin?: boolean;
+}) {
   const { data, isLoading, error } = useAcceso();
   const ubicacion = useLocation();
   if (isLoading) return <Cargando />;
@@ -23,6 +40,8 @@ function Protegida({ children, permiso }: { children: ReactNode; permiso?: Permi
   if (!data.dispositivo) return <Navigate to="/autorizar" replace />;
   if (!data.usuario) return <Navigate to="/entrar" replace state={{ desde: ubicacion.pathname }} />;
   if (permiso && !puede(data.usuario.rol, permiso)) return <Navigate to="/" replace />;
+  if (modulo && !(data.modulos?.[modulo] ?? MODULOS[modulo].porDefecto)) return <Navigate to="/" replace />;
+  if (superadmin && !data.usuario.superadmin) return <Navigate to="/" replace />;
   return <Marco>{children}</Marco>;
 }
 
@@ -41,9 +60,15 @@ export function App() {
       <Route path="/entrar" element={<Entrar />} />
       <Route path="/" element={<Protegida permiso="ver_tablero"><TableroDelDia /></Protegida>} />
       <Route path="/nuevo" element={<Protegida permiso="registrar_lavado"><NuevoLavado /></Protegida>} />
-      <Route path="/historial" element={<Protegida permiso="ver_historial"><Historial /></Protegida>} />
-      <Route path="/cierre" element={<Protegida permiso="hacer_cierre"><CierreDelDia /></Protegida>} />
+      <Route path="/historial" element={<Protegida permiso="ver_historial" modulo="historial"><Historial /></Protegida>} />
+      <Route path="/cierre" element={<Protegida permiso="hacer_cierre" modulo="cierre"><CierreDelDia /></Protegida>} />
       <Route path="/ajustes" element={<Protegida permiso="editar_catalogo"><Ajustes /></Protegida>} />
+      <Route path="/superadmin" element={<Protegida superadmin><SuperAdmin /></Protegida>} />
+      <Route path="/inventario" element={<Protegida permiso="ver_inventario" modulo="inventario"><Inventario /></Protegida>} />
+      <Route path="/clientes" element={<Protegida permiso="ver_clientes" modulo="clientes"><Clientes /></Protegida>} />
+      <Route path="/gastos" element={<Protegida permiso="registrar_gasto" modulo="gastos"><Gastos /></Protegida>} />
+      <Route path="/citas" element={<Protegida permiso="gestionar_citas" modulo="citas"><Citas /></Protegida>} />
+      <Route path="/estadisticas" element={<Protegida permiso="ver_reportes" modulo="estadisticas"><Estadisticas /></Protegida>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

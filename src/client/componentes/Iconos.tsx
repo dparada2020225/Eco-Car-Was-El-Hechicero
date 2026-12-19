@@ -168,3 +168,53 @@ export const IconoCalendario = (p: Props) => (
     <path d="M3 10h18M8 3v4M16 3v4" />
   </Svg>
 );
+export const IconoInventario = (p: Props) => (
+  <Svg tam={26} {...p}>
+    <path d="M21 8 12 3 3 8v8l9 5 9-5z" />
+    <path d="m3 8 9 5 9-5M12 13v8" />
+  </Svg>
+);
+export const IconoClientes = (p: Props) => (
+  <Svg tam={26} {...p}>
+    <circle cx="9" cy="8" r="3.5" />
+    <path d="M2.5 20c.8-3.6 3.3-5.5 6.5-5.5s5.7 1.9 6.5 5.5" />
+    <path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.9.7 3.1 2.4 3.5 5.2" />
+  </Svg>
+);
+export const IconoGastos = (p: Props) => (
+  <Svg tam={26} {...p}>
+    <path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" />
+    <path d="M9 8h6M9 12h6M9 16h3" />
+  </Svg>
+);
+export const IconoEstadisticas = (p: Props) => (
+  <Svg tam={26} {...p}>
+    <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+  </Svg>
+);
+export const IconoEscudo = (p: Props) => (
+  <Svg tam={26} {...p}>
+    <path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z" />
+    <path d="m9 12 2 2 4-4" />
+  </Svg>
+);
+export const IconoMenu = (p: Props) => (
+  <Svg tam={26} {...p}>
+    <rect x="3" y="3" width="7" height="7" rx="1.5" />
+    <rect x="14" y="3" width="7" height="7" rx="1.5" />
+    <rect x="3" y="14" width="7" height="7" rx="1.5" />
+    <rect x="14" y="14" width="7" height="7" rx="1.5" />
+  </Svg>
+);
+export const IconoWhatsapp = (p: Props) => (
+  <Svg tam={22} {...p}>
+    <path d="M3.5 20.5 5 16.3A8.5 8.5 0 1 1 8 19.2z" />
+    <path d="M9 9.5c.3 2.6 2.4 4.9 5.2 5.4l1.3-1.4-2-1-1 .8c-.9-.4-1.7-1.2-2.1-2.1l.8-1-1-2z" />
+  </Svg>
+);
+export const IconoEditar = (p: Props) => (
+  <Svg tam={20} {...p}>
+    <path d="M4 20h4L19 9l-4-4L4 16z" />
+    <path d="m13.5 6.5 4 4" />
+  </Svg>
+);

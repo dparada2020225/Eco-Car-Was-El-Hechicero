@@ -42,6 +42,14 @@ rutasCitas.get("/", async (c) => {
   return c.json({ desde, hasta, citas: lista.map((x) => ({ ...x.cita, creadoPorNombre: x.creadoPorNombre })) });
 });
 
+rutasCitas.get("/:id", async (c) => {
+  const id = idParam(c);
+  if (!id) return c.json({ error: "No encontrada." }, 404);
+  const cita = await obtenerDb(c.env.DB).query.citas.findFirst({ where: eq(citas.id, id) });
+  if (!cita) return c.json({ error: "No encontrada." }, 404);
+  return c.json({ cita });
+});
+
 rutasCitas.post("/", zValidator("json", esquema, validacion), async (c) => {
   const d = c.req.valid("json");
   if (d.dia < diaGuatemala()) return c.json({ error: "La cita debe ser de hoy en adelante." }, 400);

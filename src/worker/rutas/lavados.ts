@@ -68,8 +68,9 @@ rutasLavados.get("/tablero", requiere("ver_tablero"), async (c) => {
     )
     .orderBy(lavados.creadoEn);
   const detalle = await conDetalle(db, filas);
-  const cobrado = filas.filter((l) => l.estado === "entregado").reduce((s, l) => s + l.totalCentavos, 0);
-  const porCobrar = filas.filter((l) => l.estado !== "entregado").reduce((s, l) => s + l.totalCentavos, 0);
+  // Cobrado: lo que pagaron los entregados (sin descuentos). Por cobrar: lo que falta de los pendientes (sin anticipos).
+  const cobrado = filas.filter((l) => l.estado === "entregado").reduce((s, l) => s + l.totalCentavos - l.descuentoCentavos, 0);
+  const porCobrar = filas.filter((l) => l.estado !== "entregado").reduce((s, l) => s + l.totalCentavos - l.anticipoCentavos, 0);
   return c.json({
     dia: hoy,
     lavados: detalle,
@@ -340,7 +341,8 @@ rutasLavados.post(
     } else if (datos.paqueteVendidoId || datos.fidelidad) {
       const principal = await principalDe(db, id);
       if (!principal) return c.json({ error: "Este lavado no tiene servicio principal." }, 400);
-      descuento = principal.precioCentavos;
+      // Cubre el servicio principal (sin pasarse de lo que falta, si ya dejó anticipo)
+      descuento = Math.min(principal.precioCentavos, lavado.totalCentavos - lavado.anticipoCentavos);
       if (datos.paqueteVendidoId) {
         if (!modulos.paquetes) return c.json({ error: "El módulo «Paquetes» está apagado." }, 403);
         const usables = await paquetesUsables(db, lavado, hoy);

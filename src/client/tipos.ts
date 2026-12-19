@@ -1,18 +1,21 @@
 import type { EstadoLavado } from "../shared/estados";
 import type { Rol } from "../shared/permisos";
 import type { MetodoPago, ResumenCierre, TotalLavador } from "../shared/cierre";
+import type { Modulo } from "../shared/modulos";
 
 export interface UsuarioSesion {
   id: number;
   nombre: string;
   rol: Rol;
   correo: string | null;
+  superadmin: boolean;
 }
 
 export interface EstadoAcceso {
   dispositivo: boolean;
   usuario: UsuarioSesion | null;
   turnoHasta?: number;
+  modulos?: Record<Modulo, boolean>;
 }
 
 export interface UsuarioEntrada {
@@ -72,6 +75,16 @@ export interface Lavado {
   notas: string | null;
   /** Día prometido al cliente ("YYYY-MM-DD"); null = el mismo día */
   entregaPrometida: string | null;
+  descuentoCentavos: number;
+  descuentoTipo: "descuento" | "cortesia" | "fidelidad" | "paquete" | null;
+  descuentoMotivo: string | null;
+  anticipoCentavos: number;
+  anticipoMetodo: MetodoPago | null;
+  anticipoDia: string | null;
+  clienteId: number | null;
+  clienteNombre: string | null;
+  clienteTelefono: string | null;
+  citaId: number | null;
   dia: string;
   creadoEn: string;
   lavandoEn: string | null;
@@ -166,3 +179,114 @@ export interface EstadoRespaldo {
 }
 
 export type { TotalLavador };
+
+export interface Fidelidad {
+  cada: number;
+  pagados: number;
+  premios: number;
+  lleva: number;
+  elegible: boolean;
+}
+
+export interface OpcionesCobro {
+  totalCentavos: number;
+  anticipoCentavos: number;
+  principal: { nombre: string; precioCentavos: number } | null;
+  puedeDescontar: boolean;
+  fidelidad: Fidelidad | null;
+  paquetes: { id: number; nombre: string; usosRestantes: number; venceDia: string }[];
+}
+
+export interface ItemInventario {
+  id: number;
+  tipo: "producto" | "herramienta";
+  nombre: string;
+  categoria: string | null;
+  unidad: string;
+  cantidadMilesimas: number;
+  minimoMilesimas: number | null;
+  costoCentavos: number | null;
+  estado: "bueno" | "reparacion" | "danada" | "baja" | null;
+  ubicacion: string | null;
+  fechaCompra: string | null;
+  notas: string | null;
+  activo: boolean;
+  bajo: boolean;
+}
+
+export interface MovimientoInventario {
+  id: number;
+  tipo: "entrada" | "salida" | "ajuste";
+  cambioMilesimas: number;
+  quedanMilesimas: number;
+  costoCentavos: number | null;
+  nota: string | null;
+  usuarioNombre: string | null;
+  creadoEn: string;
+}
+
+export interface Cliente {
+  id: number;
+  nombre: string;
+  telefono: string | null;
+  notas: string | null;
+  activo: boolean;
+  placas: string[];
+  visitas?: number;
+  ultimaVisita?: string | null;
+}
+
+export interface PaqueteVendido {
+  id: number;
+  paqueteId: number;
+  clienteId: number;
+  clienteNombre?: string;
+  nombre: string;
+  usosTotal: number;
+  usosRestantes: number;
+  precioCentavos: number;
+  metodoPago: MetodoPago;
+  dia: string;
+  venceDia: string;
+  anulado: boolean;
+}
+
+export interface Paquete {
+  id: number;
+  nombre: string;
+  servicioId: number;
+  servicioNombre: string;
+  tipoVehiculoId: number | null;
+  usos: number;
+  precioCentavos: number;
+  vigenciaDias: number;
+  activo: boolean;
+}
+
+export interface Gasto {
+  id: number;
+  dia: string;
+  categoria: string;
+  descripcion: string;
+  montoCentavos: number;
+  metodoPago: MetodoPago;
+  anulado: boolean;
+  anuladoMotivo: string | null;
+  usuarioNombre: string | null;
+  creadoEn: string;
+}
+
+export interface Cita {
+  id: number;
+  dia: string;
+  hora: string;
+  nombre: string;
+  telefono: string | null;
+  placa: string | null;
+  clienteId: number | null;
+  servicio: string | null;
+  notas: string | null;
+  estado: "pendiente" | "llego" | "cancelada" | "no_vino";
+  lavadoId: number | null;
+  creadoPorNombre: string | null;
+}

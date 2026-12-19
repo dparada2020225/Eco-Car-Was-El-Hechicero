@@ -232,6 +232,29 @@ describe("clientes, fidelidad y paquetes", () => {
   });
 });
 
+describe("paquete con anticipo", () => {
+  it("el paquete cubre solo lo que falta si ya dejó anticipo", async () => {
+    const t = await montarApp();
+    await conModulos(t, "clientes", "paquetes", "cobros_avanzados");
+    const cli = await t.pedir("/api/clientes", { method: "POST", body: { nombre: "Beto", placas: ["P400DDD"] } });
+    const paq = await t.pedir("/api/paquetes", {
+      method: "POST",
+      body: { nombre: "3 completos", servicioId: 2, tipoVehiculoId: null, usos: 3, precioCentavos: 15000, vigenciaDias: 60 },
+    });
+    const venta = await t.pedir("/api/paquetes/vender", {
+      method: "POST",
+      body: { paqueteId: paq.json.paquete.id, clienteId: cli.json.cliente.id, metodoPago: "tarjeta" },
+    });
+    const { id } = await lavadoListo(t, "P400DDD");
+    expect((await t.pedir(`/api/lavados/${id}/anticipo`, { method: "POST", body: { centavos: 2000, metodoPago: "efectivo" } })).status).toBe(200);
+    const uso = await t.pedir(`/api/lavados/${id}/cobrar`, { method: "POST", body: { paqueteVendidoId: venta.json.vendido.id } });
+    expect(uso.status, JSON.stringify(uso.json)).toBe(200);
+    expect(uso.json.aPagarCentavos).toBe(0);
+    const detalle = (await t.pedir(`/api/lavados/${id}`)).json;
+    expect((detalle.lavado ?? detalle).descuentoCentavos).toBe(4000);
+  });
+});
+
 describe("gastos y citas", () => {
   it("los gastos en efectivo bajan el efectivo esperado; solo el dueño los anula", async () => {
     const t = await montarApp();
