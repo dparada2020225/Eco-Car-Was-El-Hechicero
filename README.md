@@ -314,6 +314,8 @@ La app sigue en su link de siempre, con `noindex` en todo (`<meta>`, `public/_he
 - Con el módulo **Página pública** apagado muestra «Muy pronto» con `noindex`.
 - Tiene `robots.txt`, `sitemap.xml` y datos estructurados de negocio local (`AutoWash`). La página se arma en cada visita (pocas lecturas a la base), así que prender o apagar el módulo o cambiar un ajuste se ve al instante.
 
+Diseño: estilo de rótulo pintado (letra Lilita One, licencia SIL OFL) con el banderín del local; la animación del encabezado (carro que entra sucio, espuma, enjuague, brillo y se va) es SVG con CSS en `src/publico/escena.ts`. Con "reducir movimiento" se ve quieta. Las tarjetas de «Lo que hacemos» y la galería usan fotos de su TikTok (`publico-estatico/fotos/`); para cambiarlas se reemplazan esos archivos o se edita `ESPECIALIDADES` / `GALERIA` en `src/publico/pagina.ts`.
+
 Probarla en local: `npm run dev:publico` (http://localhost:8788).
 
 Publicarla con Workers Builds, igual que la app pero como **otro** Worker del mismo repo:

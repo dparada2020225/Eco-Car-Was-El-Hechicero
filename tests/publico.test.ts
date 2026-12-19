@@ -35,7 +35,9 @@ describe("página pública", () => {
     expect(p.texto).toContain('content="index, follow"');
     expect(p.texto).toContain("https://wa.me/50255551234");
     expect(p.texto).toContain("Calle &lt;b&gt;Real&lt;/b&gt; 1");
-    expect(p.texto).toContain("Lavado completo");
+    expect(p.texto).toContain("Lavado con espuma");
+    expect(p.texto).toContain("/fotos/");
+    expect(p.texto).not.toContain("Precios</h3>");
     expect(p.texto).not.toMatch(/Desde Q/);
     // Nada que lleve a la app interna
     for (const prohibido of ["/entrar", "/autorizar", "/api", "car-wash.", "workers.dev", "PIN"]) expect(p.texto).not.toContain(prohibido);
@@ -44,6 +46,7 @@ describe("página pública", () => {
     await t.pedir("/api/ajustes", { method: "PUT", body: { mostrar_precios: "1" } });
     p = await pedir(t.env, "/");
     expect(p.texto).toMatch(/Desde Q/);
+    expect(p.texto).toContain("Lavado completo");
 
     expect((await pedir(t.env, "/robots.txt")).texto).toContain("Sitemap: https://hechicero.ejemplo/sitemap.xml");
     expect((await pedir(t.env, "/sitemap.xml")).texto).toContain("<loc>https://hechicero.ejemplo/</loc>");
