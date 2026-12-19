@@ -7,7 +7,7 @@ import type { AppEnv } from "../env";
 export const HASH_FALSO = `pbkdf2$${ITERACIONES_PBKDF2}$${"A".repeat(22)}==$${"A".repeat(43)}=`;
 
 export function usuarioPublico(u: Usuario) {
-  return { id: u.id, nombre: u.nombre, rol: u.rol, correo: u.correo };
+  return { id: u.id, nombre: u.nombre, rol: u.rol, correo: u.correo, superadmin: u.superadmin };
 }
 
 /** Hook de zValidator: errores de validación en español y con status 400. */

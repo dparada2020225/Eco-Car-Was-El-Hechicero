@@ -3,9 +3,10 @@ import { conSesion, requiere } from "../auth";
 import { obtenerDb } from "../db";
 import type { AppEnv } from "../env";
 import { respaldar, respaldoConfigurado, ultimoRespaldo } from "../respaldo/respaldo";
+import { requiereModulo } from "../modulos";
 
 export const rutasRespaldo = new Hono<AppEnv>();
-rutasRespaldo.use("*", conSesion, requiere("respaldar"));
+rutasRespaldo.use("*", conSesion, requiere("respaldar"), requiereModulo("respaldo"));
 
 rutasRespaldo.get("/estado", async (c) => {
   const db = obtenerDb(c.env.DB);

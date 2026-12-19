@@ -108,6 +108,51 @@ describe("respaldo a Google Sheets", () => {
     expect(ultimo).toMatchObject({ ok: true, origen: "cron", pendientes: 0 });
   });
 
+  it("respalda inventario, clientes y gastos en sus pestañas, sin duplicar", async () => {
+    const t = await montarApp();
+    const { pestanas, fetchFalso } = hojaFalsa();
+    await t.DB.prepare("UPDATE usuarios SET superadmin = 1 WHERE id = 1").run();
+    await t.autorizarTablet();
+    await t.entrar(1, "1234");
+    for (const m of ["inventario", "clientes", "gastos"]) {
+      await t.pedir(`/api/superadmin/modulos/${m}`, { method: "PUT", body: { activo: true } });
+    }
+    const item = await t.pedir("/api/inventario", { method: "POST", body: { tipo: "producto", nombre: "Cera", unidad: "litro", cantidad: 3 } });
+    await t.pedir("/api/clientes", { method: "POST", body: { nombre: "Ana", telefono: "55551234", placas: ["P123ABC"] } });
+    await t.pedir("/api/gastos", { method: "POST", body: { categoria: "Agua", descripcion: "Garrafones", montoCentavos: 2500, metodoPago: "efectivo" } });
+
+    const par = (await crypto.subtle.generateKey(
+      { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
+      true,
+      ["sign"],
+    )) as CryptoKeyPair;
+    const pkcs8 = Buffer.from(await crypto.subtle.exportKey("pkcs8", par.privateKey)).toString("base64");
+    const env = {
+      ...t.env,
+      GOOGLE_SERVICE_ACCOUNT_EMAIL: "respaldo@ejemplo.iam.gserviceaccount.com",
+      GOOGLE_PRIVATE_KEY: `-----BEGIN PRIVATE KEY-----\\n${pkcs8}\\n-----END PRIVATE KEY-----`,
+      SHEETS_RESPALDO_ID: "hoja-falsa",
+    };
+    vi.stubGlobal("fetch", fetchFalso);
+    const db = obtenerDb(t.env.DB);
+    const r1 = await respaldar(env, db, "manual", 1);
+    expect(r1.ok).toBe(true);
+    expect(r1.mensaje).toMatch(/filas más de los módulos/);
+    expect(pestanas.get("Inventario")?.[1]?.slice(0, 6)).toEqual([item.json.item.id, "Producto", "Cera", "", 3, "litro"]);
+    expect(pestanas.get("Movimientos inventario")).toHaveLength(2);
+    expect(pestanas.get("Clientes")?.[1]?.slice(1, 4)).toEqual(["Ana", "55551234", "P123ABC"]);
+    expect(pestanas.get("Gastos")?.[1]?.[4]).toBe(25);
+    // Sin pestañas vacías de módulos sin datos
+    expect(pestanas.has("Citas")).toBe(false);
+
+    // Se usa producto: se actualiza su fila y se agrega el movimiento
+    await t.pedir(`/api/inventario/${item.json.item.id}/movimiento`, { method: "POST", body: { tipo: "salida", cantidad: 1 } });
+    await respaldar(env, db, "cron");
+    expect(pestanas.get("Inventario")).toHaveLength(2);
+    expect(pestanas.get("Inventario")![1][4]).toBe(2);
+    expect(pestanas.get("Movimientos inventario")).toHaveLength(3);
+  });
+
   it("guarda el error si Google rechaza (p. ej. hoja no compartida)", async () => {
     const t = await montarApp();
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "invalid_grant", error_description: "Invalid JWT" }, { status: 400 })));

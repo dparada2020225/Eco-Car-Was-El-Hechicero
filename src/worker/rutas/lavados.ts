@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
 import { and, desc, eq, inArray, like, ne, or, sql, type SQL } from "drizzle-orm";
-import { auditoria, lavadoItems, lavados, precios, servicios, tiposVehiculo, usuarios, type Lavado } from "../../db/schema";
+import { ajustes, auditoria, citas, lavadoItems, lavados, paquetesVendidos, precios, servicios, tiposVehiculo, usuarios, type Lavado } from "../../db/schema";
 import { calcularTotal, calcularVuelto, formatoQ } from "../../shared/dinero";
 import { diaGuatemala, esDiaValido, sumarDias } from "../../shared/fechas";
 import { esPlacaValida, normalizarPlaca } from "../../shared/placa";
@@ -12,6 +12,9 @@ import { auditar, registroAuditoria } from "../auditoria";
 import { obtenerDb, type Db } from "../db";
 import type { AppEnv } from "../env";
 import { idParam, validacion } from "./util";
+import { leerModulos, requiereModulo } from "../modulos";
+import { clienteDePlaca, clientesDe, fidelidadDe, paquetesUsables, principalDe } from "../cobro";
+import { puede } from "../../shared/permisos";
 
 export const rutasLavados = new Hono<AppEnv>();
 rutasLavados.use("*", conSesion);
@@ -34,8 +37,11 @@ async function conDetalle(db: Db, filas: Lavado[]) {
       .where(inArray(usuarios.id, idsUsuarios));
     for (const u of us) nombres.set(u.id, u.nombre);
   }
+  const clientesMapa = await clientesDe(db, [...new Set(filas.map((l) => l.clienteId).filter((x): x is number => !!x))]);
   return filas.map((l) => ({
     ...l,
+    clienteNombre: l.clienteId ? (clientesMapa.get(l.clienteId)?.nombre ?? null) : null,
+    clienteTelefono: l.clienteId ? (clientesMapa.get(l.clienteId)?.telefono ?? null) : null,
     lavadorNombre: l.lavadorId ? (nombres.get(l.lavadorId) ?? null) : null,
     registradoPorNombre: nombres.get(l.registradoPor) ?? null,
     entregadoPorNombre: l.entregadoPor ? (nombres.get(l.entregadoPor) ?? null) : null,
@@ -108,6 +114,8 @@ const esquemaNuevo = z.object({
   lavadorId: z.number().int().positive().nullable(),
   notas: z.string().trim().max(300).optional(),
   entregaPrometida: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha de entrega inválida").nullable().optional(),
+  // Si viene de una cita (módulo Citas), la cita queda como "llegó"
+  citaId: z.number().int().positive().nullable().optional(),
 });
 
 /** La entrega prometida no puede quedar antes de hoy ni a más de 60 días. */
@@ -161,6 +169,11 @@ rutasLavados.post("/", requiere("registrar_lavado"), zValidator("json", esquemaN
 
   const total = calcularTotal(filas);
   const ahora = new Date();
+  const cliente = await clienteDePlaca(db, placa);
+  if (datos.citaId) {
+    const cita = await db.query.citas.findFirst({ where: eq(citas.id, datos.citaId) });
+    if (!cita || cita.estado !== "pendiente") return c.json({ error: "Esa cita ya no está pendiente." }, 400);
+  }
   const ordenados = [...filas].sort((a, b) => (a.tipo === b.tipo ? 0 : a.tipo === "principal" ? -1 : 1));
   // En un batch de D1 todo corre en una transacción: el lavado y sus items se guardan juntos.
   const idLavado = sql`(select max(id) from lavados)`;
@@ -179,6 +192,8 @@ rutasLavados.post("/", requiere("registrar_lavado"), zValidator("json", esquemaN
         // Prometido para hoy es lo mismo que no prometer fecha
         entregaPrometida: datos.entregaPrometida && datos.entregaPrometida !== hoy ? datos.entregaPrometida : null,
         dia: diaGuatemala(ahora),
+        clienteId: cliente?.id ?? null,
+        citaId: datos.citaId ?? null,
         creadoEn: ahora,
         actualizadoEn: ahora,
       })
@@ -196,6 +211,12 @@ rutasLavados.post("/", requiere("registrar_lavado"), zValidator("json", esquemaN
       registroAuditoria(usuario.id, "crear_lavado", "lavado", null, { placa, total, servicios: servicioIds }),
     ),
   ]);
+  if (datos.citaId) {
+    await db
+      .update(citas)
+      .set({ estado: "llego", lavadoId: insertado[0].id, actualizadoEn: new Date() })
+      .where(and(eq(citas.id, datos.citaId), eq(citas.estado, "pendiente")));
+  }
   return c.json({ ok: true, id: insertado[0].id, totalCentavos: total }, 201);
 });
 
@@ -239,37 +260,126 @@ rutasLavados.post(
   },
 );
 
-/** Cobrar y pasar a Entregado. En efectivo calcula el vuelto. */
+/** Lo que hace falta para cobrar: anticipo, descuentos posibles, paquetes y fidelidad del cliente. */
+rutasLavados.get("/:id/opciones-cobro", requiere("cobrar"), requiereModulo("cobros"), async (c) => {
+  const id = idParam(c);
+  if (!id) return c.json({ error: "Lavado no encontrado." }, 404);
+  const db = obtenerDb(c.env.DB);
+  const lavado = await db.query.lavados.findFirst({ where: eq(lavados.id, id) });
+  if (!lavado || lavado.anulado) return c.json({ error: "Lavado no encontrado o anulado." }, 404);
+  const modulos = await leerModulos(db, c.env.DB);
+  const hoy = diaGuatemala();
+  const principal = await principalDe(db, id);
+  const fila = await db.query.ajustes.findFirst({ where: eq(ajustes.clave, "fidelidad_cada") });
+  const cada = Number(fila?.valor ?? 0) || 0;
+  const fidelidad = modulos.clientes && lavado.clienteId ? await fidelidadDe(db, lavado.clienteId, cada) : null;
+  const paquetes = modulos.paquetes ? await paquetesUsables(db, lavado, hoy) : [];
+  return c.json({
+    totalCentavos: lavado.totalCentavos,
+    anticipoCentavos: lavado.anticipoCentavos,
+    principal: principal ? { nombre: principal.nombre, precioCentavos: principal.precioCentavos } : null,
+    puedeDescontar: modulos.cobros_avanzados && puede(c.get("usuario").rol, "dar_descuento"),
+    fidelidad,
+    paquetes: paquetes.map((p) => ({ id: p.id, nombre: p.nombre, usosRestantes: p.usosRestantes, venceDia: p.venceDia })),
+  });
+});
+
+/**
+ * Cobrar y pasar a Entregado. En efectivo calcula el vuelto.
+ * Se cobra: total - descuento - anticipo. Si no queda nada por pagar, no hace falta método.
+ */
 rutasLavados.post(
   "/:id/cobrar",
   requiere("cobrar"),
+  requiereModulo("cobros"),
   zValidator(
     "json",
     z.object({
-      metodoPago: z.enum(["efectivo", "tarjeta", "transferencia"]),
+      metodoPago: z.enum(["efectivo", "tarjeta", "transferencia"]).nullable().optional(),
       montoRecibidoCentavos: z.number().int().min(0).max(10_000_000).nullable().optional(),
+      descuento: z
+        .object({
+          tipo: z.enum(["descuento", "cortesia"]),
+          centavos: z.number().int().min(1).max(10_000_000),
+          motivo: z.string().trim().min(3, "Escribe el motivo").max(200),
+        })
+        .optional(),
+      paqueteVendidoId: z.number().int().positive().optional(),
+      fidelidad: z.boolean().optional(),
     }),
     validacion,
   ),
   async (c) => {
     const id = idParam(c);
     if (!id) return c.json({ error: "Lavado no encontrado." }, 404);
-    const { metodoPago, montoRecibidoCentavos } = c.req.valid("json");
+    const datos = c.req.valid("json");
     const db = obtenerDb(c.env.DB);
+    const usuario = c.get("usuario");
     const lavado = await db.query.lavados.findFirst({ where: eq(lavados.id, id) });
     if (!lavado) return c.json({ error: "Lavado no encontrado." }, 404);
     if (lavado.anulado) return c.json({ error: "Este lavado está anulado." }, 400);
     if (lavado.estado === "entregado") {
       return c.json({ error: "Este lavado ya se cobró.", codigo: "conflicto" }, 409);
     }
+    const formas = [datos.descuento, datos.paqueteVendidoId, datos.fidelidad].filter(Boolean).length;
+    if (formas > 1) return c.json({ error: "Elige solo una: descuento, paquete o premio de fidelidad." }, 400);
+    const modulos = await leerModulos(db, c.env.DB);
+    const hoy = diaGuatemala();
+
+    // Descuento (si hay)
+    let descuento = 0;
+    let descuentoTipo: Lavado["descuentoTipo"] = null;
+    let descuentoMotivo: string | null = null;
+    let paqueteId: number | null = null;
+    if (datos.descuento) {
+      if (!modulos.cobros_avanzados) return c.json({ error: "El módulo «Cobros avanzados» está apagado." }, 403);
+      if (!puede(usuario.rol, "dar_descuento")) return c.json({ error: "Solo el dueño puede dar descuentos o cortesías." }, 403);
+      descuento = datos.descuento.centavos;
+      descuentoTipo = datos.descuento.tipo;
+      descuentoMotivo = datos.descuento.motivo;
+    } else if (datos.paqueteVendidoId || datos.fidelidad) {
+      const principal = await principalDe(db, id);
+      if (!principal) return c.json({ error: "Este lavado no tiene servicio principal." }, 400);
+      descuento = principal.precioCentavos;
+      if (datos.paqueteVendidoId) {
+        if (!modulos.paquetes) return c.json({ error: "El módulo «Paquetes» está apagado." }, 403);
+        const usables = await paquetesUsables(db, lavado, hoy);
+        const pv = usables.find((p) => p.id === datos.paqueteVendidoId);
+        if (!pv) return c.json({ error: "Ese paquete no sirve para este lavado (vencido, sin usos o de otro servicio)." }, 400);
+        descuentoTipo = "paquete";
+        descuentoMotivo = `Paquete «${pv.nombre}» #${pv.id}`;
+        paqueteId = pv.id;
+      } else {
+        if (!modulos.clientes || !lavado.clienteId) return c.json({ error: "Este lavado no tiene cliente." }, 400);
+        const fila = await db.query.ajustes.findFirst({ where: eq(ajustes.clave, "fidelidad_cada") });
+        const f = await fidelidadDe(db, lavado.clienteId, Number(fila?.valor ?? 0) || 0);
+        if (!f.elegible) return c.json({ error: "Este cliente todavía no tiene lavado gratis." }, 400);
+        descuentoTipo = "fidelidad";
+        descuentoMotivo = `Premio de fidelidad (cada ${f.cada} lavados)`;
+      }
+    }
+    const aPagar = lavado.totalCentavos - lavado.anticipoCentavos - descuento;
+    if (aPagar < 0) return c.json({ error: "El descuento es mayor de lo que falta por pagar." }, 400);
+    const metodoPago = aPagar > 0 ? datos.metodoPago : null;
+    if (aPagar > 0 && !metodoPago) return c.json({ error: "Elige cómo pagó." }, 400);
 
     let recibido: number | null = null;
     let vuelto: number | null = null;
     if (metodoPago === "efectivo") {
-      recibido = montoRecibidoCentavos ?? lavado.totalCentavos;
-      const r = calcularVuelto(lavado.totalCentavos, recibido);
-      if (!r.ok) return c.json({ error: `Faltan ${formatoQ(r.faltanCentavos)}.` }, 400);
-      vuelto = r.vueltoCentavos;
+      recibido = datos.montoRecibidoCentavos ?? aPagar;
+      const v = calcularVuelto(aPagar, recibido);
+      if (!v.ok) return c.json({ error: `Faltan ${formatoQ(v.faltanCentavos)}.` }, 400);
+      vuelto = v.vueltoCentavos;
+    }
+
+    // El uso del paquete se descuenta primero (con condición), y se devuelve si el cobro choca
+    if (paqueteId) {
+      const usado = await db
+        .update(paquetesVendidos)
+        .set({ usosRestantes: sql`${paquetesVendidos.usosRestantes} - 1`, actualizadoEn: new Date() })
+        .where(and(eq(paquetesVendidos.id, paqueteId), sql`${paquetesVendidos.usosRestantes} > 0`))
+        .returning({ id: paquetesVendidos.id });
+      if (!usado.length) return c.json({ error: "Ese paquete ya no tiene usos." }, 400);
     }
     const ahora = new Date();
     const actualizados = await db
@@ -278,28 +388,121 @@ rutasLavados.post(
         estado: "entregado",
         listoEn: lavado.listoEn ?? ahora,
         entregadoEn: ahora,
-        entregadoPor: c.get("usuario").id,
+        entregadoPor: usuario.id,
         diaCobro: diaGuatemala(ahora),
         metodoPago,
         montoRecibidoCentavos: recibido,
         vueltoCentavos: vuelto,
+        descuentoCentavos: descuento,
+        descuentoTipo,
+        descuentoMotivo,
+        paqueteVendidoId: paqueteId,
         actualizadoEn: ahora,
       })
       .where(and(eq(lavados.id, id), ne(lavados.estado, "entregado"), eq(lavados.anulado, false)))
       .returning({ id: lavados.id });
-    if (actualizados.length === 0) return c.json({ error: "Este lavado ya se cobró.", codigo: "conflicto" }, 409);
-    await auditar(db, c.get("usuario").id, "cobrar", "lavado", id, {
+    if (actualizados.length === 0) {
+      if (paqueteId) {
+        await db
+          .update(paquetesVendidos)
+          .set({ usosRestantes: sql`${paquetesVendidos.usosRestantes} + 1`, actualizadoEn: new Date() })
+          .where(eq(paquetesVendidos.id, paqueteId));
+      }
+      return c.json({ error: "Este lavado ya se cobró.", codigo: "conflicto" }, 409);
+    }
+    await auditar(db, usuario.id, "cobrar", "lavado", id, {
       metodoPago,
       total: lavado.totalCentavos,
+      anticipo: lavado.anticipoCentavos,
+      descuento,
+      descuentoTipo,
+      aPagar,
       recibido,
       vuelto,
     });
-    return c.json({ ok: true, vueltoCentavos: vuelto, montoRecibidoCentavos: recibido, totalCentavos: lavado.totalCentavos });
+    return c.json({
+      ok: true,
+      vueltoCentavos: vuelto,
+      montoRecibidoCentavos: recibido,
+      totalCentavos: lavado.totalCentavos,
+      aPagarCentavos: aPagar,
+    });
   },
 );
 
+/** Con el módulo Cobros apagado: entregar sin cobrar. */
+rutasLavados.post("/:id/entregar", requiere("cambiar_estado"), async (c) => {
+  const id = idParam(c);
+  if (!id) return c.json({ error: "Lavado no encontrado." }, 404);
+  const db = obtenerDb(c.env.DB);
+  const modulos = await leerModulos(db, c.env.DB);
+  if (modulos.cobros) return c.json({ error: "Con Cobros prendido, entrega cobrando." }, 400);
+  const ahora = new Date();
+  const actualizados = await db
+    .update(lavados)
+    .set({ estado: "entregado", listoEn: sql`coalesce(${lavados.listoEn}, ${ahora.getTime()})`, entregadoEn: ahora, entregadoPor: c.get("usuario").id, diaCobro: diaGuatemala(ahora), actualizadoEn: ahora })
+    .where(and(eq(lavados.id, id), ne(lavados.estado, "entregado"), eq(lavados.anulado, false)))
+    .returning({ id: lavados.id });
+  if (!actualizados.length) return c.json({ error: "Este lavado ya se entregó o fue anulado.", codigo: "conflicto" }, 409);
+  await auditar(db, c.get("usuario").id, "entregar_sin_cobro", "lavado", id);
+  return c.json({ ok: true });
+});
+
+/** Anticipo (módulo Cobros avanzados): dinero que se recibe antes de entregar. Cuenta en el cierre de hoy. */
+rutasLavados.post(
+  "/:id/anticipo",
+  requiere("registrar_anticipo"),
+  requiereModulo("cobros_avanzados"),
+  zValidator(
+    "json",
+    z.object({
+      centavos: z.number().int().min(1).max(10_000_000),
+      metodoPago: z.enum(["efectivo", "tarjeta", "transferencia"]),
+    }),
+    validacion,
+  ),
+  async (c) => {
+    const id = idParam(c);
+    if (!id) return c.json({ error: "Lavado no encontrado." }, 404);
+    const { centavos, metodoPago } = c.req.valid("json");
+    const db = obtenerDb(c.env.DB);
+    const lavado = await db.query.lavados.findFirst({ where: eq(lavados.id, id) });
+    if (!lavado || lavado.anulado || lavado.estado === "entregado") return c.json({ error: "Solo a trabajos pendientes." }, 400);
+    if (lavado.anticipoCentavos > 0) return c.json({ error: "Ya tiene un anticipo. Quítalo primero para cambiarlo." }, 400);
+    if (centavos >= lavado.totalCentavos) return c.json({ error: "El anticipo debe ser menor que el total." }, 400);
+    const ahora = new Date();
+    const actualizados = await db
+      .update(lavados)
+      .set({ anticipoCentavos: centavos, anticipoMetodo: metodoPago, anticipoDia: diaGuatemala(ahora), anticipoEn: ahora, anticipoPor: c.get("usuario").id, actualizadoEn: ahora })
+      .where(and(eq(lavados.id, id), eq(lavados.anticipoCentavos, 0), ne(lavados.estado, "entregado"), eq(lavados.anulado, false)))
+      .returning({ id: lavados.id });
+    if (!actualizados.length) return c.json({ error: "Este lavado ya cambió en otra pantalla.", codigo: "conflicto" }, 409);
+    await auditar(db, c.get("usuario").id, "anticipo", "lavado", id, { centavos, metodoPago });
+    return c.json({ ok: true });
+  },
+);
+
+/** Quitar el anticipo (solo dueño, cuando se devolvió el dinero). */
+rutasLavados.post("/:id/anticipo/quitar", requiere("revertir_cobro"), async (c) => {
+  const id = idParam(c);
+  if (!id) return c.json({ error: "Lavado no encontrado." }, 404);
+  const db = obtenerDb(c.env.DB);
+  const lavado = await db.query.lavados.findFirst({ where: eq(lavados.id, id) });
+  if (!lavado || lavado.estado === "entregado" || lavado.anticipoCentavos === 0) return c.json({ error: "No hay anticipo que quitar." }, 400);
+  await db
+    .update(lavados)
+    .set({ anticipoCentavos: 0, anticipoMetodo: null, anticipoDia: null, anticipoEn: null, anticipoPor: null, actualizadoEn: new Date() })
+    .where(eq(lavados.id, id));
+  await auditar(db, c.get("usuario").id, "quitar_anticipo", "lavado", id, {
+    centavos: lavado.anticipoCentavos,
+    metodo: lavado.anticipoMetodo,
+    dia: lavado.anticipoDia,
+  });
+  return c.json({ ok: true, diaAnticipo: lavado.anticipoDia });
+});
+
 /** Deshacer un cobro (solo dueño): de Entregado regresa a Listo y se borra el pago. */
-rutasLavados.post("/:id/revertir-cobro", requiere("revertir_cobro"), async (c) => {
+rutasLavados.post("/:id/revertir-cobro", requiere("revertir_cobro"), requiereModulo("cobros"), async (c) => {
   const id = idParam(c);
   if (!id) return c.json({ error: "Lavado no encontrado." }, 404);
   const db = obtenerDb(c.env.DB);
@@ -316,11 +519,21 @@ rutasLavados.post("/:id/revertir-cobro", requiere("revertir_cobro"), async (c) =
       metodoPago: null,
       montoRecibidoCentavos: null,
       vueltoCentavos: null,
+      descuentoCentavos: 0,
+      descuentoTipo: null,
+      descuentoMotivo: null,
+      paqueteVendidoId: null,
       actualizadoEn: new Date(),
     })
     .where(and(eq(lavados.id, id), eq(lavados.estado, "entregado"), eq(lavados.anulado, false)))
     .returning({ id: lavados.id });
   if (actualizados.length === 0) return c.json({ error: "Este lavado ya cambió en otra pantalla.", codigo: "conflicto" }, 409);
+  if (lavado.paqueteVendidoId) {
+    await db
+      .update(paquetesVendidos)
+      .set({ usosRestantes: sql`${paquetesVendidos.usosRestantes} + 1`, actualizadoEn: new Date() })
+      .where(eq(paquetesVendidos.id, lavado.paqueteVendidoId));
+  }
   await auditar(db, c.get("usuario").id, "revertir_cobro", "lavado", id, {
     metodoPago: lavado.metodoPago,
     total: lavado.totalCentavos,
@@ -340,12 +553,23 @@ rutasLavados.post(
     const { motivo } = c.req.valid("json");
     const db = obtenerDb(c.env.DB);
     const usuario = c.get("usuario");
+    const antes = await db.query.lavados.findFirst({ where: eq(lavados.id, id) });
+    if (antes && antes.anticipoCentavos > 0 && antes.estado !== "entregado") {
+      return c.json({ error: "Tiene un anticipo: primero quítalo (devuelve el dinero) y luego anula." }, 400);
+    }
     const actualizados = await db
       .update(lavados)
       .set({ anulado: true, anuladoMotivo: motivo, anuladoPor: usuario.id, anuladoEn: new Date(), actualizadoEn: new Date() })
       .where(and(eq(lavados.id, id), eq(lavados.anulado, false)))
       .returning();
     if (actualizados.length === 0) return c.json({ error: "No existe o ya estaba anulado." }, 400);
+    // Si había usado un paquete, el uso se le devuelve al cliente
+    if (actualizados[0].paqueteVendidoId) {
+      await db
+        .update(paquetesVendidos)
+        .set({ usosRestantes: sql`${paquetesVendidos.usosRestantes} + 1`, actualizadoEn: new Date() })
+        .where(eq(paquetesVendidos.id, actualizados[0].paqueteVendidoId));
+    }
     await auditar(db, usuario.id, "anular_lavado", "lavado", id, {
       motivo,
       total: actualizados[0].totalCentavos,
@@ -387,7 +611,7 @@ rutasLavados.post(
 );
 
 /** Historial: buscar por placa (o parte) y/o por fecha. */
-rutasLavados.get("/historial", requiere("ver_historial"), async (c) => {
+rutasLavados.get("/historial", requiere("ver_historial"), requiereModulo("historial"), async (c) => {
   const placa = normalizarPlaca(c.req.query("placa") ?? "");
   const dia = c.req.query("dia") ?? "";
   const anulados = c.req.query("anulados") ?? "incluir"; // incluir | solo | excluir

@@ -20,6 +20,7 @@ import { auditar } from "../auditoria";
 import { obtenerDb } from "../db";
 import type { AppEnv } from "../env";
 import { HASH_FALSO, usuarioPublico, validacion } from "./util";
+import { leerModulos } from "../modulos";
 
 export const acceso = new Hono<AppEnv>();
 
@@ -32,7 +33,8 @@ acceso.get("/estado", async (c) => {
   const db = obtenerDb(c.env.DB);
   const usuario = await db.query.usuarios.findFirst({ where: eq(usuarios.id, sesion.u) });
   if (!usuario || !usuario.activo) return c.json({ dispositivo: true, usuario: null });
-  return c.json({ dispositivo: true, usuario: usuarioPublico(usuario), turnoHasta: sesion.exp });
+  const modulos = await leerModulos(db, c.env.DB);
+  return c.json({ dispositivo: true, usuario: usuarioPublico(usuario), turnoHasta: sesion.exp, modulos });
 });
 
 /** El dueño autoriza esta tablet con su correo y contraseña (cookie de 90 días). */

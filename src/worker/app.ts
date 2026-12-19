@@ -7,6 +7,14 @@ import { rutasCierre, rutasReportes } from "./rutas/cierre";
 import { rutasLavados } from "./rutas/lavados";
 import { rutasRespaldo } from "./rutas/respaldo";
 import { rutasUsuarios } from "./rutas/usuarios";
+import { rutasSuperadmin } from "./rutas/superadmin";
+import { rutasAjustes } from "./rutas/ajustes";
+import { rutasInventario } from "./rutas/inventario";
+import { rutasClientes } from "./rutas/clientes";
+import { rutasGastos } from "./rutas/gastos";
+import { rutasPaquetes } from "./rutas/paquetes";
+import { rutasCitas } from "./rutas/citas";
+import { rutasEstadisticas } from "./rutas/estadisticas";
 
 export function crearApp() {
   const app = new Hono<AppEnv>();
@@ -15,6 +23,8 @@ export function crearApp() {
   app.use("/api/*", async (c, next) => {
     await next();
     c.header("cache-control", "no-store");
+    // La app interna nunca debe salir en Google
+    c.header("x-robots-tag", "noindex, nofollow");
   });
   // Protección CSRF: lo que cambia datos solo se acepta desde la misma página
   // (además de las cookies SameSite=Strict).
@@ -37,6 +47,14 @@ export function crearApp() {
   api.route("/cierre", rutasCierre);
   api.route("/reportes", rutasReportes);
   api.route("/respaldo", rutasRespaldo);
+  api.route("/superadmin", rutasSuperadmin);
+  api.route("/ajustes", rutasAjustes);
+  api.route("/inventario", rutasInventario);
+  api.route("/clientes", rutasClientes);
+  api.route("/gastos", rutasGastos);
+  api.route("/paquetes", rutasPaquetes);
+  api.route("/citas", rutasCitas);
+  api.route("/estadisticas", rutasEstadisticas);
 
   api.notFound((c) => c.json({ error: "Ruta no encontrada." }, 404));
   app.onError((err, c) => {

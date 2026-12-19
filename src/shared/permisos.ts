@@ -21,6 +21,27 @@ export const PERMISOS = {
   ver_reportes: ["dueno"],
   respaldar: ["dueno"],
   autorizar_dispositivo: ["dueno"],
+  editar_negocio: ["dueno"],
+  // Inventario
+  ver_inventario: ["dueno", "colaborador"],
+  mover_inventario: ["dueno", "colaborador"],
+  editar_inventario: ["dueno"],
+  // Clientes
+  ver_clientes: ["dueno", "colaborador"],
+  editar_clientes: ["dueno", "colaborador"],
+  // Cobros avanzados
+  registrar_anticipo: ["dueno", "colaborador"],
+  dar_descuento: ["dueno"],
+  // Paquetes
+  vender_paquete: ["dueno", "colaborador"],
+  editar_paquetes: ["dueno"],
+  anular_paquete: ["dueno"],
+  // Gastos
+  registrar_gasto: ["dueno", "colaborador"],
+  anular_gasto: ["dueno"],
+  ver_ganancia: ["dueno"],
+  // Citas
+  gestionar_citas: ["dueno", "colaborador"],
 } as const satisfies Record<string, readonly Rol[]>;
 
 export type Permiso = keyof typeof PERMISOS;

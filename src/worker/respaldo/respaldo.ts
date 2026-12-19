@@ -1,5 +1,9 @@
 import { and, asc, desc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
-import { cierres, lavadoItems, lavados, precios, respaldos, servicios, tiposVehiculo, usuarios } from "../../db/schema";
+import {
+  cierres, citas, clientes, clientesPlacas, gastos, inventarioItems, inventarioMovimientos, lavadoItems, lavados,
+  paquetesVendidos, precios, respaldos, servicios, tiposVehiculo, usuarios,
+} from "../../db/schema";
+import { deMilesimas, NOMBRE_ESTADO_HERRAMIENTA } from "../../shared/inventario";
 import { NOMBRE_ESTADO, NOMBRE_METODO } from "../../shared/estados";
 import { fechaHoraGuatemala } from "../../shared/fechas";
 import type { Db } from "../db";
@@ -18,12 +22,13 @@ const ENCABEZADOS = {
   lavados: [
     "ID", "Día", "Hora registro", "Placa", "Tipo de vehículo", "Lavador", "Registró", "Estado", "Total (Q)",
     "Método de pago", "Recibido (Q)", "Vuelto (Q)", "Día cobro", "Hora entrega", "Anulado", "Motivo anulación",
-    "Anuló", "Notas", "Entrega prometida",
+    "Anuló", "Notas", "Entrega prometida", "Descuento (Q)", "Tipo de descuento", "Motivo descuento",
+    "Anticipo (Q)", "Método anticipo", "Día anticipo", "ID cliente",
   ],
   detalle: ["ID item", "ID lavado", "Día", "Placa", "Servicio", "Lavado o extra", "Precio (Q)"],
   cierres: [
     "Día", "Lavados", "Total (Q)", "Efectivo (Q)", "Tarjeta (Q)", "Transferencia (Q)", "Efectivo contado (Q)",
-    "Diferencia (Q)", "Por lavador", "Notas", "Cerró", "Hora cierre",
+    "Diferencia (Q)", "Por lavador", "Notas", "Cerró", "Hora cierre", "Gastos (Q)", "Gastos en efectivo (Q)", "Descuentos (Q)",
   ],
 };
 
@@ -123,6 +128,8 @@ export async function respaldar(env: Env, db: Db, origen: "cron" | "manual", usu
         nombre(l.registradoPor), NOMBRE_ESTADO[l.estado], q(l.totalCentavos), l.metodoPago ? NOMBRE_METODO[l.metodoPago] : "",
         q(l.montoRecibidoCentavos), q(l.vueltoCentavos), l.diaCobro ?? "", l.entregadoEn ? fechaHoraGuatemala(l.entregadoEn) : "",
         l.anulado ? "SÍ" : "NO", l.anuladoMotivo ?? "", nombre(l.anuladoPor), l.notas ?? "", l.entregaPrometida ?? "",
+        q(l.descuentoCentavos || null), l.descuentoTipo ?? "", l.descuentoMotivo ?? "", q(l.anticipoCentavos || null),
+        l.anticipoMetodo ? NOMBRE_METODO[l.anticipoMetodo] : "", l.anticipoDia ?? "", l.clienteId ?? "",
       ]),
     );
     const porId = new Map(filasLavados.map((l) => [l.id, l]));
@@ -140,9 +147,13 @@ export async function respaldar(env: Env, db: Db, origen: "cron" | "manual", usu
         (JSON.parse(ci.porLavadorJson) as { nombre: string; numLavados: number; totalCentavos: number }[])
           .map((x) => `${x.nombre}: ${x.numLavados} (Q ${(x.totalCentavos / 100).toFixed(2)})`)
           .join(" · "),
-        ci.notas ?? "", nombre(ci.cerradoPor), fechaHoraGuatemala(ci.creadoEn),
+        ci.notas ?? "", nombre(ci.cerradoPor), fechaHoraGuatemala(ci.creadoEn), q(ci.gastosCentavos), q(ci.gastosEfectivoCentavos),
+        q(ci.descuentosCentavos),
       ]),
     );
+
+    // 2b. Datos de los módulos (solo se crea la pestaña cuando hay algo que respaldar)
+    const extras = await respaldarModulos(hoja, db, existentes, nombre);
 
     // 3. Catálogo: se reescribe completo
     const tipos = await db.select().from(tiposVehiculo).orderBy(asc(tiposVehiculo.orden));
@@ -178,12 +189,13 @@ export async function respaldar(env: Env, db: Db, origen: "cron" | "manual", usu
         .where(and(inArray(cierres.id, filasCierres.map((c) => c.id)), lte(cierres.creadoEn, inicio)));
     }
 
+    await extras.marcar(inicio);
     const faltanMas = filasLavados.length === MAX_LAVADOS_POR_RESPALDO;
     resultado = {
       ok: true,
       mensaje:
-        filasLavados.length || filasCierres.length
-          ? `Respaldo correcto: ${cuenta(filasLavados.length, "lavado", "lavados")}, ${cuenta(items.length, "detalle", "detalles")}, ${cuenta(filasCierres.length, "cierre", "cierres")}${faltanMas ? ". Quedan más: vuelve a respaldar" : ""}`
+        filasLavados.length || filasCierres.length || extras.filas
+          ? `Respaldo correcto: ${cuenta(filasLavados.length, "lavado", "lavados")}, ${cuenta(items.length, "detalle", "detalles")}, ${cuenta(filasCierres.length, "cierre", "cierres")}${extras.filas ? `, ${cuenta(extras.filas, "fila más", "filas más")} de los módulos` : ""}${faltanMas ? ". Quedan más: vuelve a respaldar" : ""}`
           : "Respaldo correcto: no había cambios nuevos (catálogo actualizado)",
       lavados: filasLavados.length,
       items: items.length,
@@ -224,5 +236,108 @@ export async function ultimoRespaldo(db: Db) {
     lavados: ultimo.lavados,
     ultimoOkFecha: ultimoOk?.terminadoEn?.getTime() ?? null,
     pendientes,
+  };
+}
+
+
+/**
+ * Inventario, clientes, gastos, paquetes vendidos y citas: igual que los lavados,
+ * solo se manda lo que cambió y nunca se borra nada de la hoja.
+ */
+async function respaldarModulos(hoja: ClienteSheets, db: Db, existentes: string[], nombre: (id: number | null) => string) {
+  const metodo = (m: string | null) => (m ? NOMBRE_METODO[m as keyof typeof NOMBRE_METODO] : "");
+  const placasPorCliente = new Map<number, string[]>();
+  for (const p of await db.select().from(clientesPlacas)) {
+    placasPorCliente.set(p.clienteId, [...(placasPorCliente.get(p.clienteId) ?? []), p.placa]);
+  }
+  const nombreItem = new Map((await db.select({ id: inventarioItems.id, nombre: inventarioItems.nombre }).from(inventarioItems)).map((i) => [i.id, i.nombre]));
+  const nombreCliente = new Map((await db.select({ id: clientes.id, nombre: clientes.nombre }).from(clientes)).map((x) => [x.id, x.nombre]));
+
+  const tablas = [
+    {
+      pestana: "Inventario",
+      tabla: inventarioItems,
+      encabezados: ["ID", "Tipo", "Nombre", "Categoría", "Cantidad", "Unidad", "Mínimo", "Costo (Q)", "Estado", "Ubicación", "Fecha compra", "Notas", "Activo"],
+      fila: (i: typeof inventarioItems.$inferSelect) => [
+        i.id, i.tipo === "producto" ? "Producto" : "Herramienta", i.nombre, i.categoria ?? "", deMilesimas(i.cantidadMilesimas), i.unidad,
+        i.minimoMilesimas === null ? "" : deMilesimas(i.minimoMilesimas), q(i.costoCentavos), i.estado ? NOMBRE_ESTADO_HERRAMIENTA[i.estado] : "",
+        i.ubicacion ?? "", i.fechaCompra ?? "", i.notas ?? "", i.activo ? "SÍ" : "NO",
+      ],
+    },
+    {
+      pestana: "Movimientos inventario",
+      tabla: inventarioMovimientos,
+      encabezados: ["ID", "Día", "Hora", "ID artículo", "Artículo", "Tipo", "Cambio", "Quedan", "Costo (Q)", "Nota", "Quién"],
+      fila: (m: typeof inventarioMovimientos.$inferSelect) => [
+        m.id, m.dia, fechaHoraGuatemala(m.creadoEn), m.itemId, nombreItem.get(m.itemId) ?? "", m.tipo, deMilesimas(m.cambioMilesimas),
+        deMilesimas(m.quedanMilesimas), q(m.costoCentavos), m.nota ?? "", nombre(m.usuarioId),
+      ],
+    },
+    {
+      pestana: "Clientes",
+      tabla: clientes,
+      encabezados: ["ID", "Nombre", "Teléfono", "Placas", "Notas", "Activo", "Creado"],
+      fila: (x: typeof clientes.$inferSelect) => [
+        x.id, x.nombre, x.telefono ?? "", (placasPorCliente.get(x.id) ?? []).join(", "), x.notas ?? "", x.activo ? "SÍ" : "NO", fechaHoraGuatemala(x.creadoEn),
+      ],
+    },
+    {
+      pestana: "Gastos",
+      tabla: gastos,
+      encabezados: ["ID", "Día", "Categoría", "Descripción", "Monto (Q)", "Método", "Registró", "Anulado", "Motivo anulación", "Hora"],
+      fila: (g: typeof gastos.$inferSelect) => [
+        g.id, g.dia, g.categoria, g.descripcion, q(g.montoCentavos), metodo(g.metodoPago), nombre(g.usuarioId), g.anulado ? "SÍ" : "NO",
+        g.anuladoMotivo ?? "", fechaHoraGuatemala(g.creadoEn),
+      ],
+    },
+    {
+      pestana: "Paquetes vendidos",
+      tabla: paquetesVendidos,
+      encabezados: ["ID", "Día", "Cliente", "Paquete", "Usos", "Quedan", "Precio (Q)", "Método", "Vence", "Vendió", "Anulado", "Motivo anulación"],
+      fila: (p: typeof paquetesVendidos.$inferSelect) => [
+        p.id, p.dia, nombreCliente.get(p.clienteId) ?? p.clienteId, p.nombre, p.usosTotal, p.usosRestantes, q(p.precioCentavos), metodo(p.metodoPago),
+        p.venceDia, nombre(p.vendidoPor), p.anulado ? "SÍ" : "NO", p.anuladoMotivo ?? "",
+      ],
+    },
+    {
+      pestana: "Citas",
+      tabla: citas,
+      encabezados: ["ID", "Día", "Hora", "Nombre", "Teléfono", "Placa", "Servicio", "Notas", "Estado", "ID lavado", "Registró"],
+      fila: (x: typeof citas.$inferSelect) => [
+        x.id, x.dia, x.hora, x.nombre, x.telefono ?? "", x.placa ?? "", x.servicio ?? "", x.notas ?? "", x.estado, x.lavadoId ?? "", nombre(x.creadoPor),
+      ],
+    },
+  ] as const;
+
+  const porMarcar: { tabla: (typeof tablas)[number]["tabla"]; ids: number[] }[] = [];
+  let total = 0;
+  for (const t of tablas) {
+    const tabla = t.tabla as typeof inventarioItems; // todas tienen id, actualizado_en y respaldado_en
+    const pendientes = await db
+      .select()
+      .from(tabla)
+      .where(or(isNull(tabla.respaldadoEn), gt(tabla.actualizadoEn, tabla.respaldadoEn)))
+      .orderBy(asc(tabla.id))
+      .limit(2000);
+    if (!pendientes.length) continue;
+    if (!existentes.includes(t.pestana)) await hoja.crearPestanas([t.pestana]);
+    await hoja.escribirVarios([{ range: rango(t.pestana, "A1"), values: [t.encabezados as unknown as unknown[]] }]);
+    await upsertPorLlave(hoja, t.pestana, pendientes.map((x) => (t.fila as (y: unknown) => unknown[])(x)));
+    porMarcar.push({ tabla: t.tabla, ids: pendientes.map((x) => x.id) });
+    total += pendientes.length;
+  }
+  return {
+    filas: total,
+    async marcar(inicio: Date) {
+      for (const m of porMarcar) {
+        const tabla = m.tabla as typeof inventarioItems;
+        for (let i = 0; i < m.ids.length; i += 90) {
+          await db
+            .update(tabla)
+            .set({ respaldadoEn: inicio })
+            .where(and(inArray(tabla.id, m.ids.slice(i, i + 90)), lte(tabla.actualizadoEn, inicio)));
+        }
+      }
+    },
   };
 }

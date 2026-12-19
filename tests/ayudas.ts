@@ -8,7 +8,6 @@ import { hashSecreto } from "../src/shared/contrasena";
 import type { Env } from "../src/worker/env";
 
 const CARPETA_MIGRACIONES = join(import.meta.dirname, "..", "drizzle");
-const TABLAS = ["lavado_items", "lavados", "cierres", "auditoria", "respaldos", "precios", "servicios", "tipos_vehiculo", "usuarios"];
 
 let mf: Miniflare | null = null;
 afterAll(async () => {
@@ -27,7 +26,20 @@ async function baseNueva(): Promise<D1Database> {
     }),
   );
   const DB = (await mf.getD1Database("DB")) as unknown as D1Database;
-  for (const t of TABLAS) await DB.prepare(`DROP TABLE IF EXISTS ${t}`).run();
+  // Borra todas las tablas (en varias vueltas por las llaves foráneas)
+  for (let vuelta = 0; vuelta < 5; vuelta++) {
+    const { results } = await DB.prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'",
+    ).all<{ name: string }>();
+    if (!results.length) break;
+    for (const { name } of results) {
+      try {
+        await DB.prepare(`DROP TABLE IF EXISTS "${name}"`).run();
+      } catch {
+        // la borra en la siguiente vuelta
+      }
+    }
+  }
   for (const archivo of readdirSync(CARPETA_MIGRACIONES).filter((f) => f.endsWith(".sql")).sort()) {
     const sentencias = readFileSync(join(CARPETA_MIGRACIONES, archivo), "utf8")
       .split("--> statement-breakpoint")
