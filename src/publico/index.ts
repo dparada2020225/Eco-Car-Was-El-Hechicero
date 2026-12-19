@@ -11,7 +11,10 @@ export interface EnvPublico {
   ASSETS: Fetcher;
 }
 
+// La página se arma en cada visita (son pocas lecturas a la base), para que prender o apagar
+// el módulo o cambiar un ajuste se vea al instante. robots.txt y sitemap sí se guardan un rato.
 const CACHE_SEGUNDOS = 300;
+const SIN_CACHE = "no-cache";
 
 async function moduloPrendido(db: D1Database, clave: string) {
   const fila = await db.prepare("select activo from modulos where clave = ?").bind(clave).first<{ activo: number }>();
@@ -20,7 +23,7 @@ async function moduloPrendido(db: D1Database, clave: string) {
 
 export async function armarRespuesta(url: URL, env: EnvPublico): Promise<Response> {
   const origen = url.origin;
-  const encabezados = { "content-type": "text/html; charset=utf-8", "cache-control": `public, max-age=${CACHE_SEGUNDOS}` };
+  const encabezados = { "content-type": "text/html; charset=utf-8", "cache-control": SIN_CACHE };
   const [prendida, conCitas, filasAjustes] = await Promise.all([
     moduloPrendido(env.DB, "pagina_publica"),
     moduloPrendido(env.DB, "citas"),
@@ -63,17 +66,9 @@ export async function armarRespuesta(url: URL, env: EnvPublico): Promise<Respons
 }
 
 export default {
-  async fetch(req: Request, env: EnvPublico, ctx: ExecutionContext): Promise<Response> {
-    const url = new URL(req.url);
+  async fetch(req: Request, env: EnvPublico): Promise<Response> {
     if (req.method !== "GET" && req.method !== "HEAD") return new Response("Método no permitido", { status: 405 });
     // Archivos (logo, íconos, letra) los sirve Cloudflare antes de llegar aquí.
-    // Caché de 5 minutos para no leer la base en cada visita.
-    const cache = caches.default;
-    const llave = new Request(`${url.origin}${url.pathname}`, { method: "GET" });
-    const guardada = await cache.match(llave);
-    if (guardada) return guardada;
-    const r = await armarRespuesta(url, env);
-    if (r.status === 200) ctx.waitUntil(cache.put(llave, r.clone()));
-    return r;
+    return armarRespuesta(new URL(req.url), env);
   },
 } satisfies ExportedHandler<EnvPublico>;

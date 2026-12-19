@@ -312,7 +312,7 @@ La app sigue en su link de siempre, con `noindex` en todo (`<meta>`, `public/_he
 - Precios solo si se prende **Mostrar precios** en ese mismo lugar (apagado de fábrica porque los precios del catálogo son de ejemplo). Se muestra «Desde Q…».
 - Con el módulo Citas prendido el botón dice «Reservar por WhatsApp».
 - Con el módulo **Página pública** apagado muestra «Muy pronto» con `noindex`.
-- Tiene `robots.txt`, `sitemap.xml` y datos estructurados de negocio local (`AutoWash`). Guarda la página 5 minutos en caché para no leer la base en cada visita.
+- Tiene `robots.txt`, `sitemap.xml` y datos estructurados de negocio local (`AutoWash`). La página se arma en cada visita (pocas lecturas a la base), así que prender o apagar el módulo o cambiar un ajuste se ve al instante.
 
 Probarla en local: `npm run dev:publico` (http://localhost:8788).
 
