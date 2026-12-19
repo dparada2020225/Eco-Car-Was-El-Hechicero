@@ -22,7 +22,10 @@ Tablet en el car wash, a pleno sol y con manos mojadas: botones de 48 px o más,
 - Cantidades con `cuenta(n, "lavado", "lavados")` de `src/shared/texto.ts`, nunca "lavado(s)".
 - Listas vacías explican qué va ahí y cómo llenarla, no "Nada aquí".
 - Mientras carga una lista se usan bloques `Esqueleto` con su forma, no un spinner en medio.
-- Ventanas (`Modal`) solo para tareas que necesitan atención completa: cobrar y detalle.
+- Ventanas (`Modal`) solo para tareas que necesitan atención completa: cobrar, detalle y formularios de crear o editar.
+- Campos de formulario con `Campo` y la clase `campo` de `componentes/campos.tsx`; encendido/apagado con `Interruptor`.
+- Cada pantalla nueva va en `src/client/navegacion.ts` con su permiso y módulo: así el menú, el «Más» y las rutas la esconden solos cuando el módulo está apagado.
+- Gráficas: barras delgadas de un solo color (primario) con la punta redondeada y el valor al tocar; nada de pasteles ni dos ejes.
 
 ## Movimiento
 

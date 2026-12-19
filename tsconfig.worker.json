@@ -10,5 +10,5 @@
     "lib": ["ES2022"],
     "types": ["@cloudflare/workers-types"]
   },
-  "include": ["src/worker", "src/db", "src/shared"]
+  "include": ["src/worker", "src/db", "src/shared", "src/publico"]
 }

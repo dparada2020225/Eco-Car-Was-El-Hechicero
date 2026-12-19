@@ -10,7 +10,7 @@ import { formatoQ } from "../../shared/dinero";
 import { diaLargo, diaRelativo, tiempoTranscurrido } from "../../shared/fechas";
 import { ESTADOS, NOMBRE_ESTADO, NOMBRE_METODO, siguienteEstado, type EstadoLavado } from "../../shared/estados";
 import { Esqueleto, MensajeError } from "../componentes/ui";
-import { IconoAviso, IconoCalendario, IconoMas, IconoOpciones, IconoPersona, IconoReloj } from "../componentes/Iconos";
+import { IconoAviso, IconoCalendario, IconoMas, IconoOpciones, IconoPersona, IconoReloj, IconoSiguiente } from "../componentes/Iconos";
 import { Cobrar } from "../componentes/Cobrar";
 import { DetalleLavado } from "../componentes/DetalleLavado";
 
@@ -210,7 +210,9 @@ function AvisosDelDia({ hoy }: { hoy: string }) {
           <span className="font-black tabular-nums">{horaBonita(c.hora)}</span>
           <span className="font-bold">{c.nombre}</span>
           {c.servicio && <span className="text-stone-600">· {c.servicio}</span>}
-          <span className="text-sm font-extrabold text-primario-700">Llegó →</span>
+          <span className="flex items-center text-sm font-extrabold text-primario-700">
+            Llegó <IconoSiguiente tam={16} />
+          </span>
         </button>
       ))}
       {bajos.length > 0 && (

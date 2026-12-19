@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Esqueleto } from "./ui";
 
 export const campo =
   "min-h-12 w-full rounded-2xl border-2 border-stone-300 bg-white px-4 text-lg focus:border-primario-500 focus:outline-none";
@@ -60,4 +61,15 @@ export function Interruptor({
 /** Mensaje cuando una lista está vacía. */
 export function Vacio({ children }: { children: ReactNode }) {
   return <p className="rounded-3xl bg-white p-6 text-center text-lg text-stone-500 ring-2 ring-stone-200">{children}</p>;
+}
+
+/** Bloques grises con la forma de una lista mientras carga. */
+export function ListaCargando() {
+  return (
+    <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3" aria-label="Cargando">
+      <Esqueleto className="h-24" />
+      <Esqueleto className="h-24" />
+      <Esqueleto className="h-24 opacity-60 max-sm:hidden" />
+    </div>
+  );
 }

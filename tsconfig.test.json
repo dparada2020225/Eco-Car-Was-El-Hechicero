@@ -11,5 +11,5 @@
     "types": ["@cloudflare/workers-types", "node"],
     "noImplicitAny": false
   },
-  "include": ["tests", "src/worker", "src/db", "src/shared"]
+  "include": ["tests", "src/worker", "src/db", "src/shared", "src/publico"]
 }

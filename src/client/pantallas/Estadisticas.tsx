@@ -32,7 +32,8 @@ function Cambio({ actual, anterior, alReves }: { actual: number; anterior: numbe
   const bueno = alReves ? pct <= 0 : pct >= 0;
   return (
     <span className={`text-sm font-bold ${pct === 0 ? "text-stone-500" : bueno ? "text-primario-700" : "text-red-600"}`}>
-      {pct > 0 ? "▲" : pct < 0 ? "▼" : ""} {Math.abs(pct)} % vs. antes
+      {pct > 0 ? "+" : pct < 0 ? "−" : ""}
+      {Math.abs(pct)} % que antes
     </span>
   );
 }

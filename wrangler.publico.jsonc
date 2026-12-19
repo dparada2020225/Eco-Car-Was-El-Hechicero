@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Página pública del negocio (la que se indexa en Google). Worker aparte de la app:
+  // no tiene la API ni ningún enlace a la app interna.
+  // Desplegar: npx wrangler deploy -c wrangler.publico.jsonc
+  "name": "eco-car-wash-el-hechicero",
+  "main": "src/publico/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+
+  // Logo, íconos y la letra. No hay index.html: "/" lo arma el Worker.
+  "assets": { "directory": "./publico-estatico" },
+
+  // La misma base de la app (solo se lee)
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "car-wash",
+      "database_id": "81c21cbf-c0fc-402b-a34c-2d9ecfc8ac58"
+    }
+  ]
+}

@@ -89,8 +89,10 @@ export function Marco({ children }: { children: ReactNode }) {
   const secciones = useSecciones();
   const [menu, setMenu] = useState(false);
 
-  // En tablet caben 4 en la barra (5 en PC grande); en el teléfono, 3 + "Más"
+  // Barra de arriba: en tablet vertical caben 3 + "Más"; en pantallas anchas, 4 (o 5 si no hay más).
+  // En el teléfono, abajo: 3 + "Más".
   const barra = secciones.length <= 5 ? secciones : secciones.slice(0, 4);
+  const masEnTablet = secciones.length > 3;
   const abajo = secciones.length <= 4 ? secciones : secciones.slice(0, 3);
   const enMas = (lista: Seccion[]) => secciones.some((s) => !lista.includes(s) && (s.ruta === "/" ? ubicacion.pathname === "/" : ubicacion.pathname.startsWith(s.ruta)));
 
@@ -109,16 +111,23 @@ export function Marco({ children }: { children: ReactNode }) {
           <div className="truncate text-xs font-semibold text-secundario-200">Eco Car Wash</div>
         </div>
         <nav className="hidden flex-1 gap-1 md:flex">
-          {barra.map((s) => (
-            <NavLink key={s.ruta} to={s.ruta} end={s.ruta === "/"} className={enlace}>
+          {barra.map((s, i) => (
+            <NavLink
+              key={s.ruta}
+              to={s.ruta}
+              end={s.ruta === "/"}
+              className={(e) => `${enlace(e)} ${i >= 3 && masEnTablet ? "max-lg:hidden" : ""}`}
+            >
               {s.nombre}
             </NavLink>
           ))}
-          {barra.length < secciones.length && (
+          {masEnTablet && (
             <button
               type="button"
               onClick={() => setMenu(true)}
               className={`presionable flex min-h-12 items-center gap-2 rounded-2xl px-4 text-lg font-bold ${
+                barra.length === secciones.length ? "lg:hidden" : ""
+              } ${
                 enMas(barra) ? "bg-white text-secundario-800" : "text-secundario-50 hover:bg-secundario-700"
               }`}
             >

@@ -9,7 +9,7 @@ import { METODOS, NOMBRE_METODO } from "../../shared/estados";
 import type { MetodoPago } from "../../shared/cierre";
 import { deMilesimas, formatoCantidad, NOMBRE_ESTADO_HERRAMIENTA, UNIDADES } from "../../shared/inventario";
 import { Boton, Cargando, Etiqueta, MensajeError, Modal, Opcion } from "../componentes/ui";
-import { Campo, campo, Encabezado, Vacio } from "../componentes/campos";
+import { Campo, campo, Encabezado, ListaCargando, Vacio } from "../componentes/campos";
 import { IconoAviso, IconoEditar, IconoMas } from "../componentes/Iconos";
 
 type Tipo = ItemInventario["tipo"];
@@ -56,9 +56,9 @@ export function Inventario() {
         )}
       </Encabezado>
       <div className="flex flex-wrap items-center gap-2">
-        <Opcion activa={tipo === "producto"} onClick={() => setTipo("producto")}>
+        <Opcion activa={tipo === "producto"} onClick={() => setTipo("producto")} className="flex-row gap-2">
           Productos
-          {bajos > 0 && <span className="ml-2 rounded-full bg-red-600 px-2 text-sm text-white">{bajos}</span>}
+          {bajos > 0 && <span className="rounded-full bg-red-600 px-2 text-sm text-white">{bajos}</span>}
         </Opcion>
         <Opcion activa={tipo === "herramienta"} onClick={() => setTipo("herramienta")}>
           Herramientas
@@ -73,7 +73,7 @@ export function Inventario() {
         />
       </div>
 
-      {datos.isLoading && <Cargando />}
+      {datos.isLoading && <ListaCargando />}
       <MensajeError error={datos.error} />
       {datos.data && lista.length === 0 && (
         <Vacio>

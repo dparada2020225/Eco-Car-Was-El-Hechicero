@@ -2,7 +2,7 @@
 
 App web interna para reemplazar el cuaderno del car wash. La usan el dueño y sus colaboradores en una tablet horizontal del local: registrar lavados, moverlos por el tablero (En espera → Lavando → Listo → Entregado), cobrar con vuelto, hacer el cierre del día y respaldar todo en Google Sheets.
 
-Solo uso interno: no hay agenda, clientes ni parte pública.
+Todo va por **módulos** que el súper admin prende o apaga desde su panel (sección 10). La página pública del negocio es un sitio aparte (sección 11): desde ahí no hay ninguna forma de llegar a la app.
 
 - **Interfaz:** React 19 + Vite + TypeScript + Tailwind 4 + TanStack Query + React Router
 - **Servidor:** Hono en Cloudflare Workers (el mismo Worker sirve la interfaz y `/api/*`)
@@ -12,7 +12,9 @@ Solo uso interno: no hay agenda, clientes ni parte pública.
 
 ```
 src/client   interfaz (pantallas, componentes, estilos)
-src/worker   API Hono, acceso/roles, respaldo a Google Sheets, cron
+src/worker   API Hono, acceso/roles, módulos, respaldo a Google Sheets, cron
+src/publico  Worker aparte de la página pública (HTML del servidor, solo lee la base)
+publico-estatico  logo, íconos y letra de la página pública
 src/db       esquema de Drizzle
 src/shared   reglas compartidas: dinero, fechas, placa, permisos, PIN, cierre
 scripts      crear dueño, generar íconos
@@ -175,7 +177,7 @@ El Worker firma un JWT RS256 con WebCrypto (sin librerías de Node), lo cambia p
 2. Copia su ID: es lo que va entre `/d/` y `/edit` en el enlace → `SHEETS_RESPALDO_ID`.
 3. **Compartir →** pega el `client_email` de la cuenta de servicio → rol **Editor** → quita “Notificar” → Compartir.
 
-No hace falta crear pestañas: el primer respaldo crea **Lavados**, **Detalle**, **Cierres** y **Catálogo** con sus encabezados.
+No hace falta crear pestañas: el primer respaldo crea **Lavados**, **Detalle**, **Cierres** y **Catálogo** con sus encabezados. Las de los módulos (**Inventario**, **Movimientos inventario**, **Clientes**, **Gastos**, **Paquetes vendidos**, **Citas**) se crean solas la primera vez que tienen algo que guardar.
 
 ### Qué hace cada respaldo
 
@@ -269,3 +271,56 @@ Las pruebas de la API corren las rutas reales con las migraciones de `/drizzle` 
 - Trabajos de varios días (detallados): al registrar se elige **¿Para cuándo?** (hoy, mañana, pasado mañana u otra fecha, hasta 60 días) y se puede cambiar desde el detalle. El tablero muestra todo lo pendiente de cualquier día, ordenado por fecha de entrega: "Entrega el Lun 21 dic" en azul, "Se entrega hoy" en ámbar y "Atrasado" en rojo. La fecha también va al respaldo (columna *Entrega prometida*).
 - Más detalle de las decisiones en [`docs/arquitectura.md`](docs/arquitectura.md).
 - Esta versión une las dos que se hicieron al inicio (la de la carpeta `car-wash` y la que estaba en este repo); qué se tomó de cada una está en `docs/arquitectura.md`.
+
+---
+
+## 10. Módulos y panel de súper admin
+
+Cada parte de la app es un módulo. **Ajustes no lo es**: siempre está. Solo el súper admin entra a **Más → Súper admin** y prende o apaga módulos; nadie más ve esa pantalla.
+
+| Módulo | Qué hace | Necesita |
+|---|---|---|
+| Cobros | Cobrar al entregar: método, vuelto. Apagado, «Listo» se entrega sin cobrar | |
+| Historial | Buscar lavados anteriores | |
+| Cierre de caja | Cuadre del efectivo y reporte de 14 días | Cobros |
+| Respaldo | Copia a Google Sheets (cron y manual) | |
+| Clientes y fidelidad | Ficha del cliente con sus placas; promo «cada N lavados, 1 gratis» | |
+| Aviso por WhatsApp | Botón «Avisar» en los carros listos con el mensaje ya escrito | |
+| Cobros avanzados | Anticipos, descuentos y cortesías (estos dos solo el dueño, con motivo) | Cobros |
+| Paquetes | Vender lavados por adelantado y usarlos al cobrar | Cobros, Clientes |
+| Citas | Agenda para detallados; «Llegó» abre el lavado ya lleno | |
+| Inventario | Productos y herramientas: entradas, usos, conteos y aviso de «se está acabando» | |
+| Gastos | Gastos del negocio y ganancia (la ganancia solo la ve el dueño) | |
+| Estadísticas | Ingresos, horas y días con más trabajo, lo más vendido | Cobros |
+| Página pública | Prende el sitio público (sección 11) | |
+
+- Los módulos nuevos empiezan **apagados**. Apagar uno esconde sus pantallas y la API responde 403, pero **no se borra nada**.
+- El cierre cuenta todo el dinero del día aunque un módulo esté apagado: cobros (lo que faltaba después de descuento y anticipo), anticipos recibidos ese día, paquetes vendidos ese día y gastos. **Efectivo esperado = efectivo que entró − gastos pagados en efectivo.**
+- Para que alguien sea súper admin se cambia directo en la base (a propósito no hay botón):
+  ```sql
+  UPDATE usuarios SET superadmin = 1 WHERE id = 1;
+  ```
+
+---
+
+## 11. Página pública (Worker aparte)
+
+La app sigue en su link de siempre, con `noindex` en todo (`<meta>`, `public/_headers` y la API). Lo que Google indexa es **otro Worker**, `eco-car-wash-el-hechicero` (`wrangler.publico.jsonc`, código en `src/publico`):
+
+- HTML hecho en el servidor, sin JavaScript, **sin ningún enlace a la app** (hay una prueba que lo revisa).
+- Lee la misma base D1, solo lectura: nombre, descripción, horario, dirección, mapa, WhatsApp y redes (se editan en **Ajustes → Negocio y página**).
+- Precios solo si se prende **Mostrar precios** en ese mismo lugar (apagado de fábrica porque los precios del catálogo son de ejemplo). Se muestra «Desde Q…».
+- Con el módulo Citas prendido el botón dice «Reservar por WhatsApp».
+- Con el módulo **Página pública** apagado muestra «Muy pronto» con `noindex`.
+- Tiene `robots.txt`, `sitemap.xml` y datos estructurados de negocio local (`AutoWash`). Guarda la página 5 minutos en caché para no leer la base en cada visita.
+
+Probarla en local: `npm run dev:publico` (http://localhost:8788).
+
+Publicarla con Workers Builds, igual que la app pero como **otro** Worker del mismo repo:
+
+- **Project name:** `eco-car-wash-el-hechicero`
+- **Build command:** *(vacío)*
+- **Deploy command:** `npx wrangler deploy -c wrangler.publico.jsonc`
+- **Build watch paths** (opcional): `src/publico/*`, `src/shared/*`, `publico-estatico/*`, `wrangler.publico.jsonc`
+
+O a mano: `npm run deploy:publico`. Queda en `https://eco-car-wash-el-hechicero.<tu-subdominio>.workers.dev`; con un dominio propio se conecta en **Settings → Domains & Routes** del Worker.

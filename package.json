@@ -12,6 +12,8 @@
     "build": "tsc -b && vite build",
     "build:demo": "vite build --mode demo && node scripts/demo-404.mjs",
     "preview": "npm run build && wrangler dev --port 8787",
+    "dev:publico": "wrangler dev -c wrangler.publico.jsonc --port 8788",
+    "deploy:publico": "wrangler deploy -c wrangler.publico.jsonc",
     "deploy": "wrangler d1 migrations apply car-wash --remote && wrangler deploy",
     "test": "vitest run",
     "test:watch": "vitest",

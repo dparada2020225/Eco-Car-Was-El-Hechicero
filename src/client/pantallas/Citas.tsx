@@ -7,8 +7,8 @@ import { diaGuatemala, diaLargo, diaRelativo, sumarDias } from "../../shared/fec
 import { esPlacaValida, normalizarPlaca } from "../../shared/placa";
 import { numeroWhatsapp } from "../../shared/ajustes";
 import { cuenta } from "../../shared/texto";
-import { Boton, Cargando, MensajeError, Modal, Opcion } from "../componentes/ui";
-import { Campo, campo, Encabezado, Vacio } from "../componentes/campos";
+import { Boton, MensajeError, Modal, Opcion } from "../componentes/ui";
+import { Campo, campo, Encabezado, ListaCargando, Vacio } from "../componentes/campos";
 import { IconoEditar, IconoMas, IconoWhatsapp } from "../componentes/Iconos";
 
 const NOMBRE_ESTADO_CITA: Record<Cita["estado"], string> = {
@@ -55,7 +55,7 @@ export function Citas() {
           Pasadas
         </Opcion>
       </div>
-      {datos.isLoading && <Cargando />}
+      {datos.isLoading && <ListaCargando />}
       <MensajeError error={datos.error} />
       {datos.data && dias.length === 0 && (
         <Vacio>{verPasadas ? "No hubo citas en las últimas dos semanas." : "No hay citas próximas. Los detallados que el cliente aparta van aquí."}</Vacio>

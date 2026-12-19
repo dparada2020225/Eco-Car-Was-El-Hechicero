@@ -8,8 +8,8 @@ import { diaCorto, diaGuatemala, sumarDias } from "../../shared/fechas";
 import { METODOS, NOMBRE_METODO } from "../../shared/estados";
 import type { MetodoPago } from "../../shared/cierre";
 import { CATEGORIAS_GASTO } from "../../shared/inventario";
-import { Boton, Cargando, Etiqueta, MensajeError, Modal, Opcion } from "../componentes/ui";
-import { Campo, campo, Encabezado, Vacio } from "../componentes/campos";
+import { Boton, Etiqueta, MensajeError, Modal, Opcion } from "../componentes/ui";
+import { Campo, campo, Encabezado, ListaCargando, Vacio } from "../componentes/campos";
 import { IconoMas } from "../componentes/Iconos";
 
 interface VistaGastos {
@@ -63,7 +63,7 @@ export function Gastos() {
           </Opcion>
         ))}
       </div>
-      {datos.isLoading && <Cargando />}
+      {datos.isLoading && <ListaCargando />}
       <MensajeError error={datos.error} />
 
       {d && (

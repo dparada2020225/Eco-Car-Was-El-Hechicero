@@ -11,8 +11,8 @@ import { normalizarPlaca, esPlacaValida } from "../../shared/placa";
 import { numeroWhatsapp } from "../../shared/ajustes";
 import { cuenta } from "../../shared/texto";
 import { Boton, Cargando, Etiqueta, MensajeError, Modal, Opcion } from "../componentes/ui";
-import { Campo, campo, Encabezado, Vacio } from "../componentes/campos";
-import { IconoEditar, IconoMas, IconoWhatsapp } from "../componentes/Iconos";
+import { Campo, campo, Encabezado, ListaCargando, Vacio } from "../componentes/campos";
+import { IconoEditar, IconoMas, IconoWhatsapp, IconoX } from "../componentes/Iconos";
 
 interface DetalleCliente {
   cliente: Cliente;
@@ -59,7 +59,7 @@ export function Clientes() {
         aria-label="Buscar clientes"
         className={campo}
       />
-      {datos.isLoading && <Cargando />}
+      {datos.isLoading && <ListaCargando />}
       <MensajeError error={datos.error} />
       {datos.data && datos.data.clientes.length === 0 && (
         <Vacio>{q ? "Nadie con ese nombre, teléfono o placa." : "Todavía no hay clientes. Se agregan aquí o al registrar un lavado."}</Vacio>
@@ -310,7 +310,7 @@ export function FormCliente({
                 className="presionable min-h-12 rounded-2xl bg-stone-100 px-3 font-mono text-lg font-bold ring-2 ring-stone-200"
                 aria-label={`Quitar placa ${p}`}
               >
-                {p} ✕
+                {p} <IconoX tam={18} className="ml-1 inline-block -translate-y-px" />
               </button>
             ))}
             <input
@@ -387,7 +387,7 @@ function VenderPaquete({ cliente: c, alCerrar }: { cliente: Cliente; alCerrar: (
         <div className="space-y-4">
           {lista.isLoading && <Cargando />}
           {lista.data && activos.length === 0 && (
-            <Vacio>No hay paquetes creados. El dueño los crea en Ajustes → Paquetes.</Vacio>
+            <Vacio>No hay paquetes creados. El dueño los crea en Ajustes, en «Paquetes».</Vacio>
           )}
           <div className="grid gap-2 sm:grid-cols-2">
             {activos.map((p) => (
