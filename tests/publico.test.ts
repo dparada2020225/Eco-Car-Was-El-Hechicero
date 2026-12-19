@@ -50,6 +50,6 @@ describe("página pública", () => {
 
     expect((await pedir(t.env, "/robots.txt")).texto).toContain("Sitemap: https://hechicero.ejemplo/sitemap.xml");
     expect((await pedir(t.env, "/sitemap.xml")).texto).toContain("<loc>https://hechicero.ejemplo/</loc>");
-    expect((await pedir(t.env, "/entrar")).status).toBe(301);
+    expect((await pedir(t.env, "/entrar")).status).toBe(404);
   });
 });

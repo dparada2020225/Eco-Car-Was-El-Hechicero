@@ -263,6 +263,13 @@ export function paginaProximamente(origen: string, nombre: string) {
 <h1 class="rotulo" style="margin:0 0 .5rem;font-size:2.4rem">${esc(nombre)}</h1><p style="color:var(--suave);margin:0">Muy pronto.</p></main></body></html>`;
 }
 
+/** Dirección que no existe en la página pública. */
+export function paginaNoEncontrada(nombre: string) {
+  return `<!doctype html><html lang="es-GT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Página no encontrada | ${esc(nombre)}</title></head>
+<body style="font-family:system-ui,sans-serif;min-height:100vh;margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;text-align:center;padding:2rem;color:#2b2e33">
+<p style="margin:0;font-size:1.3rem;font-weight:700">Esta página no existe.</p><a href="/" style="color:#3d7095;font-weight:700">Ir a ${esc(nombre)}</a></body></html>`;
+}
+
 const foto = (nombre: string, alt: string, extra = "") =>
   `<img src="/fotos/${nombre}.webp" alt="${esc(alt)}" width="405" height="720" loading="lazy" decoding="async"${extra}>`;
 

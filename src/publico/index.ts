@@ -4,7 +4,7 @@
  * Solo lee (nunca escribe) la misma base D1.
  */
 import { ajustesCompletos } from "../shared/ajustes";
-import { paginaProximamente, paginaPublica, type ServicioPublico } from "./pagina";
+import { paginaNoEncontrada, paginaProximamente, paginaPublica, type ServicioPublico } from "./pagina";
 
 export interface EnvPublico {
   DB: D1Database;
@@ -42,7 +42,12 @@ export async function armarRespuesta(url: URL, env: EnvPublico): Promise<Respons
       { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": `public, max-age=${CACHE_SEGUNDOS}` } },
     );
   }
-  if (url.pathname !== "/") return Response.redirect(`${origen}/`, 301);
+  // Cualquier otra dirección: 404 (no 301, que el navegador guarda para siempre)
+  if (url.pathname !== "/")
+    return new Response(paginaNoEncontrada(ajustes.negocio_nombre), {
+      status: 404,
+      headers: { "content-type": "text/html; charset=utf-8", "cache-control": SIN_CACHE, "x-robots-tag": "noindex" },
+    });
 
   if (!prendida) {
     return new Response(paginaProximamente(origen, ajustes.negocio_nombre), {
