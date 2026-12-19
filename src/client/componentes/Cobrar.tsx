@@ -17,15 +17,12 @@ const ICONO_METODO: Record<MetodoPago, typeof IconoEfectivo> = {
   transferencia: IconoTransferencia,
 };
 
-/** Cómo se ajusta el cobro: normal, premio de la promo, descuento o cortesía. */
-type Ajuste = { tipo: "ninguno" } | { tipo: "fidelidad" } | { tipo: "descuento" } | { tipo: "cortesia" };
 
-/** Cobrar al pasar a Entregado: ajustes del cobro, método de pago y, en efectivo, el vuelto. */
+/** Cobrar al pasar a Entregado: cortesía (si aplica), método de pago y, en efectivo, el vuelto. */
 export function Cobrar({ lavado, alCerrar, alCobrar }: { lavado: Lavado; alCerrar: () => void; alCobrar?: (mensaje: string) => void }) {
   const [metodo, setMetodo] = useState<MetodoPago>("efectivo");
   const [texto, setTexto] = useState("");
-  const [ajuste, setAjuste] = useState<Ajuste>({ tipo: "ninguno" });
-  const [textoDescuento, setTextoDescuento] = useState("");
+  const [cortesia, setCortesia] = useState(false);
   const [motivo, setMotivo] = useState("");
   const cliente = useQueryClient();
   const opciones = useQuery({
@@ -37,18 +34,9 @@ export function Cobrar({ lavado, alCerrar, alCobrar }: { lavado: Lavado; alCerra
 
   const anticipo = lavado.anticipoCentavos;
   const pendiente = lavado.totalCentavos - anticipo;
-  const principal = o?.principal?.precioCentavos ?? 0;
-  const descuento =
-    ajuste.tipo === "fidelidad"
-      ? Math.min(principal, pendiente)
-      : ajuste.tipo === "cortesia"
-        ? pendiente
-        : ajuste.tipo === "descuento"
-          ? (aCentavos(textoDescuento) ?? 0)
-          : 0;
+  const descuento = cortesia ? pendiente : 0;
   const aPagar = pendiente - descuento;
-  const necesitaMotivo = ajuste.tipo === "descuento" || ajuste.tipo === "cortesia";
-  const ajusteValido = !necesitaMotivo || (motivo.trim().length >= 3 && descuento > 0 && aPagar >= 0);
+  const ajusteValido = !cortesia || motivo.trim().length >= 3;
 
   const recibido = texto === "" ? aPagar : aCentavos(texto);
   const vuelto = recibido === null || aPagar < 0 ? null : calcularVuelto(aPagar, recibido);
@@ -58,8 +46,7 @@ export function Cobrar({ lavado, alCerrar, alCobrar }: { lavado: Lavado; alCerra
       post<{ vueltoCentavos: number | null }>(`/lavados/${lavado.id}/cobrar`, {
         metodoPago: aPagar > 0 ? metodo : null,
         montoRecibidoCentavos: aPagar > 0 && metodo === "efectivo" ? recibido : null,
-        ...(ajuste.tipo === "fidelidad" && { fidelidad: true }),
-        ...(necesitaMotivo && { descuento: { tipo: ajuste.tipo, centavos: descuento, motivo: motivo.trim() } }),
+        ...(cortesia && { cortesia: { motivo: motivo.trim() } }),
       }),
     onSuccess: (r) => {
       cliente.invalidateQueries({ queryKey: ["tablero"] });
@@ -71,9 +58,8 @@ export function Cobrar({ lavado, alCerrar, alCobrar }: { lavado: Lavado; alCerra
   });
 
   const puedeCobrar = ajusteValido && aPagar >= 0 && (aPagar === 0 || metodo !== "efectivo" || (vuelto?.ok ?? false));
-  const hayAjustes = !!o && (o.puedeDescontar || !!o.fidelidad?.elegible);
-  const elegir = (a: Ajuste) => {
-    setAjuste(a);
+  const elegir = (c: boolean) => {
+    setCortesia(c);
     setTexto("");
   };
 
@@ -100,7 +86,7 @@ export function Cobrar({ lavado, alCerrar, alCobrar }: { lavado: Lavado; alCerra
               {descuento > 0 && (
                 <li className="flex justify-between font-bold text-white">
                   <span>
-                    {ajuste.tipo === "fidelidad" ? "Promo" : ajuste.tipo === "cortesia" ? "Cortesía" : "Descuento"}
+                    Cortesía
                   </span>
                   <span className="tabular">−{formatoQ(descuento)}</span>
                 </li>
@@ -108,59 +94,27 @@ export function Cobrar({ lavado, alCerrar, alCobrar }: { lavado: Lavado; alCerra
             </ul>
           </div>
 
-          {o?.fidelidad && o.fidelidad.cada > 0 && !o.fidelidad.elegible && (
-            <p className="text-base text-stone-600">
-              Promo: lleva {o.fidelidad.lleva} de {o.fidelidad.cada}. Con este lavado lleva {o.fidelidad.lleva + 1}.
-            </p>
-          )}
-
-          {hayAjustes && (
+          {o?.puedeCortesia && pendiente > 0 && (
             <div className="space-y-2">
-              <Etiqueta>¿Algo especial?</Etiqueta>
+              <Etiqueta>¿Cortesía?</Etiqueta>
               <div className="flex flex-wrap gap-2">
-                <Opcion activa={ajuste.tipo === "ninguno"} onClick={() => elegir({ tipo: "ninguno" })}>
+                <Opcion activa={!cortesia} onClick={() => elegir(false)}>
                   Cobro normal
                 </Opcion>
-                {o!.fidelidad?.elegible && (
-                  <Opcion activa={ajuste.tipo === "fidelidad"} onClick={() => elegir({ tipo: "fidelidad" })}>
-                    Gratis por la promo
-                  </Opcion>
-                )}
-                {o!.puedeDescontar && (
-                  <>
-                    <Opcion activa={ajuste.tipo === "descuento"} onClick={() => elegir({ tipo: "descuento" })}>
-                      Descuento
-                    </Opcion>
-                    <Opcion activa={ajuste.tipo === "cortesia"} onClick={() => elegir({ tipo: "cortesia" })}>
-                      Cortesía (gratis)
-                    </Opcion>
-                  </>
-                )}
+                <Opcion activa={cortesia} onClick={() => elegir(true)}>
+                  Cortesía (gratis)
+                </Opcion>
               </div>
-              {ajuste.tipo === "fidelidad" && o?.principal && (
-                <p className="text-base text-stone-600">Cubre el {o.principal.nombre.toLowerCase()}. Los extras se cobran aparte.</p>
-              )}
-              {ajuste.tipo === "descuento" && (
-                <input
-                  className={campo}
-                  inputMode="decimal"
-                  placeholder="Cuánto se descuenta (Q)"
-                  aria-label="Monto del descuento"
-                  value={textoDescuento}
-                  onChange={(e) => setTextoDescuento(e.target.value)}
-                />
-              )}
-              {necesitaMotivo && (
+              {cortesia && (
                 <input
                   className={campo}
                   maxLength={200}
-                  placeholder="Motivo (ej. cliente frecuente, se tardó)"
+                  placeholder="Motivo (ej. se tardó, cliente de confianza)"
                   aria-label="Motivo"
                   value={motivo}
                   onChange={(e) => setMotivo(e.target.value)}
                 />
               )}
-              {aPagar < 0 && <p className="font-bold text-red-600">El descuento es mayor de lo que falta por pagar.</p>}
             </div>
           )}
 

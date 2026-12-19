@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, patch, post } from "../api";
 import { usePuede } from "../sesion";
-import type { Cliente, Fidelidad } from "../tipos";
+import type { Cliente } from "../tipos";
 import { formatoQ } from "../../shared/dinero";
 import { diaCorto } from "../../shared/fechas";
 import { normalizarPlaca, esPlacaValida } from "../../shared/placa";
@@ -24,7 +24,6 @@ interface DetalleCliente {
     descuentoTipo: string | null;
     anulado: boolean;
   }[];
-  fidelidad: Fidelidad | null;
 }
 
 export function Clientes() {
@@ -92,29 +91,6 @@ export function Clientes() {
   );
 }
 
-/** Barra de avance de la promo "cada N lavados, 1 gratis". */
-export function ProgresoFidelidad({ f }: { f: Fidelidad }) {
-  if (f.cada <= 0) return null;
-  if (f.elegible)
-    return (
-      <div className="rounded-2xl bg-primario-50 p-3 font-bold text-primario-800 ring-2 ring-primario-200">
-        ¡Le toca su lavado gratis! Se aplica al cobrar.
-      </div>
-    );
-  const pct = Math.min(100, Math.round((f.lleva / f.cada) * 100));
-  return (
-    <div className="space-y-1">
-      <div className="flex justify-between text-sm font-bold text-stone-600">
-        <span>Promo: {f.lleva} de {f.cada} lavados</span>
-        <span>faltan {f.cada - f.lleva}</span>
-      </div>
-      <div className="h-3 overflow-hidden rounded-full bg-stone-200">
-        <div className="h-full rounded-full bg-primario-500" style={{ width: `${pct}%` }} />
-      </div>
-    </div>
-  );
-}
-
 function DetalleDeCliente({ id, alCerrar }: { id: number; alCerrar: () => void }) {
   const [editar, setEditar] = useState(false);
   const puedeEditar = usePuede("editar_clientes");
@@ -160,8 +136,6 @@ function DetalleDeCliente({ id, alCerrar }: { id: number; alCerrar: () => void }
             )}
           </div>
 
-          {d.fidelidad && d.fidelidad.cada > 0 && <ProgresoFidelidad f={d.fidelidad} />}
-
           <section>
             <Etiqueta>Últimos lavados</Etiqueta>
             {d.lavados.length === 0 && <p className="text-stone-500">Todavía ninguno.</p>}
@@ -174,7 +148,7 @@ function DetalleDeCliente({ id, alCerrar }: { id: number; alCerrar: () => void }
                     {formatoQ(l.totalCentavos - l.descuentoCentavos)}
                     {l.descuentoTipo && (
                       <span className="block text-xs font-bold text-primario-700">
-                        {l.descuentoTipo === "fidelidad" ? "Gratis por promo" : l.descuentoTipo === "cortesia" ? "Cortesía" : "Con descuento"}
+                        {l.descuentoTipo === "cortesia" ? "Cortesía" : l.descuentoTipo === "fidelidad" ? "Gratis por promo" : "Con descuento"}
                       </span>
                     )}
                   </span>
@@ -276,7 +250,7 @@ export function FormCliente({
               Agregar placa
             </Boton>
           </div>
-          <p className="mt-1 text-sm text-stone-500">Sus lavados anteriores con esas placas se le cuentan para la promo.</p>
+          <p className="mt-1 text-sm text-stone-500">Sus lavados anteriores con esas placas quedan en su historial.</p>
         </div>
         <div className="sm:col-span-2">
           <Campo etiqueta="Notas (opcional)">

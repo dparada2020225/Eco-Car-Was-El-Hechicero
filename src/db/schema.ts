@@ -71,6 +71,7 @@ export const precios = sqliteTable(
 );
 
 export const ESTADOS_LAVADO = ["en_espera", "lavando", "listo", "entregado"] as const;
+// Hoy solo se da "cortesia"; "descuento" y "fidelidad" quedan por los lavados de antes.
 export const TIPOS_DESCUENTO = ["descuento", "cortesia", "fidelidad"] as const;
 export const METODOS_PAGO = ["efectivo", "tarjeta", "transferencia"] as const;
 
@@ -106,7 +107,7 @@ export const lavados = sqliteTable(
     metodoPago: text("metodo_pago", { enum: METODOS_PAGO }),
     montoRecibidoCentavos: integer("monto_recibido_centavos"),
     vueltoCentavos: integer("vuelto_centavos"),
-    // Descuento al cobrar (módulos Cobros avanzados y Clientes/fidelidad).
+    // Cortesía al cobrar (módulo Cobros avanzados).
     // Se cobra: total - descuento - anticipo.
     descuentoCentavos: integer("descuento_centavos").notNull().default(0),
     descuentoTipo: text("descuento_tipo", { enum: TIPOS_DESCUENTO }),
@@ -224,7 +225,7 @@ export const modulos = sqliteTable("modulos", {
   actualizadoPor: integer("actualizado_por").references(() => usuarios.id),
 });
 
-/** Datos del negocio y opciones (horario, WhatsApp, redes, mensaje de "listo", fidelidad…). */
+/** Datos del negocio y opciones (horario, WhatsApp, redes, mensaje de "listo"…). */
 export const ajustes = sqliteTable("ajustes", {
   clave: text("clave").primaryKey(),
   valor: text("valor").notNull(),

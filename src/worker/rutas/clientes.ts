@@ -2,13 +2,12 @@ import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
 import { and, asc, desc, eq, inArray, isNull, like, ne, or, sql } from "drizzle-orm";
-import { ajustes, clientes, clientesPlacas, lavados } from "../../db/schema";
+import { clientes, clientesPlacas, lavados } from "../../db/schema";
 import { esPlacaValida, normalizarPlaca } from "../../shared/placa";
 import { conSesion, requiere } from "../auth";
 import { auditar } from "../auditoria";
 import { obtenerDb, type Db } from "../db";
 import type { AppEnv } from "../env";
-import { fidelidadDe } from "../cobro";
 import { requiereModulo } from "../modulos";
 import { idParam, validacion } from "./util";
 
@@ -29,11 +28,6 @@ const esquema = z.object({
   placas: z.array(z.string().trim().min(1).max(20)).max(10).default([]),
 });
 
-async function fidelidadCada(db: Db) {
-  const f = await db.query.ajustes.findFirst({ where: eq(ajustes.clave, "fidelidad_cada") });
-  return Number(f?.valor ?? 0) || 0;
-}
-
 /** Revisa que las placas sean válidas y no sean de otro cliente. */
 async function validarPlacas(db: Db, crudas: string[], clienteId: number | null) {
   const placas = [...new Set(crudas.map(normalizarPlaca))];
@@ -50,7 +44,7 @@ async function validarPlacas(db: Db, crudas: string[], clienteId: number | null)
   return { placas } as const;
 }
 
-/** Liga las placas al cliente y le asigna sus lavados anteriores (así cuentan para la fidelidad). */
+/** Liga las placas al cliente y le asigna sus lavados anteriores. */
 async function guardarPlacas(db: Db, clienteId: number, placas: string[]) {
   await db.delete(clientesPlacas).where(eq(clientesPlacas.clienteId, clienteId));
   if (placas.length) {
@@ -97,7 +91,7 @@ rutasClientes.get("/", requiere("ver_clientes"), async (c) => {
   });
 });
 
-// También para el colaborador: al registrar un lavado ve de quién es la placa y cómo va en la promo
+// También para el colaborador: al registrar un lavado ve de quién es la placa
 rutasClientes.get("/por-placa/:placa", requiere("registrar_lavado"), async (c) => {
   const placa = normalizarPlaca(c.req.param("placa"));
   const db = obtenerDb(c.env.DB);
@@ -107,8 +101,7 @@ rutasClientes.get("/por-placa/:placa", requiere("registrar_lavado"), async (c) =
     .innerJoin(clientes, eq(clientes.id, clientesPlacas.clienteId))
     .where(and(eq(clientesPlacas.placa, placa), eq(clientes.activo, true)));
   if (!fila.length) return c.json({ cliente: null });
-  const fidelidad = await fidelidadDe(db, fila[0].id, await fidelidadCada(db));
-  return c.json({ cliente: { ...fila[0], fidelidad } });
+  return c.json({ cliente: fila[0] });
 });
 
 rutasClientes.get("/:id", requiere("ver_clientes"), async (c) => {
@@ -117,7 +110,7 @@ rutasClientes.get("/:id", requiere("ver_clientes"), async (c) => {
   const db = obtenerDb(c.env.DB);
   const cliente = await db.query.clientes.findFirst({ where: eq(clientes.id, id) });
   if (!cliente) return c.json({ error: "No encontrado." }, 404);
-  const [placas, ultimos, fidelidad] = await Promise.all([
+  const [placas, ultimos] = await Promise.all([
     db.select().from(clientesPlacas).where(eq(clientesPlacas.clienteId, id)),
     db
       .select({
@@ -134,9 +127,8 @@ rutasClientes.get("/:id", requiere("ver_clientes"), async (c) => {
       .where(eq(lavados.clienteId, id))
       .orderBy(desc(lavados.id))
       .limit(30),
-    fidelidadCada(db).then((cada) => fidelidadDe(db, id, cada)),
   ]);
-  return c.json({ cliente: { ...cliente, placas: placas.map((p) => p.placa) }, lavados: ultimos, fidelidad });
+  return c.json({ cliente: { ...cliente, placas: placas.map((p) => p.placa) }, lavados: ultimos });
 });
 
 rutasClientes.post("/", requiere("editar_clientes"), zValidator("json", esquema, validacion), async (c) => {

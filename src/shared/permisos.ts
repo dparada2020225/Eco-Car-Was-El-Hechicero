@@ -36,7 +36,7 @@ export const PERMISOS = {
   editar_clientes: ["dueno"],
   // Cobros avanzados
   registrar_anticipo: ["dueno", "colaborador"],
-  dar_descuento: ["dueno"],
+  dar_cortesia: ["dueno"],
   // Citas
   gestionar_citas: ["dueno", "colaborador"],
 } as const satisfies Record<string, readonly Rol[]>;

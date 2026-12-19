@@ -128,7 +128,7 @@ export function DetalleLavado({
             )}
           {lavado.descuentoCentavos > 0 &&
             fila(
-              lavado.descuentoTipo === "fidelidad" ? "Promo" : lavado.descuentoTipo === "cortesia" ? "Cortesía" : "Descuento",
+              lavado.descuentoTipo === "cortesia" ? "Cortesía" : lavado.descuentoTipo === "fidelidad" ? "Promo" : "Descuento",
               <span>
                 −{formatoQ(lavado.descuentoCentavos)}
                 {lavado.descuentoMotivo && <span className="block text-sm font-normal text-stone-600">{lavado.descuentoMotivo}</span>}

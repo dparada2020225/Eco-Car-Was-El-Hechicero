@@ -37,8 +37,8 @@ export const MODULOS = {
     requiere: [],
   },
   clientes: {
-    nombre: "Clientes y fidelidad",
-    descripcion: "Nombre y teléfono ligados a la placa, historial del cliente y promo de lavado gratis cada cierto número.",
+    nombre: "Clientes",
+    descripcion: "Nombre y teléfono ligados a la placa e historial de cada cliente.",
     porDefecto: false,
     requiere: [],
   },
@@ -50,7 +50,7 @@ export const MODULOS = {
   },
   cobros_avanzados: {
     nombre: "Cobros avanzados",
-    descripcion: "Anticipos, descuentos y cortesías, siempre con motivo.",
+    descripcion: "Anticipos y cortesías (lavado gratis que da el dueño, con motivo).",
     porDefecto: false,
     requiere: ["cobros"],
   },

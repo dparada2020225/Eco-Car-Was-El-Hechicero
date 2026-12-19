@@ -24,7 +24,7 @@ export function useModulo(modulo: Modulo) {
   return data?.modulos?.[modulo] ?? MODULOS[modulo].porDefecto;
 }
 
-/** Ajustes del negocio (nombre, horario, mensaje de WhatsApp, promo…). */
+/** Ajustes del negocio (nombre, horario, mensaje de WhatsApp…). */
 export function useAjustes() {
   return useQuery({ queryKey: ["ajustes"], queryFn: () => api<Ajustes>("/ajustes"), staleTime: 5 * 60_000 });
 }

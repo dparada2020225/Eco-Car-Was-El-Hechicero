@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, patch, post, put } from "../api";
 import { useAcceso, useModulo, usePuede } from "../sesion";
-import { AjustesClientes, AjustesNegocio } from "./AjustesModulos";
+import { AjustesNegocio, AjustesWhatsapp } from "./AjustesModulos";
 import type { Catalogo, EstadoRespaldo, Servicio, TipoVehiculo, UsuarioAdmin } from "../tipos";
 import { aCentavos, formatoQ } from "../../shared/dinero";
 import { fechaHoraGuatemala } from "../../shared/fechas";
@@ -13,7 +13,7 @@ import { agregarAMonto, TecladoNumerico } from "../componentes/Teclados";
 import { IconoCandado, IconoCheck, IconoX } from "../componentes/Iconos";
 import { cuenta } from "../../shared/texto";
 
-type Pestana = "catalogo" | "tipos" | "usuarios" | "negocio" | "clientes" | "respaldo" | "tablet";
+type Pestana = "catalogo" | "tipos" | "usuarios" | "negocio" | "whatsapp" | "respaldo" | "tablet";
 
 const campo =
   "min-h-12 w-full rounded-2xl border-2 border-stone-300 bg-white px-4 text-lg focus:border-primario-500 focus:outline-none";
@@ -21,7 +21,6 @@ const campo =
 export function Ajustes() {
   const [pestana, setPestana] = useState<Pestana>("catalogo");
   const editarNegocio = usePuede("editar_negocio");
-  const conClientes = useModulo("clientes");
   const conWhatsapp = useModulo("whatsapp");
   const conRespaldo = useModulo("respaldo");
   const PESTANAS: [Pestana, string][] = [
@@ -29,9 +28,7 @@ export function Ajustes() {
     ["tipos", "Tipos de vehículo"],
     ["usuarios", "Colaboradores y PIN"],
     ...(editarNegocio ? [["negocio", "Negocio y página"] as [Pestana, string]] : []),
-    ...(editarNegocio && (conClientes || conWhatsapp)
-      ? [["clientes", conClientes && conWhatsapp ? "Promo y WhatsApp" : conClientes ? "Promo" : "Mensaje de WhatsApp"] as [Pestana, string]]
-      : []),
+    ...(editarNegocio && conWhatsapp ? [["whatsapp", "Mensaje de WhatsApp"] as [Pestana, string]] : []),
     ...(conRespaldo ? [["respaldo", "Respaldo"] as [Pestana, string]] : []),
     ["tablet", "Esta tablet"],
   ];
@@ -58,7 +55,7 @@ export function Ajustes() {
         {visible === "tipos" && <TiposVehiculo />}
         {visible === "usuarios" && <Usuarios />}
         {visible === "negocio" && <AjustesNegocio />}
-        {visible === "clientes" && <AjustesClientes />}
+        {visible === "whatsapp" && <AjustesWhatsapp />}
         {visible === "respaldo" && <Respaldo />}
         {visible === "tablet" && <EstaTablet />}
       </div>

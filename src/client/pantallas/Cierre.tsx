@@ -132,7 +132,7 @@ export function CierreDelDia() {
                         )}
                         {r.descuentosCentavos > 0 && (
                           <tr className="border-t border-stone-100">
-                            <td className="py-2">Descuentos, cortesías y promos (no entró dinero)</td>
+                            <td className="py-2">Cortesías (no entró dinero)</td>
                             <td className="tabular py-2 text-right font-extrabold text-stone-600">{formatoQ(r.descuentosCentavos)}</td>
                           </tr>
                         )}

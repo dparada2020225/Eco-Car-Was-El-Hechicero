@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, post } from "../api";
 import { useAcceso, useModulo, usePuede } from "../sesion";
-import type { Catalogo, Cita, Fidelidad, Sugerencia, UsuarioEntrada } from "../tipos";
+import type { Catalogo, Cita, Sugerencia, UsuarioEntrada } from "../tipos";
 import { formatoQ } from "../../shared/dinero";
 import { esPlacaValida, normalizarPlaca } from "../../shared/placa";
 import { Boton, Cargando, Etiqueta, MensajeError, Opcion } from "../componentes/ui";
@@ -11,17 +11,17 @@ import { IconoCheck, IconoMas, IconoRepetir } from "../componentes/Iconos";
 import { TecladoPlaca } from "../componentes/Teclados";
 import { SelectorEntrega } from "../componentes/SelectorEntrega";
 import { diaGuatemala } from "../../shared/fechas";
-import { FormCliente, ProgresoFidelidad } from "./Clientes";
+import { FormCliente } from "./Clientes";
 import { horaBonita } from "./Citas";
 
-/** Con el módulo Clientes: de quién es la placa y cómo va en la promo. */
+/** Con el módulo Clientes: de quién es la placa. */
 function PanelCliente({ placa }: { placa: string }) {
   const puedeAgregar = usePuede("editar_clientes");
   const [agregando, setAgregando] = useState(false);
   const datos = useQuery({
     queryKey: ["clientes", "placa", placa],
     queryFn: () =>
-      api<{ cliente: { id: number; nombre: string; telefono: string | null; fidelidad: Fidelidad } | null }>(
+      api<{ cliente: { id: number; nombre: string; telefono: string | null } | null }>(
         `/clientes/por-placa/${encodeURIComponent(placa)}`,
       ),
     enabled: esPlacaValida(placa),
@@ -32,12 +32,9 @@ function PanelCliente({ placa }: { placa: string }) {
   return (
     <div className="mt-3 rounded-2xl bg-stone-50 p-3 ring-2 ring-stone-200">
       {c ? (
-        <div className="space-y-2">
-          <div className="font-extrabold">
-            {c.nombre}
-            {c.telefono && <span className="ml-2 font-semibold text-stone-600">{c.telefono}</span>}
-          </div>
-          <ProgresoFidelidad f={c.fidelidad} />
+        <div className="font-extrabold">
+          {c.nombre}
+          {c.telefono && <span className="ml-2 font-semibold text-stone-600">{c.telefono}</span>}
         </div>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-2">

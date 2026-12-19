@@ -181,20 +181,10 @@ export interface EstadoRespaldo {
 
 export type { TotalLavador };
 
-export interface Fidelidad {
-  cada: number;
-  pagados: number;
-  premios: number;
-  lleva: number;
-  elegible: boolean;
-}
-
 export interface OpcionesCobro {
   totalCentavos: number;
   anticipoCentavos: number;
-  principal: { nombre: string; precioCentavos: number } | null;
-  puedeDescontar: boolean;
-  fidelidad: Fidelidad | null;
+  puedeCortesia: boolean;
 }
 
 export interface ItemInventario {

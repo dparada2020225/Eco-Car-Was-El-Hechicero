@@ -24,8 +24,6 @@ export const AJUSTES = {
       "Hola {nombre} 👋, tu {vehiculo} placa {placa} ya está listo en Eco Car Wash El Hechicero. Total: {total}. ¡Te esperamos!",
     max: 500,
   },
-  // Fidelidad: cada cuántos lavados pagados el siguiente es gratis. "0" = sin promo.
-  fidelidad_cada: { porDefecto: "0", max: 3 },
 } as const satisfies Record<string, { porDefecto: string; max: number }>;
 
 export type ClaveAjuste = keyof typeof AJUSTES;

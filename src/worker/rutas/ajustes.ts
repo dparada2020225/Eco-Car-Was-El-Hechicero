@@ -31,7 +31,6 @@ rutasAjustes.put(
       const valor = valorCrudo.trim();
       if (valor.length > AJUSTES[clave].max) return c.json({ error: `"${clave}" es demasiado largo.` }, 400);
       if (clave === "mostrar_precios" && !["0", "1"].includes(valor)) return c.json({ error: "mostrar_precios debe ser 0 o 1." }, 400);
-      if (clave === "fidelidad_cada" && !/^\d{1,3}$/.test(valor)) return c.json({ error: "La promo debe ser un número (0 = sin promo)." }, 400);
       if (["mapa_url", "instagram", "tiktok", "facebook"].includes(clave) && valor && !/^https:\/\/\S+$/.test(valor)) {
         return c.json({ error: `"${clave}" debe ser un enlace que empiece con https://` }, 400);
       }

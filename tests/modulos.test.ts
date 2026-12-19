@@ -124,7 +124,7 @@ describe("inventario", () => {
 });
 
 describe("cobros avanzados", () => {
-  it("anticipo cuenta hoy, descuento solo del dueño, y el cierre cuadra", async () => {
+  it("anticipo cuenta hoy, cortesía solo del dueño, y el cierre cuadra", async () => {
     const t = await montarApp();
     await conModulos(t, "cobros_avanzados");
     const { id, total } = await lavadoListo(t, "P200BBB", [3]); // 60 + 15 = Q75
@@ -132,78 +132,72 @@ describe("cobros avanzados", () => {
     await cambiarA(t, 2, "5678");
     expect((await t.pedir(`/api/lavados/${id}/anticipo`, { method: "POST", body: { centavos: 7500, metodoPago: "efectivo" } })).status).toBe(400);
     expect((await t.pedir(`/api/lavados/${id}/anticipo`, { method: "POST", body: { centavos: 2000, metodoPago: "transferencia" } })).status).toBe(200);
-    // El colaborador no puede dar descuento
-    const sinPermiso = await t.pedir(`/api/lavados/${id}/cobrar`, {
-      method: "POST",
-      body: { metodoPago: "efectivo", descuento: { tipo: "descuento", centavos: 500, motivo: "Cliente frecuente" } },
-    });
+    // El colaborador no puede dar cortesía
+    expect((await t.pedir(`/api/lavados/${id}/opciones-cobro`)).json.puedeCortesia).toBe(false);
+    const sinPermiso = await t.pedir(`/api/lavados/${id}/cobrar`, { method: "POST", body: { cortesia: { motivo: "Reclamo del cliente" } } });
     expect(sinPermiso.status).toBe(403);
     // Anular con anticipo no se puede
     await cambiarA(t, 1, "1234");
     expect((await t.pedir(`/api/lavados/${id}/anular`, { method: "POST", body: { motivo: "prueba" } })).status).toBe(400);
     const opciones = (await t.pedir(`/api/lavados/${id}/opciones-cobro`)).json;
-    expect(opciones.anticipoCentavos).toBe(2000);
-    expect(opciones.puedeDescontar).toBe(true);
-    // Dueño: Q5 de descuento; falta 75 - 20 - 5 = Q50, paga con Q100
+    expect(opciones).toEqual({ totalCentavos: 7500, anticipoCentavos: 2000, puedeCortesia: true });
+    // Falta 75 - 20 = Q55, paga con Q100
     const cobro = await t.pedir(`/api/lavados/${id}/cobrar`, {
       method: "POST",
-      body: { metodoPago: "efectivo", montoRecibidoCentavos: 10000, descuento: { tipo: "descuento", centavos: 500, motivo: "Cliente frecuente" } },
+      body: { metodoPago: "efectivo", montoRecibidoCentavos: 10000, descuento: { tipo: "descuento", centavos: 500, motivo: "x" } },
     });
     expect(cobro.status).toBe(200);
-    expect(cobro.json.aPagarCentavos).toBe(5000);
-    expect(cobro.json.vueltoCentavos).toBe(5000);
+    expect(cobro.json.aPagarCentavos).toBe(5500);
+    expect(cobro.json.vueltoCentavos).toBe(4500);
     let r = await cierreHoy(t);
-    expect(r.porMetodo).toEqual({ efectivo: 5000, tarjeta: 0, transferencia: 2000 });
-    expect(r.totalCentavos).toBe(7000);
-    expect(r.descuentosCentavos).toBe(500);
-    expect(r.ventasCentavos).toBe(7000);
+    expect(r.porMetodo).toEqual({ efectivo: 5500, tarjeta: 0, transferencia: 2000 });
+    expect(r.totalCentavos).toBe(7500);
+    expect(r.descuentosCentavos).toBe(0);
 
-    // Cortesía total: no pide método de pago
+    // Cortesía: no pide método de pago y necesita motivo
     const otro = await lavadoListo(t, "P201BBB");
-    const cortesia = await t.pedir(`/api/lavados/${otro.id}/cobrar`, {
-      method: "POST",
-      body: { descuento: { tipo: "cortesia", centavos: 6000, motivo: "Reclamo del cliente" } },
-    });
+    expect((await t.pedir(`/api/lavados/${otro.id}/cobrar`, { method: "POST", body: { cortesia: { motivo: "" } } })).status).toBe(400);
+    const cortesia = await t.pedir(`/api/lavados/${otro.id}/cobrar`, { method: "POST", body: { cortesia: { motivo: "Reclamo del cliente" } } });
     expect(cortesia.status).toBe(200);
+    expect(cortesia.json.aPagarCentavos).toBe(0);
     r = await cierreHoy(t);
     expect(r.numLavados).toBe(2);
-    expect(r.totalCentavos).toBe(7000);
-    // Revertir el cobro quita el descuento
-    expect((await t.pedir(`/api/lavados/${id}/revertir-cobro`, { method: "POST" })).status).toBe(200);
-    const detalle = (await t.pedir(`/api/lavados/${id}`)).json.lavado;
+    expect(r.totalCentavos).toBe(7500);
+    expect(r.descuentosCentavos).toBe(6000);
+    // Revertir el cobro quita la cortesía
+    expect((await t.pedir(`/api/lavados/${otro.id}/revertir-cobro`, { method: "POST" })).status).toBe(200);
+    const detalle = (await t.pedir(`/api/lavados/${otro.id}`)).json.lavado;
     expect(detalle.descuentoCentavos).toBe(0);
-    expect(detalle.anticipoCentavos).toBe(2000);
+    expect(detalle.descuentoTipo).toBeNull();
+  });
+
+  it("sin el módulo no hay cortesía", async () => {
+    const t = await montarApp();
+    await conModulos(t);
+    expect((await t.pedir("/api/superadmin/modulos/cobros_avanzados", { method: "PUT", body: { activo: false } })).status).toBe(200);
+    const { id } = await lavadoListo(t, "P202BBB");
+    expect((await t.pedir(`/api/lavados/${id}/opciones-cobro`)).json.puedeCortesia).toBe(false);
+    expect((await t.pedir(`/api/lavados/${id}/cobrar`, { method: "POST", body: { cortesia: { motivo: "Reclamo" } } })).status).toBe(403);
   });
 });
 
-describe("clientes y fidelidad", () => {
-  it("cada N lavados el siguiente es gratis", async () => {
+describe("clientes", () => {
+  it("liga placas al cliente y no deja repetirlas", async () => {
     const t = await montarApp();
     await conModulos(t, "clientes");
-    await t.pedir("/api/ajustes", { method: "PUT", body: { fidelidad_cada: "2" } });
     const cli = await t.pedir("/api/clientes", { method: "POST", body: { nombre: "Ana López", telefono: "5555-1234", placas: ["p-300ccc"] } });
     expect(cli.status).toBe(201);
     // Otra persona no puede tener la misma placa
     expect((await t.pedir("/api/clientes", { method: "POST", body: { nombre: "Otro", placas: ["P300CCC"] } })).status).toBe(400);
-
-    for (let i = 0; i < 2; i++) {
-      const { id } = await lavadoListo(t, "P300CCC");
-      expect((await t.pedir(`/api/lavados/${id}/cobrar`, { method: "POST", body: { metodoPago: "tarjeta" } })).status).toBe(200);
-    }
-    let porPlaca = (await t.pedir("/api/clientes/por-placa/P300CCC")).json.cliente;
-    expect(porPlaca.fidelidad).toMatchObject({ cada: 2, lleva: 2, elegible: true });
-    const premio = await lavadoListo(t, "P300CCC", [3]);
-    const cobroPremio = await t.pedir(`/api/lavados/${premio.id}/cobrar`, { method: "POST", body: { fidelidad: true, metodoPago: "efectivo" } });
-    expect(cobroPremio.status).toBe(200);
-    expect(cobroPremio.json.aPagarCentavos).toBe(1500); // solo el aspirado
-    porPlaca = (await t.pedir("/api/clientes/por-placa/P300CCC")).json.cliente;
-    expect(porPlaca.fidelidad).toMatchObject({ lleva: 0, elegible: false });
-    const sinPremio = await lavadoListo(t, "P300CCC");
-    expect((await t.pedir(`/api/lavados/${sinPremio.id}/cobrar`, { method: "POST", body: { fidelidad: true } })).status).toBe(400);
-
-    // Cierre: 2 cobros con tarjeta (Q60 c/u) + premio (Q15 efectivo)
-    const r = await cierreHoy(t);
-    expect(r.porMetodo).toEqual({ efectivo: 1500, tarjeta: 12000, transferencia: 0 });
+    const { id } = await lavadoListo(t, "P300CCC");
+    expect((await t.pedir(`/api/lavados/${id}/cobrar`, { method: "POST", body: { metodoPago: "tarjeta" } })).status).toBe(200);
+    const porPlaca = (await t.pedir("/api/clientes/por-placa/P300CCC")).json.cliente;
+    expect(porPlaca).toEqual({ id: cli.json.cliente.id, nombre: "Ana López", telefono: expect.any(String) });
+    const detalle = (await t.pedir(`/api/clientes/${cli.json.cliente.id}`)).json;
+    expect(detalle.lavados).toHaveLength(1);
+    expect(detalle.fidelidad).toBeUndefined();
+    // La promo ya no existe como ajuste
+    expect((await t.pedir("/api/ajustes", { method: "PUT", body: { fidelidad_cada: "2" } })).status).toBe(400);
   });
 });
 

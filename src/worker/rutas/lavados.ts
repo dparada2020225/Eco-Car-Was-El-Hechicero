@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
 import { and, desc, eq, inArray, like, ne, or, sql, type SQL } from "drizzle-orm";
-import { ajustes, auditoria, citas, lavadoItems, lavados, precios, servicios, tiposVehiculo, usuarios, type Lavado } from "../../db/schema";
+import { auditoria, citas, lavadoItems, lavados, precios, servicios, tiposVehiculo, usuarios, type Lavado } from "../../db/schema";
 import { calcularTotal, calcularVuelto, formatoQ } from "../../shared/dinero";
 import { diaGuatemala, esDiaValido, sumarDias } from "../../shared/fechas";
 import { esPlacaValida, normalizarPlaca } from "../../shared/placa";
@@ -13,7 +13,7 @@ import { obtenerDb, type Db } from "../db";
 import type { AppEnv } from "../env";
 import { idParam, validacion } from "./util";
 import { leerModulos, requiereModulo } from "../modulos";
-import { clienteDePlaca, clientesDe, fidelidadDe, principalDe } from "../cobro";
+import { clienteDePlaca, clientesDe } from "../cobro";
 import { puede } from "../../shared/permisos";
 
 export const rutasLavados = new Hono<AppEnv>();
@@ -268,7 +268,7 @@ rutasLavados.post(
   },
 );
 
-/** Lo que hace falta para cobrar: anticipo, descuentos posibles y fidelidad del cliente. */
+/** Lo que hace falta para cobrar: anticipo y si se puede dar cortesía. */
 rutasLavados.get("/:id/opciones-cobro", requiere("cobrar"), requiereModulo("cobros"), async (c) => {
   const id = idParam(c);
   if (!id) return c.json({ error: "Lavado no encontrado." }, 404);
@@ -276,22 +276,16 @@ rutasLavados.get("/:id/opciones-cobro", requiere("cobrar"), requiereModulo("cobr
   const lavado = await db.query.lavados.findFirst({ where: eq(lavados.id, id) });
   if (!lavado || lavado.anulado) return c.json({ error: "Lavado no encontrado o anulado." }, 404);
   const modulos = await leerModulos(db, c.env.DB);
-  const principal = await principalDe(db, id);
-  const fila = await db.query.ajustes.findFirst({ where: eq(ajustes.clave, "fidelidad_cada") });
-  const cada = Number(fila?.valor ?? 0) || 0;
-  const fidelidad = modulos.clientes && lavado.clienteId ? await fidelidadDe(db, lavado.clienteId, cada) : null;
   return c.json({
     totalCentavos: lavado.totalCentavos,
     anticipoCentavos: lavado.anticipoCentavos,
-    principal: principal ? { nombre: principal.nombre, precioCentavos: principal.precioCentavos } : null,
-    puedeDescontar: modulos.cobros_avanzados && puede(c.get("usuario").rol, "dar_descuento"),
-    fidelidad,
+    puedeCortesia: modulos.cobros_avanzados && puede(c.get("usuario").rol, "dar_cortesia"),
   });
 });
 
 /**
  * Cobrar y pasar a Entregado. En efectivo calcula el vuelto.
- * Se cobra: total - descuento - anticipo. Si no queda nada por pagar, no hace falta método.
+ * Se cobra: total - anticipo (o nada si es cortesía). Si no queda nada por pagar, no hace falta método.
  */
 rutasLavados.post(
   "/:id/cobrar",
@@ -302,14 +296,8 @@ rutasLavados.post(
     z.object({
       metodoPago: z.enum(["efectivo", "tarjeta", "transferencia"]).nullable().optional(),
       montoRecibidoCentavos: z.number().int().min(0).max(10_000_000).nullable().optional(),
-      descuento: z
-        .object({
-          tipo: z.enum(["descuento", "cortesia"]),
-          centavos: z.number().int().min(1).max(10_000_000),
-          motivo: z.string().trim().min(3, "Escribe el motivo").max(200),
-        })
-        .optional(),
-      fidelidad: z.boolean().optional(),
+      // Cortesía: el lavado sale gratis (lo que faltaba por pagar). Solo el dueño, con motivo.
+      cortesia: z.object({ motivo: z.string().trim().min(3, "Escribe el motivo").max(200) }).optional(),
     }),
     validacion,
   ),
@@ -325,30 +313,17 @@ rutasLavados.post(
     if (lavado.estado === "entregado") {
       return c.json({ error: "Este lavado ya se cobró.", codigo: "conflicto" }, 409);
     }
-    if (datos.descuento && datos.fidelidad) return c.json({ error: "Elige solo una: descuento o premio de fidelidad." }, 400);
     const modulos = await leerModulos(db, c.env.DB);
 
-    // Descuento (si hay)
     let descuento = 0;
     let descuentoTipo: Lavado["descuentoTipo"] = null;
     let descuentoMotivo: string | null = null;
-    if (datos.descuento) {
+    if (datos.cortesia) {
       if (!modulos.cobros_avanzados) return c.json({ error: "El módulo «Cobros avanzados» está apagado." }, 403);
-      if (!puede(usuario.rol, "dar_descuento")) return c.json({ error: "Solo el dueño puede dar descuentos o cortesías." }, 403);
-      descuento = datos.descuento.centavos;
-      descuentoTipo = datos.descuento.tipo;
-      descuentoMotivo = datos.descuento.motivo;
-    } else if (datos.fidelidad) {
-      const principal = await principalDe(db, id);
-      if (!principal) return c.json({ error: "Este lavado no tiene servicio principal." }, 400);
-      // Cubre el servicio principal (sin pasarse de lo que falta, si ya dejó anticipo)
-      descuento = Math.min(principal.precioCentavos, lavado.totalCentavos - lavado.anticipoCentavos);
-      if (!modulos.clientes || !lavado.clienteId) return c.json({ error: "Este lavado no tiene cliente." }, 400);
-      const fila = await db.query.ajustes.findFirst({ where: eq(ajustes.clave, "fidelidad_cada") });
-      const f = await fidelidadDe(db, lavado.clienteId, Number(fila?.valor ?? 0) || 0);
-      if (!f.elegible) return c.json({ error: "Este cliente todavía no tiene lavado gratis." }, 400);
-      descuentoTipo = "fidelidad";
-      descuentoMotivo = `Premio de fidelidad (cada ${f.cada} lavados)`;
+      if (!puede(usuario.rol, "dar_cortesia")) return c.json({ error: "Solo el dueño puede dar cortesías." }, 403);
+      descuento = lavado.totalCentavos - lavado.anticipoCentavos;
+      descuentoTipo = "cortesia";
+      descuentoMotivo = datos.cortesia.motivo;
     }
     const aPagar = lavado.totalCentavos - lavado.anticipoCentavos - descuento;
     if (aPagar < 0) return c.json({ error: "El descuento es mayor de lo que falta por pagar." }, 400);

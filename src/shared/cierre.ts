@@ -5,11 +5,11 @@ const METODOS: MetodoPago[] = ["efectivo", "tarjeta", "transferencia"];
 
 export interface LavadoParaCierre {
   totalCentavos: number;
-  /** Descuento, cortesía o premio de fidelidad */
+  /** Cortesía (o descuento/promo de antes) */
   descuentoCentavos?: number;
   /** Lo que se pagó por adelantado (cuenta en el cierre del día del anticipo, no aquí) */
   anticipoCentavos?: number;
-  /** Método del resto; null si no quedó nada por pagar (cortesía, promo, todo con anticipo) */
+  /** Método del resto; null si no quedó nada por pagar (cortesía, todo con anticipo) */
   metodoPago: MetodoPago | null;
   lavadorId: number | null;
   lavadorNombre: string | null;

@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { put } from "../api";
 import { useAjustes, useModulo } from "../sesion";
 import { llenarMensaje, type Ajustes, type ClaveAjuste } from "../../shared/ajustes";
-import { Boton, Cargando, Etiqueta, MensajeError, Opcion } from "../componentes/ui";
+import { Boton, Cargando, Etiqueta, MensajeError } from "../componentes/ui";
 import { Campo, campo, Interruptor } from "../componentes/campos";
 import { IconoCheck } from "../componentes/Iconos";
 
@@ -128,32 +128,15 @@ export function AjustesNegocio() {
   );
 }
 
-/* ---------------- Promo y mensaje de WhatsApp ---------------- */
+/* ---------------- Mensaje de WhatsApp ---------------- */
 
-export function AjustesClientes() {
-  const conClientes = useModulo("clientes");
-  const conWhatsapp = useModulo("whatsapp");
-  const f = useFormAjustes(["fidelidad_cada", "mensaje_listo"]);
+export function AjustesWhatsapp() {
+  const f = useFormAjustes(["mensaje_listo"]);
   if (f.ajustes.isLoading) return <Cargando />;
-  const cada = Number(f.valores.fidelidad_cada ?? 0) || 0;
   const ejemplo = llenarMensaje(f.valores.mensaje_listo ?? "", { nombre: "Ana", placa: "P123ABC", vehiculo: "Carro", total: "Q 60.00" });
   return (
     <div className="max-w-3xl space-y-6">
-      {conClientes && (
-        <section className="space-y-3">
-          <h2 className="text-2xl font-black">Promo de cliente frecuente</h2>
-          <p className="text-lg text-stone-600">Cada cierto número de lavados pagados, el siguiente le sale gratis (el lavado, no los extras).</p>
-          <div className="flex flex-wrap gap-2">
-            {[0, 5, 6, 8, 10].map((n) => (
-              <Opcion key={n} activa={cada === n} onClick={() => f.setValores((v) => ({ ...v, fidelidad_cada: String(n) }))}>
-                {n === 0 ? "Sin promo" : `Cada ${n}, 1 gratis`}
-              </Opcion>
-            ))}
-          </div>
-        </section>
-      )}
-      {conWhatsapp && (
-        <section className="space-y-3">
+      <section className="space-y-3">
           <h2 className="text-2xl font-black">Mensaje de «ya está listo»</h2>
           <p className="text-lg text-stone-600">
             Se abre en WhatsApp ya escrito; el lavador solo le da enviar. Puedes usar {"{nombre}"}, {"{placa}"}, {"{vehiculo}"} y {"{total}"}.
@@ -164,7 +147,6 @@ export function AjustesClientes() {
             {ejemplo}
           </div>
         </section>
-      )}
       <BotonGuardar f={f} />
     </div>
   );
