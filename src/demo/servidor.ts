@@ -6,10 +6,11 @@ import urlWasm from "sql.js/dist/sql-wasm.wasm?url";
 import { crearApp } from "../worker/app";
 import type { Env } from "../worker/env";
 import { hashSecreto } from "../shared/contrasena";
+import { diaGuatemala, sumarDias } from "../shared/fechas";
 import { D1SqlJs } from "./d1-sqljs";
 import { ENCABEZADO_COOKIE, PREFIJO_SET_COOKIE } from "./cookie-demo";
 
-const LLAVE_DB = "hechicero-demo-db-v2"; // subir el número cuando cambie el esquema
+const LLAVE_DB = "hechicero-demo-db-v3"; // subir el número cuando cambie el esquema
 const LLAVE_COOKIES = "hechicero-demo-cookies-v1";
 const SECRETO_DEMO = "demo-solo-para-github-pages-no-es-un-secreto-real";
 
@@ -123,10 +124,28 @@ async function sembrarLavados(app: App, env: Env) {
     { placa: "P781BCF", tipoVehiculoId: 3, servicioIds: [1, 4], lavadorId: 3, pasos: ["lavando", "listo"] },
     { placa: "M044JRT", tipoVehiculoId: 4, servicioIds: [1], lavadorId: 2, pasos: ["lavando"] },
     { placa: "P903GGA", tipoVehiculoId: 2, servicioIds: [2], lavadorId: 3, pasos: [] },
+    // Detallado de varios días, prometido para dentro de 3 días
+    {
+      placa: "P220DTL",
+      tipoVehiculoId: 2,
+      servicioIds: [2, 4, 5],
+      lavadorId: 2,
+      pasos: ["lavando"],
+      entregaPrometida: sumarDias(diaGuatemala(), 3),
+    },
+    // Uno que se atrasó: llegó hace 3 días y era para ayer (se ajusta abajo)
+    { placa: "P118RTZ", tipoVehiculoId: 1, servicioIds: [2, 4], lavadorId: 3, pasos: ["lavando", "listo"], atrasado: true },
   ];
   for (const e of ejemplos) {
     const r = await llamar(app, env, frasco, "/api/lavados", json("POST", e));
     const { id } = (await r.json()) as { id: number };
+    if ("atrasado" in e) {
+      const hoy = diaGuatemala();
+      const hace3 = Date.now() - 3 * 86_400_000;
+      await env.DB.prepare("UPDATE lavados SET dia = ?, creado_en = ?, entrega_prometida = ? WHERE id = ?")
+        .bind(sumarDias(hoy, -3), hace3, sumarDias(hoy, -1), id)
+        .run();
+    }
     let de = "en_espera";
     for (const paso of e.pasos) {
       if (paso === "cobrar") {

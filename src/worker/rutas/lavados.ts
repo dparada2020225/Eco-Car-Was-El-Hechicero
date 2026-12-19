@@ -4,7 +4,7 @@ import { z } from "zod";
 import { and, desc, eq, inArray, like, ne, or, sql, type SQL } from "drizzle-orm";
 import { auditoria, lavadoItems, lavados, precios, servicios, tiposVehiculo, usuarios, type Lavado } from "../../db/schema";
 import { calcularTotal, calcularVuelto, formatoQ } from "../../shared/dinero";
-import { diaGuatemala, esDiaValido } from "../../shared/fechas";
+import { diaGuatemala, esDiaValido, sumarDias } from "../../shared/fechas";
 import { esPlacaValida, normalizarPlaca } from "../../shared/placa";
 import { estadoAnterior, siguienteEstado, type EstadoLavado } from "../../shared/estados";
 import { conSesion, requiere } from "../auth";
@@ -107,7 +107,14 @@ const esquemaNuevo = z.object({
   servicioIds: z.array(z.number().int().positive()).min(1).max(20),
   lavadorId: z.number().int().positive().nullable(),
   notas: z.string().trim().max(300).optional(),
+  entregaPrometida: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha de entrega inválida").nullable().optional(),
 });
+
+/** La entrega prometida no puede quedar antes de hoy ni a más de 60 días. */
+function entregaValida(dia: string | null | undefined, hoy: string) {
+  if (!dia) return true;
+  return esDiaValido(dia) && dia >= hoy && dia <= sumarDias(hoy, 60);
+}
 
 /** Registrar un lavado nuevo. Los precios se toman del catálogo en el servidor (no del cliente). */
 rutasLavados.post("/", requiere("registrar_lavado"), zValidator("json", esquemaNuevo, validacion), async (c) => {
@@ -116,6 +123,10 @@ rutasLavados.post("/", requiere("registrar_lavado"), zValidator("json", esquemaN
   const db = obtenerDb(c.env.DB);
 
   if (!esPlacaValida(datos.placa)) return c.json({ error: "La placa debe tener entre 3 y 12 letras o números." }, 400);
+  const hoy = diaGuatemala();
+  if (!entregaValida(datos.entregaPrometida, hoy)) {
+    return c.json({ error: "La fecha de entrega debe ser de hoy en adelante (máximo 60 días)." }, 400);
+  }
   const placa = normalizarPlaca(datos.placa);
   const servicioIds = [...new Set(datos.servicioIds)];
 
@@ -165,6 +176,8 @@ rutasLavados.post("/", requiere("registrar_lavado"), zValidator("json", esquemaN
         estado: "en_espera",
         totalCentavos: total,
         notas: datos.notas || null,
+        // Prometido para hoy es lo mismo que no prometer fecha
+        entregaPrometida: datos.entregaPrometida && datos.entregaPrometida !== hoy ? datos.entregaPrometida : null,
         dia: diaGuatemala(ahora),
         creadoEn: ahora,
         actualizadoEn: ahora,
@@ -339,6 +352,37 @@ rutasLavados.post(
       estado: actualizados[0].estado,
     });
     return c.json({ ok: true });
+  },
+);
+
+/** Cambiar la fecha de entrega prometida (null = hoy) de un trabajo que aún no se entrega. */
+rutasLavados.post(
+  "/:id/entrega",
+  requiere("registrar_lavado"),
+  zValidator(
+    "json",
+    z.object({ entregaPrometida: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha de entrega inválida").nullable() }),
+    validacion,
+  ),
+  async (c) => {
+    const id = idParam(c);
+    if (!id) return c.json({ error: "Lavado no encontrado." }, 404);
+    const { entregaPrometida } = c.req.valid("json");
+    const hoy = diaGuatemala();
+    if (!entregaValida(entregaPrometida, hoy)) {
+      return c.json({ error: "La fecha de entrega debe ser de hoy en adelante (máximo 60 días)." }, 400);
+    }
+    const db = obtenerDb(c.env.DB);
+    const usuario = c.get("usuario");
+    const nueva = entregaPrometida && entregaPrometida !== hoy ? entregaPrometida : null;
+    const actualizados = await db
+      .update(lavados)
+      .set({ entregaPrometida: nueva, actualizadoEn: new Date() })
+      .where(and(eq(lavados.id, id), eq(lavados.anulado, false), inArray(lavados.estado, PENDIENTES)))
+      .returning({ id: lavados.id });
+    if (actualizados.length === 0) return c.json({ error: "Ese trabajo ya se entregó o fue anulado." }, 400);
+    await auditar(db, usuario.id, "cambiar_entrega", "lavado", id, { entregaPrometida: nueva });
+    return c.json({ ok: true, entregaPrometida: nueva });
   },
 );
 

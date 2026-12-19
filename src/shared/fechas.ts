@@ -68,3 +68,32 @@ export function diaCorto(dia: string): string {
     .replace(/[.,]/g, "");
   return partes.charAt(0).toUpperCase() + partes.slice(1);
 }
+
+/** Días de "desde" a "hasta" (los dos "YYYY-MM-DD"); negativo si "hasta" ya pasó. */
+export function diasEntre(desde: string, hasta: string): number {
+  const ms = (d: string) => {
+    const [a, m, dd] = d.split("-").map(Number);
+    return Date.UTC(a, m - 1, dd);
+  };
+  return Math.round((ms(hasta) - ms(desde)) / 86_400_000);
+}
+
+/** Cómo nombrar un día cercano: "hoy", "mañana", "pasado mañana", "ayer" o "el Jue 24 dic". */
+export function diaRelativo(dia: string, hoy: string): string {
+  const n = diasEntre(hoy, dia);
+  if (n === 0) return "hoy";
+  if (n === 1) return "mañana";
+  if (n === 2) return "pasado mañana";
+  if (n === -1) return "ayer";
+  return `el ${diaCorto(dia)}`;
+}
+
+/** Tiempo que lleva algo: "ahora", "25 min", "3 h 10 min", "1 día", "4 días". */
+export function tiempoTranscurrido(desdeMs: number, ahoraMs: number): string {
+  const min = Math.floor((ahoraMs - desdeMs) / 60000);
+  if (min < 1) return "ahora";
+  if (min < 60) return `${min} min`;
+  if (min < 24 * 60) return `${Math.floor(min / 60)} h ${min % 60} min`;
+  const dias = Math.floor(min / (24 * 60));
+  return dias === 1 ? "1 día" : `${dias} días`;
+}

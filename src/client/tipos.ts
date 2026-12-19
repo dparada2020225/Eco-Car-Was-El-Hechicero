@@ -70,6 +70,8 @@ export interface Lavado {
   estado: EstadoLavado;
   totalCentavos: number;
   notas: string | null;
+  /** Día prometido al cliente ("YYYY-MM-DD"); null = el mismo día */
+  entregaPrometida: string | null;
   dia: string;
   creadoEn: string;
   lavandoEn: string | null;

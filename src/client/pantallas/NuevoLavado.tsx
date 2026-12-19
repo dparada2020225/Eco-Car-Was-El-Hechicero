@@ -9,6 +9,8 @@ import { normalizarPlaca } from "../../shared/placa";
 import { Boton, Cargando, Etiqueta, MensajeError, Opcion } from "../componentes/ui";
 import { IconoCheck, IconoMas, IconoRepetir } from "../componentes/Iconos";
 import { TecladoPlaca } from "../componentes/Teclados";
+import { SelectorEntrega } from "../componentes/SelectorEntrega";
+import { diaGuatemala } from "../../shared/fechas";
 
 function usePlacaDiferida(placa: string, ms = 400) {
   const [valor, setValor] = useState(placa);
@@ -30,6 +32,8 @@ export function NuevoLavado() {
   const [extras, setExtras] = useState<number[]>([]);
   const [lavadorId, setLavadorId] = useState<number | null>(acceso?.usuario?.id ?? null);
   const [sugerenciaUsada, setSugerenciaUsada] = useState<string | null>(null);
+  const [entrega, setEntrega] = useState<string | null>(null);
+  const hoy = diaGuatemala();
 
   const catalogo = useQuery({ queryKey: ["catalogo"], queryFn: () => api<Catalogo>("/catalogo") });
   const lavadores = useQuery({ queryKey: ["usuarios-entrada"], queryFn: () => api<UsuarioEntrada[]>("/acceso/usuarios") });
@@ -78,7 +82,7 @@ export function NuevoLavado() {
 
   const registrar = useMutation({
     mutationFn: () =>
-      post("/lavados", { placa: placaNormal, tipoVehiculoId: tipoId, servicioIds: seleccion, lavadorId }),
+      post("/lavados", { placa: placaNormal, tipoVehiculoId: tipoId, servicioIds: seleccion, lavadorId, entregaPrometida: entrega }),
     onSuccess: () => {
       cliente.invalidateQueries({ queryKey: ["tablero"] });
       navegar("/", { replace: true });
@@ -191,6 +195,10 @@ export function NuevoLavado() {
             </div>
           </div>
         )}
+        <div>
+          <Etiqueta>¿Para cuándo?</Etiqueta>
+          <SelectorEntrega valor={entrega} hoy={hoy} alCambiar={setEntrega} />
+        </div>
         <div>
           <Etiqueta>¿Quién lo lava?</Etiqueta>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">

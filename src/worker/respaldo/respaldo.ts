@@ -18,7 +18,7 @@ const ENCABEZADOS = {
   lavados: [
     "ID", "Día", "Hora registro", "Placa", "Tipo de vehículo", "Lavador", "Registró", "Estado", "Total (Q)",
     "Método de pago", "Recibido (Q)", "Vuelto (Q)", "Día cobro", "Hora entrega", "Anulado", "Motivo anulación",
-    "Anuló", "Notas",
+    "Anuló", "Notas", "Entrega prometida",
   ],
   detalle: ["ID item", "ID lavado", "Día", "Placa", "Servicio", "Lavado o extra", "Precio (Q)"],
   cierres: [
@@ -122,7 +122,7 @@ export async function respaldar(env: Env, db: Db, origen: "cron" | "manual", usu
         l.id, l.dia, fechaHoraGuatemala(l.creadoEn), l.placa, l.tipoVehiculoNombre, nombre(l.lavadorId),
         nombre(l.registradoPor), NOMBRE_ESTADO[l.estado], q(l.totalCentavos), l.metodoPago ? NOMBRE_METODO[l.metodoPago] : "",
         q(l.montoRecibidoCentavos), q(l.vueltoCentavos), l.diaCobro ?? "", l.entregadoEn ? fechaHoraGuatemala(l.entregadoEn) : "",
-        l.anulado ? "SÍ" : "NO", l.anuladoMotivo ?? "", nombre(l.anuladoPor), l.notas ?? "",
+        l.anulado ? "SÍ" : "NO", l.anuladoMotivo ?? "", nombre(l.anuladoPor), l.notas ?? "", l.entregaPrometida ?? "",
       ]),
     );
     const porId = new Map(filasLavados.map((l) => [l.id, l]));

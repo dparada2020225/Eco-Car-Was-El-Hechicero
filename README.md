@@ -266,5 +266,6 @@ Las pruebas de la API corren las rutas reales con las migraciones de `/drizzle` 
 - Dinero siempre en **centavos enteros**; fechas en **UTC**; el “día” del negocio se calcula en **America/Guatemala**. Un lavado cuenta en el cierre del día en que **se cobró**.
 - La placa se guarda normalizada (mayúsculas, sin guiones ni espacios) y tiene índice; al escribirla, si ya vino antes, se carga su último servicio.
 - El tablero se refresca cada 15 segundos y dos tablets no pueden mover la misma tarjeta dos veces (la API rechaza el segundo toque).
+- Trabajos de varios días (detallados): al registrar se elige **¿Para cuándo?** (hoy, mañana, pasado mañana u otra fecha, hasta 60 días) y se puede cambiar desde el detalle. El tablero muestra todo lo pendiente de cualquier día, ordenado por fecha de entrega: "Entrega el Lun 21 dic" en azul, "Se entrega hoy" en ámbar y "Atrasado" en rojo. La fecha también va al respaldo (columna *Entrega prometida*).
 - Más detalle de las decisiones en [`docs/arquitectura.md`](docs/arquitectura.md).
 - Esta versión une las dos que se hicieron al inicio (la de la carpeta `car-wash` y la que estaba en este repo); qué se tomó de cada una está en `docs/arquitectura.md`.

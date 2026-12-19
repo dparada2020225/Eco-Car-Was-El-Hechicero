@@ -4,10 +4,11 @@ import { post } from "../api";
 import { usePuede } from "../sesion";
 import type { Lavado } from "../tipos";
 import { formatoQ } from "../../shared/dinero";
-import { fechaHoraGuatemala, horaGuatemala } from "../../shared/fechas";
+import { diaGuatemala, diaLargo, fechaHoraGuatemala, horaGuatemala } from "../../shared/fechas";
 import { estadoAnterior, NOMBRE_ESTADO, NOMBRE_METODO } from "../../shared/estados";
 import { Boton, MensajeError, Modal } from "./ui";
-import { IconoEfectivo } from "./Iconos";
+import { IconoAnterior, IconoCalendario, IconoEfectivo } from "./Iconos";
+import { SelectorEntrega } from "./SelectorEntrega";
 
 export function DetalleLavado({
   lavado,
@@ -21,6 +22,12 @@ export function DetalleLavado({
   const cliente = useQueryClient();
   const puedeAnular = usePuede("anular_lavado");
   const puedeRevertir = usePuede("revertir_cobro");
+  const puedeCambiarEntrega = usePuede("registrar_lavado");
+  const hoy = diaGuatemala();
+  const [cambiandoEntrega, setCambiandoEntrega] = useState(false);
+  const pendiente = !lavado.anulado && lavado.estado !== "entregado";
+  // Si el trabajo es de otro día, la hora sola no basta
+  const cuando = (f: string) => (lavado.dia === hoy ? horaGuatemala(f) : fechaHoraGuatemala(f));
   const [anulando, setAnulando] = useState(false);
   const [motivo, setMotivo] = useState("");
   const anterior = estadoAnterior(lavado.estado);
@@ -44,6 +51,13 @@ export function DetalleLavado({
       alCerrar();
     },
   });
+  const cambiarEntrega = useMutation({
+    mutationFn: (dia: string | null) => post(`/lavados/${lavado.id}/entrega`, { entregaPrometida: dia }),
+    onSuccess: () => {
+      refrescar();
+      alCerrar();
+    },
+  });
   const anular = useMutation({
     mutationFn: () => post(`/lavados/${lavado.id}/anular`, { motivo }),
     onSuccess: () => {
@@ -54,7 +68,7 @@ export function DetalleLavado({
 
   const fila = (titulo: string, valor: ReactNode, clave?: number) => (
     <div key={clave ?? titulo} className="flex justify-between gap-4 border-b border-stone-200 py-2 text-lg">
-      <span className="text-stone-500">{titulo}</span>
+      <span className="text-stone-600">{titulo}</span>
       <span className="text-right font-bold">{valor}</span>
     </div>
   );
@@ -72,9 +86,10 @@ export function DetalleLavado({
           {fila("Estado", NOMBRE_ESTADO[lavado.estado])}
           {fila("Vehículo", lavado.tipoVehiculoNombre)}
           {fila("Lavador", lavado.lavadorNombre ?? "—")}
-          {fila("Registró", `${lavado.registradoPorNombre ?? "—"} · ${horaGuatemala(lavado.creadoEn)}`)}
-          {lavado.lavandoEn && fila("Empezó a lavarse", horaGuatemala(lavado.lavandoEn))}
-          {lavado.listoEn && fila("Quedó listo", horaGuatemala(lavado.listoEn))}
+          {fila("Registró", `${lavado.registradoPorNombre ?? "—"} · ${cuando(lavado.creadoEn)}`)}
+          {fila("Entrega", lavado.entregaPrometida ? diaLargo(lavado.entregaPrometida) : "El mismo día")}
+          {lavado.lavandoEn && fila("Empezó a lavarse", cuando(lavado.lavandoEn))}
+          {lavado.listoEn && fila("Quedó listo", cuando(lavado.listoEn))}
           {lavado.entregadoEn && fila("Entregado", `${lavado.entregadoPorNombre ?? "—"} · ${fechaHoraGuatemala(lavado.entregadoEn)}`)}
           {lavado.notas && fila("Notas", lavado.notas)}
         </div>
@@ -87,11 +102,26 @@ export function DetalleLavado({
         </div>
       </div>
 
+      {pendiente && puedeCambiarEntrega && cambiandoEntrega && (
+        <div className="mt-6 space-y-2 rounded-2xl bg-white p-4 ring-2 ring-stone-200">
+          <div className="text-lg font-extrabold">¿Para cuándo queda?</div>
+          <SelectorEntrega valor={lavado.entregaPrometida} hoy={hoy} alCambiar={(dia) => cambiarEntrega.mutate(dia)} />
+          <MensajeError error={cambiarEntrega.error} />
+        </div>
+      )}
+
       {!lavado.anulado && (
         <div className="mt-6 flex flex-wrap gap-3">
+          {pendiente && puedeCambiarEntrega && !cambiandoEntrega && (
+            <Boton variante="claro" onClick={() => setCambiandoEntrega(true)}>
+              <IconoCalendario tam={22} />
+              Cambiar fecha de entrega
+            </Boton>
+          )}
           {anterior && (
             <Boton variante="claro" disabled={regresar.isPending} onClick={() => regresar.mutate()}>
-              ↩ Regresar a «{NOMBRE_ESTADO[anterior]}»
+              <IconoAnterior tam={22} />
+              Regresar a «{NOMBRE_ESTADO[anterior]}»
             </Boton>
           )}
           {lavado.estado !== "entregado" && alCobrar && <Boton onClick={alCobrar}>

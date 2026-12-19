@@ -1,0 +1,1 @@
+ALTER TABLE `lavados` ADD `entrega_prometida` text;

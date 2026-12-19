@@ -4,10 +4,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ErrorApi, post } from "../api";
 import type { Lavado, Tablero } from "../tipos";
 import { formatoQ } from "../../shared/dinero";
-import { diaLargo } from "../../shared/fechas";
+import { diaLargo, diaRelativo, tiempoTranscurrido } from "../../shared/fechas";
 import { ESTADOS, NOMBRE_ESTADO, NOMBRE_METODO, siguienteEstado, type EstadoLavado } from "../../shared/estados";
 import { Esqueleto, MensajeError } from "../componentes/ui";
-import { IconoAviso, IconoMas, IconoOpciones, IconoPersona, IconoReloj } from "../componentes/Iconos";
+import { IconoAviso, IconoCalendario, IconoMas, IconoOpciones, IconoPersona, IconoReloj } from "../componentes/Iconos";
 import { Cobrar } from "../componentes/Cobrar";
 import { DetalleLavado } from "../componentes/DetalleLavado";
 
@@ -42,12 +42,48 @@ const COLUMNAS: Record<EstadoLavado, { fondo: string; titulo: string; tarjeta: s
   },
 };
 
-function minutosDesde(fecha: string | null, ahora: number) {
-  if (!fecha) return null;
-  const min = Math.floor((ahora - new Date(fecha).getTime()) / 60000);
-  if (min < 1) return "ahora";
-  if (min < 60) return `${min} min`;
-  return `${Math.floor(min / 60)} h ${min % 60} min`;
+function cuantoLleva(fecha: string | null, ahora: number) {
+  return fecha ? tiempoTranscurrido(new Date(fecha).getTime(), ahora) : null;
+}
+
+/** Día en que se debe entregar: el prometido, o el mismo día en que se registró. */
+export function diaObjetivo(l: Lavado) {
+  return l.entregaPrometida ?? l.dia;
+}
+
+/** Atrasados y los de hoy primero; los detallados de otros días, después. */
+export function ordenarPorEntrega(a: Lavado, b: Lavado) {
+  const da = diaObjetivo(a);
+  const db = diaObjetivo(b);
+  return da === db ? a.creadoEn.localeCompare(b.creadoEn) : da.localeCompare(db);
+}
+
+function AvisoEntrega({ lavado, hoy }: { lavado: Lavado; hoy: string }) {
+  if (lavado.estado === "entregado") return null;
+  const objetivo = diaObjetivo(lavado);
+  if (objetivo < hoy) {
+    return (
+      <div className="mb-1 inline-flex items-center gap-1 rounded-lg bg-red-100 px-2 text-sm font-bold text-red-800">
+        <IconoAviso tam={15} />
+        Atrasado · era para {diaRelativo(objetivo, hoy)}
+      </div>
+    );
+  }
+  if (!lavado.entregaPrometida) return null;
+  if (objetivo === hoy) {
+    return (
+      <div className="mb-1 inline-flex items-center gap-1 rounded-lg bg-amber-100 px-2 text-sm font-bold text-amber-900">
+        <IconoCalendario tam={15} />
+        Se entrega hoy
+      </div>
+    );
+  }
+  return (
+    <div className="mb-1 inline-flex items-center gap-1 rounded-lg bg-primario-50 px-2 text-sm font-bold text-primario-800">
+      <IconoCalendario tam={15} />
+      Entrega {diaRelativo(objetivo, hoy)}
+    </div>
+  );
 }
 
 function Tarjeta({
@@ -76,12 +112,7 @@ function Tarjeta({
         <div className="flex min-h-10 items-center pr-12">
           <span className="truncate font-mono text-2xl font-black tracking-wide">{lavado.placa}</span>
         </div>
-        {lavado.estado !== "entregado" && lavado.dia !== hoy && (
-          <div className="mb-1 inline-flex items-center gap-1 rounded-lg bg-amber-100 px-2 text-sm font-bold text-amber-800">
-            <IconoAviso tam={15} />
-            Es de un día anterior
-          </div>
-        )}
+        <AvisoEntrega lavado={lavado} hoy={hoy} />
         <div className="text-base font-bold text-stone-600">
           {lavado.tipoVehiculoNombre} · {principal?.nombre ?? "Solo extras"}
         </div>
@@ -93,9 +124,12 @@ function Tarjeta({
           </span>
           <span className="tabular flex items-center gap-1 whitespace-nowrap">
             <IconoReloj tam={15} />
-            {minutosDesde(desde, ahora)}
+            {cuantoLleva(desde, ahora)}
           </span>
         </div>
+        {lavado.estado !== "entregado" && lavado.dia !== hoy && (
+          <div className="text-sm text-stone-600">Llegó {diaRelativo(lavado.dia, hoy)}</div>
+        )}
         <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2">
           <span className="tabular text-xl font-black whitespace-nowrap">{formatoQ(lavado.totalCentavos)}</span>
           <span className="text-sm font-extrabold whitespace-nowrap text-stone-600">
@@ -252,6 +286,7 @@ export function TableroDelDia() {
           <div className="grid gap-3 md:grid-cols-2 lg:min-h-0 lg:flex-1 lg:grid-cols-4">
             {ESTADOS.map((estado) => {
               const lista = datos.lavados.filter((l) => l.estado === estado);
+              if (estado !== "entregado") lista.sort(ordenarPorEntrega);
               const col = COLUMNAS[estado];
               return (
                 <section

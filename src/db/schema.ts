@@ -88,6 +88,9 @@ export const lavados = sqliteTable(
     estado: text("estado", { enum: ESTADOS_LAVADO }).notNull().default("en_espera"),
     totalCentavos: integer("total_centavos").notNull(),
     notas: text("notas"),
+    // Para trabajos de varios días (detallados): día prometido al cliente, "YYYY-MM-DD" en hora de Guatemala.
+    // Vacío = se entrega el mismo día.
+    entregaPrometida: text("entrega_prometida"),
     // Día (Guatemala) en que se registró
     dia: text("dia").notNull(),
     creadoEn: integer("creado_en", { mode: "timestamp_ms" }).notNull().default(ahora),
