@@ -7,7 +7,6 @@ import { crearApp } from "../worker/app";
 import type { Env } from "../worker/env";
 import { hashSecreto } from "../shared/contrasena";
 import { diaGuatemala, sumarDias } from "../shared/fechas";
-import { LISTA_MODULOS } from "../shared/modulos";
 import { D1SqlJs } from "./d1-sqljs";
 import { ENCABEZADO_COOKIE, PREFIJO_SET_COOKIE } from "./cookie-demo";
 
@@ -98,8 +97,7 @@ async function crearBase(SQL: SqlJsStatic) {
     }
   }
   const c = CREDENCIALES_DEMO;
-  // En la demo el dueño también es súper admin, para poder probar el panel de módulos
-  db.run("INSERT INTO usuarios (nombre, rol, correo, contrasena_hash, pin_hash, superadmin) VALUES (?, 'dueno', ?, ?, ?, 1)", [
+  db.run("INSERT INTO usuarios (nombre, rol, correo, contrasena_hash, pin_hash) VALUES (?, 'dueno', ?, ?, ?)", [
     "Dueño (demo)",
     c.correo,
     await hashSecreto(c.contrasena),
@@ -108,11 +106,6 @@ async function crearBase(SQL: SqlJsStatic) {
   for (const col of c.colaboradores) {
     db.run("INSERT INTO usuarios (nombre, rol, pin_hash) VALUES (?, 'colaborador', ?)", [col.nombre, await hashSecreto(col.pin)]);
   }
-  // Todos los módulos prendidos (menos la página pública, que es otro sitio)
-  for (const m of LISTA_MODULOS) {
-    if (m !== "pagina_publica") db.run("INSERT INTO modulos (clave, activo) VALUES (?, 1)", [m]);
-  }
-  db.run("INSERT INTO ajustes (clave, valor) VALUES ('fidelidad_cada', '5'), ('whatsapp', '55551234')");
   return db;
 }
 
@@ -126,27 +119,6 @@ async function sembrarLavados(app: App, env: Env) {
   });
   const c = CREDENCIALES_DEMO;
   await llamar(app, env, frasco, "/api/acceso/autorizar", json("POST", { correo: c.correo, contrasena: c.contrasena }));
-  await llamar(app, env, frasco, "/api/acceso/entrar", json("POST", { usuarioId: 1, pin: c.pinDueno }));
-  const enviar = (ruta: string, body: unknown, method = "POST") => llamar(app, env, frasco, ruta, json(method, body));
-
-  // Clientes (con placas de los lavados de abajo) e inventario de ejemplo
-  await enviar("/api/clientes", { nombre: "Ana López", telefono: "5555-1234", placas: ["P512HKD"] });
-  await enviar("/api/clientes", { nombre: "Roberto Pérez", telefono: "4444-9876", placas: ["P781BCF", "P903GGA"] });
-  const inventario = [
-    { tipo: "producto", nombre: "Shampoo para carro", categoria: "Químicos", unidad: "galón", cantidad: 3, minimo: 1, costoCentavos: 9500 },
-    { tipo: "producto", nombre: "Cera líquida", categoria: "Químicos", unidad: "litro", cantidad: 1, minimo: 2, costoCentavos: 12000 },
-    { tipo: "producto", nombre: "Aromatizantes", categoria: "Aromatizantes", unidad: "unidad", cantidad: 24, minimo: 10, costoCentavos: 800 },
-    { tipo: "producto", nombre: "Toallas de microfibra", categoria: "Toallas", unidad: "unidad", cantidad: 18, minimo: 8 },
-    { tipo: "herramienta", nombre: "Hidrolavadora", categoria: "Eléctricas", unidad: "unidad", cantidad: 1, costoCentavos: 250000 },
-    { tipo: "herramienta", nombre: "Aspiradora industrial", categoria: "Eléctricas", unidad: "unidad", cantidad: 2 },
-    { tipo: "herramienta", nombre: "Pulidora", categoria: "Eléctricas", unidad: "unidad", cantidad: 1, estado: "reparacion" },
-  ];
-  for (const i of inventario) await enviar("/api/inventario", i);
-  await enviar("/api/gastos", { categoria: "Agua", descripcion: "Garrafones de agua", montoCentavos: 3000, metodoPago: "efectivo" });
-  await enviar("/api/paquetes", { nombre: "5 lavados completos", servicioId: 2, tipoVehiculoId: null, usos: 5, precioCentavos: 25000, vigenciaDias: 90 });
-  const hoy = diaGuatemala();
-  await enviar("/api/citas", { dia: hoy, hora: "15:00", nombre: "Marta Díaz", telefono: "3333-2222", placa: "P330MDZ", servicio: "Detailing interior" });
-  await enviar("/api/citas", { dia: sumarDias(hoy, 1), hora: "09:00", nombre: "José Ramírez", telefono: "5656-7878", servicio: "Limpieza profunda" });
   const ejemplos = [
     { placa: "P512HKD", tipoVehiculoId: 1, servicioIds: [2, 3], lavadorId: 2, pasos: ["lavando", "listo", "cobrar"] },
     { placa: "P781BCF", tipoVehiculoId: 3, servicioIds: [1, 4], lavadorId: 3, pasos: ["lavando", "listo"] },
@@ -165,7 +137,7 @@ async function sembrarLavados(app: App, env: Env) {
     { placa: "P118RTZ", tipoVehiculoId: 1, servicioIds: [2, 4], lavadorId: 3, pasos: ["lavando", "listo"], atrasado: true },
   ];
   for (const e of ejemplos) {
-    const r = await enviar("/api/lavados", e);
+    const r = await llamar(app, env, frasco, "/api/lavados", json("POST", e));
     const { id } = (await r.json()) as { id: number };
     if ("atrasado" in e) {
       const hoy = diaGuatemala();
