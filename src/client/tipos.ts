@@ -105,7 +105,8 @@ export interface Lavado {
 export interface Tablero {
   dia: string;
   lavados: Lavado[];
-  totales: { cobradoCentavos: number; porCobrarCentavos: number; totalCentavos: number; numLavados: number };
+  /** El dinero viene en null para el colaborador (solo el dueño lo ve) */
+  totales: { cobradoCentavos: number | null; porCobrarCentavos: number | null; totalCentavos: number | null; numLavados: number };
 }
 
 export interface Sugerencia {

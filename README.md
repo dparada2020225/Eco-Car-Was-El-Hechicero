@@ -94,8 +94,8 @@ Para publicarla, sube el contenido de `dist/demo` a la rama `gh-pages` (GitHub �
 2. **Cada persona toca su nombre y pone su PIN** (4 a 6 dígitos, guardado con hash PBKDF2). La sesión dura **un turno: 12 horas**.
 3. **5 PIN incorrectos bloquean a esa persona 5 minutos.** El dueño la puede desbloquear antes en Ajustes → Colaboradores y PIN.
 4. **Roles** (validados en la API, no solo en la interfaz):
-   - **Colaborador:** registra lavados, cambia estados y cobra.
-   - **Dueño:** además edita catálogo, precios y personas, anula lavados, hace el cierre, ve reportes y respalda.
+   - **Colaborador:** solo ve el **Tablero** y las **Citas**. Registra lavados (ve de quién es la placa y cómo va en la promo), los mueve, recibe anticipos, cobra y entrega. No ve el dinero del día (en su tablero sale cuántos vehículos van), ni el historial, clientes, inventario, gastos, paquetes, cierre, reportes ni ajustes; solo puede abrir los lavados que están en el tablero de hoy.
+   - **Dueño:** todo lo anterior y además edita catálogo, precios y personas, anula lavados, da descuentos, hace el cierre, ve reportes y respalda.
 
 Los lavados **nunca se borran**: el dueño los anula con un motivo y queda quién y cuándo. Si se cobró por error, el dueño puede **deshacer el cobro** (regresa a “Listo”). Todo cambio importante queda en la tabla `auditoria`.
 

@@ -13,7 +13,7 @@ import { requiereModulo } from "../modulos";
 import { idParam, validacion } from "./util";
 
 export const rutasClientes = new Hono<AppEnv>();
-rutasClientes.use("*", conSesion, requiereModulo("clientes"), requiere("ver_clientes"));
+rutasClientes.use("*", conSesion, requiereModulo("clientes"));
 
 const telefono = z
   .string()
@@ -62,7 +62,7 @@ async function guardarPlacas(db: Db, clienteId: number, placas: string[]) {
   }
 }
 
-rutasClientes.get("/", async (c) => {
+rutasClientes.get("/", requiere("ver_clientes"), async (c) => {
   const db = obtenerDb(c.env.DB);
   const q = (c.req.query("q") ?? "").trim();
   const filtro = q
@@ -97,7 +97,8 @@ rutasClientes.get("/", async (c) => {
   });
 });
 
-rutasClientes.get("/por-placa/:placa", async (c) => {
+// También para el colaborador: al registrar un lavado ve de quién es la placa y cómo va en la promo
+rutasClientes.get("/por-placa/:placa", requiere("registrar_lavado"), async (c) => {
   const placa = normalizarPlaca(c.req.param("placa"));
   const db = obtenerDb(c.env.DB);
   const fila = await db
@@ -110,7 +111,7 @@ rutasClientes.get("/por-placa/:placa", async (c) => {
   return c.json({ cliente: { ...fila[0], fidelidad } });
 });
 
-rutasClientes.get("/:id", async (c) => {
+rutasClientes.get("/:id", requiere("ver_clientes"), async (c) => {
   const id = idParam(c);
   if (!id) return c.json({ error: "No encontrado." }, 404);
   const db = obtenerDb(c.env.DB);

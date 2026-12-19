@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { PERMISOS, puede } from "../src/shared/permisos";
+import { olvidarCacheModulos } from "../src/worker/modulos";
 import { montarApp } from "./ayudas";
 
 describe("permisos por rol (tabla)", () => {
-  it("el colaborador registra, cambia estados y cobra", () => {
-    for (const p of ["registrar_lavado", "cambiar_estado", "cobrar", "ver_tablero", "ver_historial"] as const) {
+  it("el colaborador registra, cambia estados, cobra y ve citas; nada más", () => {
+    for (const p of ["registrar_lavado", "cambiar_estado", "cobrar", "ver_tablero", "gestionar_citas", "registrar_anticipo"] as const) {
       expect(puede("colaborador", p)).toBe(true);
+    }
+    for (const p of ["ver_historial", "ver_totales_dia", "ver_clientes", "editar_clientes", "ver_inventario", "mover_inventario", "registrar_gasto", "vender_paquete"] as const) {
+      expect(puede("colaborador", p)).toBe(false);
     }
   });
 
@@ -88,6 +92,7 @@ describe("permisos validados en la API", () => {
       ["GET", "/api/respaldo/estado"],
       ["POST", `/api/lavados/${nuevo.json.id}/revertir-cobro`],
       ["POST", "/api/respaldo/ahora"],
+      ["GET", "/api/lavados/historial?q=P123"],
     ];
     for (const [method, ruta, body] of prohibidas) {
       const r = await t.pedir(ruta, { method, body });
@@ -96,6 +101,12 @@ describe("permisos validados en la API", () => {
     // Y nada cambió
     const detalle = await t.pedir(`/api/lavados/${nuevo.json.id}`);
     expect(detalle.json.lavado.anulado).toBe(false);
+    // En el tablero ve cuántos carros hay, pero no el dinero del día
+    const tablero = (await t.pedir("/api/lavados/tablero")).json;
+    expect(tablero.totales).toEqual({ cobradoCentavos: null, porCobrarCentavos: null, totalCentavos: null, numLavados: 1 });
+    // Un lavado que ya no está en el tablero (de otro día) no lo puede abrir
+    await t.DB.prepare("UPDATE lavados SET estado = 'entregado', dia_cobro = '2020-01-01' WHERE id = ?").bind(nuevo.json.id).run();
+    expect((await t.pedir(`/api/lavados/${nuevo.json.id}`)).status).toBe(404);
   });
 
   it("el dueño sí puede anular (con motivo) y el lavado no se borra", async () => {
@@ -153,5 +164,62 @@ describe("permisos validados en la API", () => {
     await t.entrar(1, "1234");
     const r = await t.pedir("/api/usuarios/1", { method: "PATCH", body: { rol: "colaborador" } });
     expect(r.status).toBe(400);
+  });
+});
+
+describe("colaborador con todos los módulos prendidos", () => {
+  it("solo ve el tablero y las citas; lo demás le da 403", async () => {
+    const t = await montarApp();
+    for (const m of ["inventario", "clientes", "whatsapp", "cobros_avanzados", "paquetes", "gastos", "citas", "estadisticas", "pagina_publica"])
+      await t.DB.prepare("INSERT OR REPLACE INTO modulos (clave, activo) VALUES (?, 1)").bind(m).run();
+    olvidarCacheModulos(t.env.DB);
+    // Un lavado viejo ya cobrado (no está en el tablero de hoy)
+    await t.DB.prepare(
+      "INSERT INTO lavados (id, placa, tipo_vehiculo_id, tipo_vehiculo_nombre, registrado_por, estado, total_centavos, dia, dia_cobro, metodo_pago) VALUES (900, 'P111AAA', 1, 'Carro', 1, 'entregado', 6000, '2026-01-05', '2026-01-05', 'efectivo')",
+    ).run();
+    await t.autorizarTablet();
+    expect((await t.entrar(2, "5678")).status).toBe(200);
+
+    // Lo suyo
+    const tablero = await t.pedir("/api/lavados/tablero");
+    expect(tablero.status).toBe(200);
+    expect(tablero.json.totales.cobradoCentavos).toBeNull();
+    expect(tablero.json.totales.porCobrarCentavos).toBeNull();
+    for (const ruta of ["/api/citas", "/api/catalogo", "/api/acceso/estado"]) { const r = await t.pedir(ruta); expect(r.status, ruta + " " + JSON.stringify(r.json)).toBe(200); }
+    const nuevo = await t.pedir("/api/lavados", { method: "POST", body: { placa: "P222BBB", tipoVehiculoId: 1, servicioIds: [1], lavadorId: 2 } });
+    expect(nuevo.status).toBe(201);
+    expect((await t.pedir(`/api/lavados/${nuevo.json.id}`)).status).toBe(200);
+
+    // Lo del dueño
+    for (const ruta of [
+      "/api/lavados/historial",
+      "/api/lavados/900",
+      "/api/cierre/hoy",
+      "/api/reportes",
+      "/api/estadisticas",
+      "/api/clientes",
+      "/api/clientes/1",
+      "/api/inventario",
+      "/api/inventario/alertas",
+      "/api/gastos",
+      "/api/paquetes",
+      "/api/paquetes/vendidos",
+      "/api/usuarios",
+      "/api/respaldo",
+      "/api/superadmin",
+    ]) {
+      const r = await t.pedir(ruta);
+      expect([403, 404], `${ruta} dio ${r.status}`).toContain(r.status);
+    }
+    for (const [ruta, metodo, body] of [
+      ["/api/ajustes", "PUT", { horario: "x" }],
+      ["/api/gastos", "POST", { categoria: "Agua", descripcion: "x", montoCentavos: 100, metodoPago: "efectivo" }],
+      ["/api/clientes", "POST", { nombre: "Ana" }],
+      ["/api/inventario", "POST", { tipo: "producto", nombre: "Cera", unidad: "litro" }],
+      ["/api/superadmin/modulos/gastos", "PUT", { activo: false }],
+    ] as const) {
+      const r = await t.pedir(ruta, { method: metodo, body });
+      expect(r.status, `${metodo} ${ruta}`).toBe(403);
+    }
   });
 });

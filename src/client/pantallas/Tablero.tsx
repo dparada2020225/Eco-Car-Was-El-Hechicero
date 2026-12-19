@@ -302,22 +302,31 @@ export function TableroDelDia() {
         <div className="flex flex-1 flex-wrap items-center gap-x-6 gap-y-2 rounded-3xl bg-white px-4 py-2 shadow-sm ring-2 ring-stone-200 sm:px-5">
           <div>
             <div className="text-sm font-bold text-stone-600">{datos ? diaLargo(datos.dia) : "Hoy"}</div>
-            <div className="text-sm text-stone-600">Total del día</div>
-            <div className="tabular text-3xl leading-none font-black whitespace-nowrap text-secundario-900 sm:text-4xl">
-              {datos ? formatoQ(datos.totales.totalCentavos) : "—"}
-            </div>
+            {datos && datos.totales.totalCentavos === null ? (
+              <>
+                <div className="text-sm text-stone-600">Vehículos</div>
+                <div className="tabular text-3xl leading-none font-black text-secundario-900 sm:text-4xl">{datos.totales.numLavados}</div>
+              </>
+            ) : (
+              <>
+                <div className="text-sm text-stone-600">Total del día</div>
+                <div className="tabular text-3xl leading-none font-black whitespace-nowrap text-secundario-900 sm:text-4xl">
+                  {datos ? formatoQ(datos.totales.totalCentavos ?? 0) : "—"}
+                </div>
+              </>
+            )}
           </div>
-          {datos && (
+          {datos && datos.totales.totalCentavos !== null && (
             <div className="flex gap-4 text-base sm:gap-6 sm:text-lg">
               {conCobros && (
               <>
               <div>
                 <div className="text-sm text-stone-600">Cobrado</div>
-                <div className="tabular font-extrabold whitespace-nowrap text-listo-700">{formatoQ(datos.totales.cobradoCentavos)}</div>
+                <div className="tabular font-extrabold whitespace-nowrap text-listo-700">{formatoQ(datos.totales.cobradoCentavos ?? 0)}</div>
               </div>
               <div>
                 <div className="text-sm text-stone-600">Por cobrar</div>
-                <div className="tabular font-extrabold whitespace-nowrap text-amber-700">{formatoQ(datos.totales.porCobrarCentavos)}</div>
+                <div className="tabular font-extrabold whitespace-nowrap text-amber-700">{formatoQ(datos.totales.porCobrarCentavos ?? 0)}</div>
               </div>
               </>
               )}

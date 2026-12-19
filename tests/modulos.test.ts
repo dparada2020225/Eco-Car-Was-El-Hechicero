@@ -92,13 +92,15 @@ describe("inventario", () => {
     const id = creado.json.item.id as number;
     await t.pedir("/api/inventario", { method: "POST", body: { tipo: "herramienta", nombre: "Hidrolavadora", cantidad: 1, estado: "bueno" } });
 
-    // Un colaborador registra que usó, pero no puede crear productos
+    // El colaborador no ve el inventario
     await cambiarA(t, 2, "5678");
+    expect((await t.pedir("/api/inventario")).status).toBe(403);
+    expect((await t.pedir(`/api/inventario/${id}/movimiento`, { method: "POST", body: { tipo: "salida", cantidad: 1 } })).status).toBe(403);
+    await cambiarA(t, 1, "1234");
     expect((await t.pedir(`/api/inventario/${id}/movimiento`, { method: "POST", body: { tipo: "salida", cantidad: 5 } })).status).toBe(400);
     const salida = await t.pedir(`/api/inventario/${id}/movimiento`, { method: "POST", body: { tipo: "salida", cantidad: 1.75 } });
     expect(salida.status).toBe(200);
     expect(salida.json.quedanMilesimas).toBe(750);
-    expect((await t.pedir("/api/inventario", { method: "POST", body: { tipo: "producto", nombre: "Cera" } })).status).toBe(403);
     expect((await t.pedir("/api/inventario/alertas")).json.bajos.map((b: { nombre: string }) => b.nombre)).toEqual(["Shampoo"]);
 
     // El dueño compra 4 galones con efectivo de la caja: va como gasto y baja el efectivo esperado
@@ -261,13 +263,13 @@ describe("gastos y citas", () => {
     await conModulos(t, "gastos");
     const { id } = await lavadoListo(t, "P400DDD");
     await t.pedir(`/api/lavados/${id}/cobrar`, { method: "POST", body: { metodoPago: "efectivo" } });
+    // El colaborador no ve ni anota gastos
     await cambiarA(t, 2, "5678");
+    expect((await t.pedir("/api/gastos")).status).toBe(403);
+    expect((await t.pedir("/api/gastos", { method: "POST", body: { categoria: "Agua", descripcion: "x", montoCentavos: 100, metodoPago: "efectivo" } })).status).toBe(403);
+    await cambiarA(t, 1, "1234");
     const g = await t.pedir("/api/gastos", { method: "POST", body: { categoria: "Agua", descripcion: "Garrafones", montoCentavos: 2500, metodoPago: "efectivo" } });
     expect(g.status).toBe(201);
-    expect((await t.pedir(`/api/gastos/${g.json.gasto.id}/anular`, { method: "POST", body: { motivo: "error" } })).status).toBe(403);
-    // El colaborador no ve la ganancia
-    expect((await t.pedir("/api/gastos")).json.ganancia).toBeNull();
-    await cambiarA(t, 1, "1234");
     const lista = (await t.pedir("/api/gastos")).json;
     expect(lista.ganancia).toEqual({ ingresosCentavos: 6000, gastosCentavos: 2500, gananciaCentavos: 3500 });
     expect((await cierreHoy(t)).efectivoEsperadoCentavos).toBe(3500);

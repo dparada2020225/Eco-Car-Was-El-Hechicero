@@ -71,10 +71,17 @@ rutasLavados.get("/tablero", requiere("ver_tablero"), async (c) => {
   // Cobrado: lo que pagaron los entregados (sin descuentos). Por cobrar: lo que falta de los pendientes (sin anticipos).
   const cobrado = filas.filter((l) => l.estado === "entregado").reduce((s, l) => s + l.totalCentavos - l.descuentoCentavos, 0);
   const porCobrar = filas.filter((l) => l.estado !== "entregado").reduce((s, l) => s + l.totalCentavos - l.anticipoCentavos, 0);
+  // El dinero del día solo lo ve el dueño; el colaborador ve cuántos vehículos van
+  const conDinero = puede(c.get("usuario").rol, "ver_totales_dia");
   return c.json({
     dia: hoy,
     lavados: detalle,
-    totales: { cobradoCentavos: cobrado, porCobrarCentavos: porCobrar, totalCentavos: cobrado + porCobrar, numLavados: filas.length },
+    totales: {
+      cobradoCentavos: conDinero ? cobrado : null,
+      porCobrarCentavos: conDinero ? porCobrar : null,
+      totalCentavos: conDinero ? cobrado + porCobrar : null,
+      numLavados: filas.length,
+    },
   });
 });
 
@@ -637,12 +644,16 @@ rutasLavados.get("/historial", requiere("ver_historial"), requiereModulo("histor
   return c.json({ lavados: await conDetalle(db, filas) });
 });
 
-rutasLavados.get("/:id", requiere("ver_historial"), async (c) => {
+rutasLavados.get("/:id", requiere("ver_tablero"), async (c) => {
   const id = idParam(c);
   if (!id) return c.json({ error: "Lavado no encontrado." }, 404);
   const db = obtenerDb(c.env.DB);
   const filas = await db.select().from(lavados).where(eq(lavados.id, id));
   if (filas.length === 0) return c.json({ error: "Lavado no encontrado." }, 404);
+  // Sin historial (colaborador): solo los que están en el tablero de hoy
+  const l = filas[0];
+  const enTablero = (PENDIENTES as readonly string[]).includes(l.estado) || l.diaCobro === diaGuatemala();
+  if (!puede(c.get("usuario").rol, "ver_historial") && !enTablero) return c.json({ error: "Lavado no encontrado." }, 404);
   const [detalle] = await conDetalle(db, filas);
   return c.json({ lavado: detalle });
 });
