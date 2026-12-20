@@ -4,12 +4,12 @@
  * a la app solo se entra con su propio link.
  *
  * Diseño: rótulo pintado a mano (letra Lilita One con sombra de color) y el banderín de colores
- * que cuelga en el local. Lo único que se mueve solo es la escena del lavado y la galería.
+ * que cuelga en el local. Lo único que se mueve solo es la escena del detallado y la galería.
  */
 import type { Ajustes } from "../shared/ajustes";
 import { numeroWhatsapp } from "../shared/ajustes";
 import { formatoQ } from "../shared/dinero";
-import { escenaLavado } from "./escena";
+import { escenaDetallado, pasosDetallado } from "./escena";
 
 export interface ServicioPublico {
   nombre: string;
@@ -61,7 +61,7 @@ const ESTILOS = `
   --espuma:#f4f7f9;--blanco:#fff;--carbon:#232529;--texto:#2b2e33;--suave:#5b626b;--borde:#dde5eb;
   --azul:#3d7095;--azul-osc:#2a5476;--agua:#e3eef5;
   --b1:#e0457b;--b2:#f2b632;--b3:#2fa36b;--b4:#3fa2db;
-  --salida:cubic-bezier(.16,1,.3,1);--ciclo:9s
+  --salida:cubic-bezier(.16,1,.3,1)
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
@@ -98,7 +98,7 @@ img{display:block;max-width:100%}
 .portada .direccion{display:flex;gap:.45rem;align-items:center;margin-top:1.4rem;color:var(--suave);font-weight:700}
 .lavadero{background:var(--agua);border-radius:1.75rem;padding:1.1rem 1.1rem .9rem;border:1px solid #d3e3ed}
 .escena{display:block;width:100%;height:auto}
-.pasos{display:flex;justify-content:center;gap:.4rem;margin-top:.5rem}
+.pasos{display:flex;flex-wrap:wrap;justify-content:center;gap:.3rem;margin-top:.5rem}
 .paso{padding:.3rem .85rem;border-radius:999px;font-weight:800;font-size:.95rem;color:var(--suave);background:transparent}
 
 /* Secciones */
@@ -145,56 +145,6 @@ footer{background:var(--carbon);color:#b9bec5;padding:1.8rem 0;font-size:.95rem}
 footer .ancho{display:flex;align-items:center;gap:.8rem}
 footer img{width:2.4rem;height:2.4rem;background:#fff;border-radius:50%;padding:.15rem}
 
-/* Escena del lavado */
-.auto{animation:manejar var(--ciclo) infinite}
-@keyframes manejar{
-  0%{transform:translateX(-700px);animation-timing-function:var(--salida)}
-  11%{transform:translateX(0)}
-  86%{transform:translateX(0);animation-timing-function:cubic-bezier(.5,0,.75,.3)}
-  97%,100%{transform:translateX(760px)}
-}
-.rueda{transform-box:fill-box;transform-origin:50% 50%;animation:girar var(--ciclo) infinite}
-@keyframes girar{
-  0%{transform:rotate(0);animation-timing-function:var(--salida)}
-  11%{transform:rotate(420deg)}
-  86%{transform:rotate(420deg);animation-timing-function:cubic-bezier(.5,0,.75,.3)}
-  97%,100%{transform:rotate(1180deg)}
-}
-.sucio{animation:limpiar var(--ciclo) linear infinite}
-@keyframes limpiar{0%,40%{clip-path:inset(0 0 0 0)}64%,100%{clip-path:inset(0 0 0 100%)}}
-.burbuja{transform-box:fill-box;transform-origin:50% 50%;animation:espumar var(--ciclo) infinite both;animation-delay:var(--d)}
-@keyframes espumar{
-  0%,13%{transform:scale(0);animation-timing-function:cubic-bezier(.34,1.56,.64,1)}
-  20%,78%{transform:scale(1)}
-  80%,100%{transform:scale(0)}
-}
-.agua{animation:enjuagar var(--ciclo) linear infinite}
-@keyframes enjuagar{
-  0%,37%{transform:translateX(100px);opacity:0}
-  40%{transform:translateX(100px);opacity:1}
-  64%{transform:translateX(512px);opacity:1}
-  67%,100%{transform:translateX(512px);opacity:0}
-}
-.chorro{stroke-dasharray:7 9;animation:caer .45s linear infinite}
-@keyframes caer{to{stroke-dashoffset:-16}}
-.reflejo{animation:reflejar var(--ciclo) infinite}
-@keyframes reflejar{
-  0%,65%{transform:translateX(-120px);opacity:0;animation-timing-function:var(--salida)}
-  67%{opacity:1}
-  80%{transform:translateX(620px);opacity:1}
-  81%,100%{transform:translateX(620px);opacity:0}
-}
-.brillo{transform-box:fill-box;transform-origin:50% 50%;opacity:0;animation:destellar var(--ciclo) infinite both;animation-delay:var(--d)}
-@keyframes destellar{
-  0%,68%{transform:scale(0) rotate(0);opacity:0}
-  72%{transform:scale(1) rotate(45deg);opacity:1}
-  78%,100%{transform:scale(0) rotate(90deg);opacity:0}
-}
-.paso{animation:var(--n) var(--ciclo) infinite}
-@keyframes paso1{0%,12%{background:transparent;color:var(--suave)}13%,38%{background:var(--blanco);color:var(--carbon)}39%,100%{background:transparent;color:var(--suave)}}
-@keyframes paso2{0%,38%{background:transparent;color:var(--suave)}39%,65%{background:var(--blanco);color:var(--carbon)}66%,100%{background:transparent;color:var(--suave)}}
-@keyframes paso3{0%,65%{background:transparent;color:var(--suave)}66%,86%{background:var(--blanco);color:var(--carbon)}87%,100%{background:transparent;color:var(--suave)}}
-
 @media (max-width:56rem){
   .portada .ancho,.visitanos .ancho{grid-template-columns:1fr}
   .portada{padding-top:2rem}
@@ -214,9 +164,7 @@ footer img{width:2.4rem;height:2.4rem;background:#fff;border-radius:50%;padding:
 }
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
-  .auto,.rueda,.sucio,.agua,.burbuja,.reflejo,.chorro,.paso,.cinta,.boton{animation:none!important;transition:none!important}
-  .sucio,.agua,.reflejo{display:none}
-  .brillo{opacity:1;transform:none}
+  .cinta,.boton{animation:none!important;transition:none!important}
   .galeria{overflow-x:auto}
   .cinta + .cinta{display:none}
 }
@@ -340,8 +288,8 @@ ${descripcion ? `<p class="bajada">${esc(descripcion)}</p>` : ""}
 ${direccion ? `<p class="direccion">${ICONO.pin}${esc(direccion)}</p>` : ""}
 </div>
 <div class="lavadero">
-${escenaLavado()}
-<div class="pasos" aria-hidden="true"><span class="paso" style="--n:paso1">Espuma</span><span class="paso" style="--n:paso2">Enjuague</span><span class="paso" style="--n:paso3">Brillo</span></div>
+${escenaDetallado()}
+${pasosDetallado()}
 </div>
 </div></div>
 
