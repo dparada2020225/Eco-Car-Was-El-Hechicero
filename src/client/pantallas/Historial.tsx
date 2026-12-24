@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
 import type { Lavado } from "../tipos";
 import { formatoQ } from "../../shared/dinero";
-import { diaGuatemala, diaLargo, horaGuatemala } from "../../shared/fechas";
+import { diaCorto, diaGuatemala, diaLargo, horaGuatemala } from "../../shared/fechas";
 import { NOMBRE_ESTADO, NOMBRE_METODO } from "../../shared/estados";
 import { normalizarPlaca } from "../../shared/placa";
 import { Boton, Cargando, MensajeError, Opcion } from "../componentes/ui";
@@ -115,7 +115,7 @@ export function Historial() {
             <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 text-sm text-stone-600">
               <span className="flex items-center gap-1">
                 {!busqueda.dia && `${l.dia} · `}
-                {horaGuatemala(l.creadoEn)} ·
+                {busqueda.dia ? "" : `${diaCorto(l.dia)}, `}{horaGuatemala(l.creadoEn)} ·
                 <IconoPersona tam={15} />
                 {l.lavadorNombre ?? "—"}
               </span>
@@ -132,7 +132,7 @@ export function Historial() {
         ))}
         {!historial.isLoading && lista.length === 0 && (
           <p className="rounded-2xl bg-white p-8 text-center text-stone-600 ring-2 ring-stone-200">
-            No hay lavados con esa búsqueda. Prueba con otra fecha o con Cualquier fecha.
+            {busqueda.dia ? "No hay lavados con esa búsqueda. Prueba con otra fecha o con Cualquier fecha." : "No hay lavados con esa búsqueda."}
           </p>
         )}
       </div>
@@ -142,7 +142,7 @@ export function Historial() {
         <table className="w-full text-left text-lg">
           <thead className="bg-stone-100 text-base text-stone-600">
             <tr>
-              <th className="px-4 py-3">Hora</th>
+              <th className="px-4 py-3">{busqueda.dia ? "Hora" : "Día y hora"}</th>
               <th className="px-4 py-3">Placa</th>
               <th className="px-4 py-3">Vehículo y servicio</th>
               <th className="px-4 py-3">Lavador</th>
@@ -159,7 +159,7 @@ export function Historial() {
               >
                 <td className="px-4 py-3 whitespace-nowrap">
                   {!busqueda.dia && <span className="block text-sm">{l.dia}</span>}
-                  {horaGuatemala(l.creadoEn)}
+                  {busqueda.dia ? "" : `${diaCorto(l.dia)}, `}{horaGuatemala(l.creadoEn)}
                 </td>
                 <td className={`px-4 py-3 font-mono font-black ${l.anulado ? "line-through" : ""}`}>{l.placa}</td>
                 <td className="px-4 py-3">
@@ -182,7 +182,7 @@ export function Historial() {
             {!historial.isLoading && lista.length === 0 && (
               <tr>
                 <td colSpan={6} className="p-10 text-center text-stone-600">
-                  No hay lavados con esa búsqueda. Prueba con otra fecha o con Cualquier fecha.
+                  {busqueda.dia ? "No hay lavados con esa búsqueda. Prueba con otra fecha o con Cualquier fecha." : "No hay lavados con esa búsqueda."}
                 </td>
               </tr>
             )}

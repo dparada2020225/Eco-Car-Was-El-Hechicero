@@ -14,6 +14,7 @@ import type { AppEnv } from "../env";
 import { idParam, validacion } from "./util";
 import { leerModulos, requiereModulo } from "../modulos";
 import { clienteDePlaca, clientesDe } from "../cobro";
+import { enTrozos } from "../trozos";
 import { puede } from "../../shared/permisos";
 
 export const rutasLavados = new Hono<AppEnv>();
@@ -23,7 +24,7 @@ rutasLavados.use("*", conSesion);
 async function conDetalle(db: Db, filas: Lavado[]) {
   if (filas.length === 0) return [];
   const ids = filas.map((l) => l.id);
-  const items = await db.select().from(lavadoItems).where(inArray(lavadoItems.lavadoId, ids));
+  const items = await enTrozos(ids, (t) => db.select().from(lavadoItems).where(inArray(lavadoItems.lavadoId, t)));
   const idsUsuarios = [
     ...new Set(
       filas.flatMap((l) => [l.lavadorId, l.registradoPor, l.entregadoPor, l.anuladoPor]).filter((x): x is number => !!x),
@@ -31,10 +32,9 @@ async function conDetalle(db: Db, filas: Lavado[]) {
   ];
   const nombres = new Map<number, string>();
   if (idsUsuarios.length) {
-    const us = await db
-      .select({ id: usuarios.id, nombre: usuarios.nombre })
-      .from(usuarios)
-      .where(inArray(usuarios.id, idsUsuarios));
+    const us = await enTrozos(idsUsuarios, (t) =>
+      db.select({ id: usuarios.id, nombre: usuarios.nombre }).from(usuarios).where(inArray(usuarios.id, t)),
+    );
     for (const u of us) nombres.set(u.id, u.nombre);
   }
   const clientesMapa = await clientesDe(db, [...new Set(filas.map((l) => l.clienteId).filter((x): x is number => !!x))]);
@@ -545,7 +545,7 @@ rutasLavados.post(
   },
 );
 
-/** Historial: buscar por placa (o parte) y/o por fecha. */
+/** Historial: buscar por placa (o parte) y/o por fecha; sin ninguno, los 200 más recientes de cualquier día. */
 rutasLavados.get("/historial", requiere("ver_historial"), requiereModulo("historial"), async (c) => {
   const placa = normalizarPlaca(c.req.query("placa") ?? "");
   const dia = c.req.query("dia") ?? "";
@@ -558,7 +558,6 @@ rutasLavados.get("/historial", requiere("ver_historial"), requiereModulo("histor
   }
   if (anulados === "solo") condiciones.push(eq(lavados.anulado, true));
   if (anulados === "excluir") condiciones.push(eq(lavados.anulado, false));
-  if (!placa && !dia && anulados !== "solo") condiciones.push(eq(lavados.dia, diaGuatemala()));
 
   const db = obtenerDb(c.env.DB);
   const filas = await db

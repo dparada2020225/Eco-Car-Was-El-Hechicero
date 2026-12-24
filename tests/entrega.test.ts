@@ -80,3 +80,19 @@ describe("fecha de entrega prometida", () => {
     expect((await pedir("/api/lavados", { method: "POST", body: nuevo() })).status).toBe(201);
   });
 });
+
+describe("historial", () => {
+  it("con «Cualquier fecha» trae lavados de otros días, no solo los de hoy", async () => {
+    const t = await montarApp();
+    await t.autorizarTablet();
+    await t.entrar(1, "1234");
+    const r = await t.pedir("/api/lavados", { method: "POST", body: { placa: "P900AAA", tipoVehiculoId: 1, servicioIds: [2], lavadorId: 2 } });
+    expect(r.status).toBe(201);
+    // Lo pasamos a una semana atrás, como si fuera de otro día
+    await t.DB.prepare("UPDATE lavados SET dia = '2026-01-05' WHERE id = ?").bind(r.json.id).run();
+    const todos = await t.pedir("/api/lavados/historial");
+    expect(todos.json.lavados.map((l: { placa: string }) => l.placa)).toContain("P900AAA");
+    const hoy = await t.pedir("/api/lavados/historial?dia=2026-01-06");
+    expect(hoy.json.lavados).toHaveLength(0);
+  });
+});

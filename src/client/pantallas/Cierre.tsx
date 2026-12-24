@@ -164,7 +164,7 @@ export function CierreDelDia() {
                 {datos.data!.cierre && (
                   <p className="rounded-2xl bg-primario-50 p-4 text-base text-primario-900 ring-2 ring-primario-200 sm:text-lg">
                     <IconoCheck className="mr-1 inline-block -translate-y-px" />
-                    Cerrado por {datos.data!.cierre.cerradoPorNombre ?? "—"} el {fechaHoraGuatemala(datos.data!.cierre.creadoEn)}. Contó{" "}
+                    Cerrado por {datos.data!.cierre.cerradoPorNombre ?? "—"} el {fechaHoraGuatemala(datos.data!.cierre.creadoEn)} y contó{" "}
                     {formatoQ(datos.data!.cierre.efectivoContadoCentavos)} · <Diferencia centavos={datos.data!.cierre.diferenciaCentavos} />.
                     Si cobraron algo después, puedes rehacer el cierre.
                   </p>
@@ -187,17 +187,23 @@ export function CierreDelDia() {
                   alTocar={(t) => setTexto((a) => agregarAMonto(a, t))}
                   alBorrar={() => setTexto((a) => a.slice(0, -1))}
                 />
+                <label htmlFor="notas-cierre" className="block text-stone-600">
+                  Notas (opcional)
+                </label>
                 <input
+                  id="notas-cierre"
                   value={notas}
                   onChange={(e) => setNotas(e.target.value)}
-                  placeholder="Notas (opcional)"
+                  placeholder="Ej. faltaron Q 5 de vuelto"
                   className="min-h-12 w-full rounded-2xl border-2 border-stone-300 px-4 text-lg focus:border-primario-500 focus:outline-none"
                 />
                 <MensajeError error={guardar.error} />
                 {guardar.isSuccess && !guardar.isPending && <p className="font-bold text-primario-700">Cierre guardado.</p>}
-                <Boton grande className="w-full" disabled={contado === null || guardar.isPending} onClick={() => guardar.mutate()}>
-                  {guardar.isPending ? "Guardando…" : datos.data!.cierre ? "Rehacer cierre" : "Guardar cierre"}
-                </Boton>
+                <div className="sticky bottom-3 z-10 rounded-2xl bg-white shadow-[0_-8px_16px_-8px_rgb(0_0_0/0.15)]">
+                  <Boton grande className="w-full" disabled={contado === null || guardar.isPending} onClick={() => guardar.mutate()}>
+                    {guardar.isPending ? "Guardando…" : datos.data!.cierre ? "Rehacer cierre" : "Guardar cierre"}
+                  </Boton>
+                </div>
               </div>
             </div>
           )}

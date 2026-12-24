@@ -436,7 +436,7 @@ export function TableroDelDia() {
           }}
         />
       )}
-      {aviso && (
+      {aviso && !cobrando && !detalle && (
         <div
           key={aviso.texto}
           role="status"

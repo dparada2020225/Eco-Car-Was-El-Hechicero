@@ -1,3 +1,4 @@
+import { enTrozos } from "../trozos";
 import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
@@ -73,14 +74,14 @@ rutasClientes.get("/", requiere("ver_clientes"), async (c) => {
     .orderBy(asc(clientes.nombre))
     .limit(200);
   const ids = lista.map((x) => x.id);
-  const placas = ids.length ? await db.select().from(clientesPlacas).where(inArray(clientesPlacas.clienteId, ids)) : [];
-  const visitas = ids.length
-    ? await db
-        .select({ clienteId: lavados.clienteId, n: sql<number>`count(*)`, ultimo: sql<string>`max(${lavados.dia})` })
-        .from(lavados)
-        .where(and(inArray(lavados.clienteId, ids), eq(lavados.anulado, false)))
-        .groupBy(lavados.clienteId)
-    : [];
+  const placas = await enTrozos(ids, (t) => db.select().from(clientesPlacas).where(inArray(clientesPlacas.clienteId, t)));
+  const visitas = await enTrozos(ids, (t) =>
+    db
+      .select({ clienteId: lavados.clienteId, n: sql<number>`count(*)`, ultimo: sql<string>`max(${lavados.dia})` })
+      .from(lavados)
+      .where(and(inArray(lavados.clienteId, t), eq(lavados.anulado, false)))
+      .groupBy(lavados.clienteId),
+  );
   return c.json({
     clientes: lista.map((x) => ({
       ...x,

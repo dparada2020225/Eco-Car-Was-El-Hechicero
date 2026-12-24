@@ -278,7 +278,7 @@ export function NuevoLavado() {
           </div>
         </div>
 
-        <div className="sticky bottom-0 z-10 mt-auto flex flex-wrap items-center gap-3 rounded-3xl bg-secundario-800 p-3 text-white shadow-lg sm:gap-4 sm:p-4 lg:static lg:shadow-none">
+        <div className="sticky bottom-0 z-10 mt-auto flex flex-wrap items-center gap-3 rounded-3xl bg-secundario-800 p-3 text-white shadow-lg sm:gap-4 sm:p-4">
           <div className="flex-1">
             <div className="text-secundario-200">Total</div>
             <div className="tabular text-4xl font-black whitespace-nowrap sm:text-5xl">{formatoQ(total)}</div>

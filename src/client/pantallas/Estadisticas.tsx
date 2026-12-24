@@ -41,7 +41,7 @@ function Tarjeta({ titulo, valor, children }: { titulo: string; valor: string; c
   return (
     <div className="rounded-3xl bg-white p-4 ring-2 ring-stone-200">
       <div className="text-sm font-bold text-stone-500">{titulo}</div>
-      <div className="text-2xl font-black tabular-nums sm:text-3xl">{valor}</div>
+      <div className="text-2xl font-black whitespace-nowrap tabular-nums sm:text-3xl">{valor}</div>
       {children}
     </div>
   );
@@ -57,7 +57,8 @@ function Columnas({
   cadaEtiqueta = 1,
   alto = 160,
 }: {
-  datos: { etiqueta: string; valor: number; detalle?: string }[];
+  /** etiqueta: la del globo; eje: la de abajo (más corta), si no es la misma */
+  datos: { etiqueta: string; eje?: string; valor: number; detalle?: string }[];
   formato: (n: number) => string;
   cadaEtiqueta?: number;
   alto?: number;
@@ -94,10 +95,12 @@ function Columnas({
           </div>
         )}
       </div>
-      <div className="mt-1 flex gap-0.5">
+      <div className="mt-1 flex h-4 gap-0.5" aria-hidden="true">
         {datos.map((d, i) => (
-          <span key={i} className="min-w-0 flex-1 truncate text-center text-xs text-stone-500">
-            {i % cadaEtiqueta === 0 ? d.etiqueta : ""}
+          <span key={i} className="relative min-w-0 flex-1">
+            {i % cadaEtiqueta === 0 && (
+              <span className="absolute left-1/2 -translate-x-1/2 whitespace-nowrap text-xs text-stone-500">{d.eje ?? d.etiqueta}</span>
+            )}
           </span>
         ))}
       </div>
@@ -157,7 +160,7 @@ export function Estadisticas() {
           <p className="text-base text-stone-600">
             Del {diaCorto(d.desde)} al {diaCorto(d.hasta)}, comparado con los {dias} días anteriores.
           </p>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid gap-2 sm:grid-cols-3">
             <Tarjeta titulo="Entró" valor={formatoQ(d.actual.ingresosCentavos)}>
               <Cambio actual={d.actual.ingresosCentavos} anterior={d.anterior.ingresosCentavos} />
             </Tarjeta>
@@ -178,6 +181,7 @@ export function Estadisticas() {
                 <Columnas
                   datos={d.actual.dias.map((x) => ({
                     etiqueta: diaCorto(x.dia),
+                    eje: dias <= 7 ? diaCorto(x.dia).split(" ").slice(0, 2).join(" ") : String(Number(x.dia.slice(8))),
                     valor: x.ingresosCentavos,
                     detalle: `${x.numLavados} lavados`,
                   }))}

@@ -341,11 +341,12 @@ function script() {
     botones.forEach((b, k) => b.addEventListener("click", () => { mostrar(k); programar(); }));
     const cambiarPausa = (p) => { pausado = p; portada.classList.toggle("pausado", p); programar(); };
     portada.querySelector(".detener").addEventListener("click", () => { cambiarPausa(true); portada.querySelector(".reanudar").focus(); });
-    portada.querySelector(".reanudar").addEventListener("click", () => { cambiarPausa(false); portada.querySelector(".detener").focus(); });
+    portada.querySelector(".reanudar").addEventListener("click", () => { encima = false; cambiarPausa(false); portada.querySelector(".detener").focus(); });
     const escaparate = portada.querySelector(".escaparate");
     escaparate.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") { encima = true; programar(); } });
     escaparate.addEventListener("pointerleave", () => { encima = false; programar(); });
-    portada.addEventListener("focusin", () => { encima = true; programar(); });
+    // Solo se detiene con el foco del teclado (no al tocar los botones)
+    portada.addEventListener("focusin", (e) => { if (e.target.matches(":focus-visible") && !e.target.closest(".mandos")) { encima = true; programar(); } });
     portada.addEventListener("focusout", () => { encima = false; programar(); });
     document.addEventListener("visibilitychange", programar);
     // Deslizar con el dedo
@@ -607,7 +608,7 @@ ${pasosDetallado()}
 <section id="trabajos" class="trabajos">
 <div class="ancho">
 <h2 class="rotulo">Así quedan</h2>
-<p class="intro">Fotos de nuestro trabajo en ${esc(localEn)}. Pasa el cursor para detenerlas.</p>
+<p class="intro">Fotos de nuestro trabajo en ${esc(localEn)}. Tócalas o pasa el cursor para detenerlas.</p>
 </div>
 <div class="galeria" tabindex="0" aria-label="Galería de trabajos">
 ${cinta(GALERIA.slice(0, 6).concat(GALERIA.slice(6)))}
@@ -625,7 +626,7 @@ ${tiktok ? `<div class="ancho"><div class="acciones"><a class="boton linea" href
 <div><dt>3</dt><dd>tipos de vehículo: carros, camionetas y motos</dd></div>
 </dl>
 ${direccion ? `<p class="dato">${ICONO.pin}<span>${esc(direccion)}</span></p>` : ""}
-${horario.length ? `<div class="dato horario">${ICONO.reloj}<div>${horario.map((l) => `<p>${esc(l)}</p>`).join("")}</div></div>` : ""}
+${horario.length ? `<div class="dato horario">${ICONO.reloj}<div>${horario.map((l) => `<p>${esc(l).replace(/(\d) ([ap])\. m\./g, "$1\u00a0$2.\u00a0m.")}</p>`).join("")}</div></div>` : ""}
 <div class="acciones">${botonMapa("principal")}${urlWa ? `<a class="boton linea" href="${esc(urlWa)}" target="_blank" rel="noopener">${ICONO.wa}WhatsApp</a>` : ""}</div>
 ${redes.length ? `<div class="redes">${redes.map(([r, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${r}</a>`).join("")}</div>` : ""}
 </div>
