@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Esqueleto } from "./ui";
 
 export const campo =
-  "min-h-12 w-full rounded-2xl border-2 border-stone-300 bg-white px-4 text-lg focus:border-primario-500 focus:outline-none";
+  "min-h-12 w-full rounded-2xl border-2 border-stone-300 bg-superficie px-4 text-lg focus:border-primario-500 focus:outline-none";
 
 /** Título de pantalla con acciones a la derecha. */
 export function Encabezado({ titulo, children }: { titulo: string; children?: ReactNode }) {
@@ -46,11 +46,11 @@ export function Interruptor({
       disabled={deshabilitado}
       onClick={() => alCambiar(!activo)}
       className={`presionable relative h-10 w-18 shrink-0 rounded-full transition-colors disabled:opacity-50 ${
-        activo ? "bg-primario-600" : "bg-stone-300"
+        activo ? "bg-azul-600" : "bg-stone-300"
       }`}
     >
       <span
-        className={`absolute top-1 left-1 size-8 rounded-full bg-white shadow transition-transform duration-200 ease-out ${
+        className={`absolute top-1 left-1 size-8 rounded-full bg-superficie shadow transition-transform duration-200 ease-out ${
           activo ? "translate-x-8" : ""
         }`}
       />
@@ -60,7 +60,7 @@ export function Interruptor({
 
 /** Mensaje cuando una lista está vacía. */
 export function Vacio({ children }: { children: ReactNode }) {
-  return <p className="rounded-3xl bg-white p-6 text-center text-lg text-stone-500 ring-2 ring-stone-200">{children}</p>;
+  return <p className="rounded-3xl bg-superficie p-6 text-center text-lg text-stone-500 ring-2 ring-stone-200">{children}</p>;
 }
 
 /** Bloques grises con la forma de una lista mientras carga. */

@@ -8,6 +8,13 @@
     <meta name="robots" content="noindex, nofollow" />
     <!-- Si cambias el color secundario, cambia también este theme-color y el del manifest -->
     <meta name="theme-color" content="#25272b" />
+    <script>
+      // Modo oscuro antes de pintar (la lógica completa está en src/client/tema.ts)
+      try {
+        var t = localStorage.getItem("hechicero_tema");
+        if (t === "oscuro" || (t !== "claro" && matchMedia("(prefers-color-scheme: dark)").matches)) document.documentElement.classList.add("oscuro");
+      } catch (e) {}
+    </script>
     <link rel="icon" type="image/svg+xml" href="/logo.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/iconos/apple-touch-icon.png" />

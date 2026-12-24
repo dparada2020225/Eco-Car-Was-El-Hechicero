@@ -86,8 +86,10 @@ export function TarjetaCita({ cita: c, hoy, alEditar }: { cita: Cita; hoy: strin
   });
   const wa = numeroWhatsapp(c.telefono);
   const pendiente = c.estado === "pendiente";
+  // Cancelar pide confirmación ahí mismo (está junto a «Cambiar» y es fácil tocarlo sin querer)
+  const [confirmando, setConfirmando] = useState(false);
   return (
-    <li className={`rounded-3xl bg-white p-4 ring-2 ${pendiente ? "ring-secundario-200" : "ring-stone-200 opacity-75"}`}>
+    <li className={`rounded-3xl bg-superficie p-4 ring-2 ${pendiente ? "ring-secundario-200" : "ring-stone-200 opacity-75"}`}>
       <div className="flex flex-wrap items-start gap-3">
         <div className="w-24 shrink-0 text-xl font-black tabular-nums text-secundario-800">{horaBonita(c.hora)}</div>
         <div className="min-w-0 flex-1">
@@ -114,7 +116,22 @@ export function TarjetaCita({ cita: c, hoy, alEditar }: { cita: Cita; hoy: strin
           </a>
         )}
       </div>
-      {pendiente && (
+      {pendiente && confirmando && (
+        <div role="alertdialog" aria-label="Confirmar cancelación" className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl bg-red-50 p-3 ring-2 ring-red-200">
+          <span className="mr-auto text-base font-bold text-red-900">¿Cancelar la cita de {c.nombre}?</span>
+          <Boton variante="claro" onClick={() => setConfirmando(false)}>
+            No, dejarla
+          </Boton>
+          <Boton
+            variante="peligro"
+            disabled={cambiar.isPending}
+            onClick={() => cambiar.mutate("cancelada", { onSuccess: () => setConfirmando(false) })}
+          >
+            Sí, cancelar
+          </Boton>
+        </div>
+      )}
+      {pendiente && !confirmando && (
         <div className="mt-3 flex flex-wrap gap-2">
           {c.dia <= hoy && (
             <Boton onClick={() => navegar(`/nuevo?cita=${c.id}`)}>Llegó: registrar lavado</Boton>
@@ -129,7 +146,7 @@ export function TarjetaCita({ cita: c, hoy, alEditar }: { cita: Cita; hoy: strin
               No vino
             </Boton>
           )}
-          <Boton variante="fantasma" className="text-red-700" disabled={cambiar.isPending} onClick={() => cambiar.mutate("cancelada")}>
+          <Boton variante="fantasma" className="text-red-700" disabled={cambiar.isPending} onClick={() => setConfirmando(true)}>
             Cancelar cita
           </Boton>
         </div>

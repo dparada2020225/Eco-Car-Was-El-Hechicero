@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, ErrorApi, post } from "../api";
+import { api, ErrorApi, post, salida } from "../api";
 import { useAcceso } from "../sesion";
 import type { UsuarioEntrada } from "../tipos";
 import { Boton, Cargando, MensajeError } from "../componentes/ui";
@@ -46,6 +46,7 @@ export function Entrar() {
   const entrar = useMutation({
     mutationFn: () => post("/acceso/entrar", { usuarioId: elegido!.id, pin }),
     onSuccess: async () => {
+      salida.motivo = null;
       await cliente.invalidateQueries({ queryKey: ["acceso"] });
       const desde = (ubicacion.state as { desde?: string } | null)?.desde;
       navegar(desde && desde !== "/entrar" ? desde : "/", { replace: true });
@@ -74,13 +75,18 @@ export function Entrar() {
   }
 
   return (
-    <div className="flex min-h-full flex-col bg-gradient-to-br from-secundario-900 via-secundario-800 to-primario-800 md:h-full md:flex-row">
+    <div className="flex min-h-full flex-col bg-gradient-to-br from-carbon-900 via-carbon-800 to-azul-800 md:h-full md:flex-row">
       <section className={`flex flex-col p-4 sm:p-6 md:w-1/2 ${elegido ? "max-md:hidden" : ""}`}>
         <div className="mb-4 flex items-center gap-3 text-white sm:mb-6 sm:gap-4">
-          <img src={publico("logo.svg")} alt="" className="size-14 shrink-0 rounded-2xl bg-white p-1 sm:size-16 sm:p-1.5" />
+          <img src={publico("logo.svg")} alt="" className="size-14 shrink-0 rounded-2xl bg-superficie p-1 sm:size-16 sm:p-1.5" />
           <div className="min-w-0">
             <h1 className="text-2xl font-black sm:text-3xl">Eco Car Wash El Hechicero</h1>
-            <p className="text-base text-secundario-200 sm:text-lg">¿Quién está en turno? Toca tu nombre.</p>
+            <p className="text-base text-carbon-200 sm:text-lg">¿Quién está en turno? Toca tu nombre.</p>
+            {(salida.motivo === "inactividad" || acceso.data?.motivo === "inactividad") && (
+              <p role="status" className="mt-1 inline-block rounded-xl bg-white/15 px-3 py-1 text-base font-bold text-white">
+                Se cerró la sesión porque nadie tocó la tablet un rato.
+              </p>
+            )}
             {infoDemo() && (
               <p className="text-sm text-amber-200">
                 Demo: PIN del dueño {infoDemo()!.pinDueno} · {infoDemo()!.colaboradores.map((c) => `${c.nombre} ${c.pin}`).join(" · ")}
@@ -98,7 +104,7 @@ export function Entrar() {
                 type="button"
                 onClick={() => elegir(u)}
                 className={`presionable flex min-h-16 items-center gap-3 rounded-3xl px-4 text-left text-xl font-extrabold shadow-md sm:min-h-20 sm:px-5 sm:text-2xl ${
-                  elegido?.id === u.id ? "bg-primario-500 text-white ring-4 ring-white" : "bg-white text-stone-800"
+                  elegido?.id === u.id ? "bg-azul-500 text-white ring-4 ring-white" : "bg-superficie text-stone-800"
                 }`}
               >
                 <span

@@ -15,6 +15,7 @@ import {
   leerSesion,
   olvidarDispositivo,
   requiere,
+  sesionInactiva,
 } from "../auth";
 import { auditar } from "../auditoria";
 import { obtenerDb } from "../db";
@@ -33,6 +34,10 @@ acceso.get("/estado", async (c) => {
   const db = obtenerDb(c.env.DB);
   const usuario = await db.query.usuarios.findFirst({ where: eq(usuarios.id, sesion.u) });
   if (!usuario || !usuario.activo) return c.json({ dispositivo: true, usuario: null });
+  if (await sesionInactiva(c, sesion, usuario.rol)) {
+    cerrarSesion(c);
+    return c.json({ dispositivo: true, usuario: null, motivo: "inactividad" });
+  }
   const modulos = await leerModulos(db, c.env.DB);
   return c.json({ dispositivo: true, usuario: usuarioPublico(usuario), turnoHasta: sesion.exp, modulos });
 });

@@ -5,6 +5,8 @@ import { usuarios } from "../db/schema";
 import { puede, type Permiso } from "../shared/permisos";
 import { obtenerDb } from "./db";
 import type { AppEnv } from "./env";
+import { INACTIVIDAD_MS, MARGEN_INACTIVIDAD_MS } from "../shared/inactividad";
+import type { Rol } from "../shared/permisos";
 
 export const COOKIE_DISPOSITIVO = "hechicero_dispositivo";
 export const COOKIE_SESION = "hechicero_sesion";
@@ -22,6 +24,7 @@ interface CargaSesion {
   u: number; // usuario
   d: string; // dispositivo donde inició
   exp: number;
+  a?: number; // última vez que la persona tocó la tablet
 }
 
 function secreto(c: Context<AppEnv>): string {
@@ -80,14 +83,26 @@ export async function autorizarDispositivo(c: Context<AppEnv>, duenoId: number) 
 }
 
 export async function iniciarSesion(c: Context<AppEnv>, usuarioId: number, dispositivoId: string) {
-  const carga: CargaSesion = { u: usuarioId, d: dispositivoId, exp: Date.now() + DURACION_SESION_MS };
-  await setSignedCookie(
-    c,
-    COOKIE_SESION,
-    JSON.stringify(carga),
-    secreto(c),
-    opcionesCookie(c, DURACION_SESION_MS),
-  );
+  await guardarSesion(c, { u: usuarioId, d: dispositivoId, exp: Date.now() + DURACION_SESION_MS, a: Date.now() });
+}
+
+async function guardarSesion(c: Context<AppEnv>, carga: CargaSesion) {
+  await setSignedCookie(c, COOKIE_SESION, JSON.stringify(carga), secreto(c), opcionesCookie(c, carga.exp - Date.now()));
+}
+
+/**
+ * ¿La sesión se venció por no tocar la tablet? La app manda «x-activo: 1» cuando la persona tocó algo hace poco;
+ * los refrescos automáticos (el tablero cada 15 s) no lo mandan, así que no mantienen viva la sesión.
+ * Si sigue vigente y hubo actividad, se renueva la marca (a lo mucho cada 30 s).
+ */
+export async function sesionInactiva(c: Context<AppEnv>, carga: CargaSesion, rol: Rol): Promise<boolean> {
+  const ahora = Date.now();
+  const ultima = carga.a ?? ahora;
+  if (ahora - ultima > INACTIVIDAD_MS[rol] + MARGEN_INACTIVIDAD_MS) return true;
+  if (c.req.header("x-activo") === "1" && (carga.a === undefined || ahora - ultima > 30_000)) {
+    await guardarSesion(c, { ...carga, a: ahora });
+  }
+  return false;
 }
 
 export function cerrarSesion(c: Context<AppEnv>) {
@@ -124,6 +139,10 @@ export const conSesion: MiddlewareHandler<AppEnv> = async (c, next) => {
   if (!usuario || !usuario.activo) {
     cerrarSesion(c);
     return c.json({ error: "Usuario desactivado.", codigo: "sin_sesion" }, 401);
+  }
+  if (await sesionInactiva(c, sesion, usuario.rol)) {
+    cerrarSesion(c);
+    return c.json({ error: "Se cerró la sesión por inactividad. Entra de nuevo con tu PIN.", codigo: "sin_sesion", motivo: "inactividad" }, 401);
   }
   c.set("dispositivoId", dispositivo.d);
   c.set("usuario", usuario);

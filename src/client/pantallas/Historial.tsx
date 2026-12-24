@@ -44,7 +44,7 @@ export function Historial() {
     <div className="space-y-4 p-3 sm:p-4">
       <h1 className="text-2xl font-black sm:text-3xl">Historial</h1>
       <form
-        className="flex flex-wrap items-end gap-3 rounded-3xl bg-white p-3 shadow-sm ring-2 ring-stone-200 sm:p-4"
+        className="flex flex-wrap items-end gap-3 rounded-3xl bg-superficie p-3 shadow-sm ring-2 ring-stone-200 sm:p-4"
         onSubmit={(e) => {
           e.preventDefault();
           buscar();
@@ -103,7 +103,7 @@ export function Historial() {
             key={l.id}
             type="button"
             onClick={() => setDetalle(l)}
-            className={`presionable block w-full rounded-2xl bg-white p-3 text-left shadow-sm ring-2 ring-stone-200 ${l.anulado ? "bg-red-50 text-stone-500" : ""}`}
+            className={`presionable block w-full rounded-2xl bg-superficie p-3 text-left shadow-sm ring-2 ring-stone-200 ${l.anulado ? "bg-red-50 text-stone-500" : ""}`}
           >
             <div className="flex items-center justify-between gap-2">
               <span className={`font-mono text-xl font-black ${l.anulado ? "line-through" : ""}`}>{l.placa}</span>
@@ -131,14 +131,14 @@ export function Historial() {
           </button>
         ))}
         {!historial.isLoading && lista.length === 0 && (
-          <p className="rounded-2xl bg-white p-8 text-center text-stone-600 ring-2 ring-stone-200">
+          <p className="rounded-2xl bg-superficie p-8 text-center text-stone-600 ring-2 ring-stone-200">
             {busqueda.dia ? "No hay lavados con esa búsqueda. Prueba con otra fecha o con Cualquier fecha." : "No hay lavados con esa búsqueda."}
           </p>
         )}
       </div>
 
       {/* Tablet y PC: tabla */}
-      <div className="hidden overflow-x-auto rounded-3xl bg-white shadow-sm ring-2 ring-stone-200 md:block">
+      <div className="hidden overflow-x-auto rounded-3xl bg-superficie shadow-sm ring-2 ring-stone-200 md:block">
         <table className="w-full text-left text-lg">
           <thead className="bg-stone-100 text-base text-stone-600">
             <tr>

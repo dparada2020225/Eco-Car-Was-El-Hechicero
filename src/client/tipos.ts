@@ -16,6 +16,7 @@ export interface EstadoAcceso {
   usuario: UsuarioSesion | null;
   turnoHasta?: number;
   modulos?: Record<Modulo, boolean>;
+  motivo?: "inactividad";
 }
 
 export interface UsuarioEntrada {
@@ -106,7 +107,7 @@ export interface Tablero {
   dia: string;
   lavados: Lavado[];
   /** El dinero viene en null para el colaborador (solo el dueño lo ve) */
-  totales: { cobradoCentavos: number | null; porCobrarCentavos: number | null; totalCentavos: number | null; numLavados: number };
+  totales: { cobradoCentavos: number | null; porCobrarCentavos: number | null; totalCentavos: number | null; numLavados: number; miEfectivoCentavos: number };
 }
 
 export interface Sugerencia {

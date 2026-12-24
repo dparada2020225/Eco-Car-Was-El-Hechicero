@@ -103,16 +103,16 @@ export function CierreDelDia() {
                   </div>
                 )}
                 <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-                  <div className="rounded-3xl bg-secundario-800 p-4 text-white">
-                    <div className="text-secundario-200">{r.anticiposCentavos ? "Total que entró" : "Total cobrado"}</div>
+                  <div className="rounded-3xl bg-carbon-800 p-4 text-white">
+                    <div className="text-carbon-200">{r.anticiposCentavos ? "Total que entró" : "Total cobrado"}</div>
                     <div className="tabular text-2xl font-black whitespace-nowrap sm:text-3xl">{formatoQ(r.totalCentavos)}</div>
-                    <div className="text-secundario-200">
+                    <div className="text-carbon-200">
                       {cuenta(r.numLavados, "lavado", "lavados")}
                       {r.numAnulados > 0 && ` · ${cuenta(r.numAnulados, "anulado", "anulados")}`}
                     </div>
                   </div>
                   {METODOS.map((m) => (
-                    <div key={m} className="rounded-3xl bg-white p-4 ring-2 ring-stone-200">
+                    <div key={m} className="rounded-3xl bg-superficie p-4 ring-2 ring-stone-200">
                       <div className="text-stone-600">{NOMBRE_METODO[m]}</div>
                       <div className="tabular text-2xl font-black whitespace-nowrap sm:text-3xl">{formatoQ(r.porMetodo[m])}</div>
                     </div>
@@ -120,7 +120,7 @@ export function CierreDelDia() {
                 </div>
 
                 {(r.anticiposCentavos > 0 || r.descuentosCentavos > 0) && (
-                  <div className="rounded-3xl bg-white p-4 ring-2 ring-stone-200">
+                  <div className="rounded-3xl bg-superficie p-4 ring-2 ring-stone-200">
                     <Etiqueta>Además de los lavados</Etiqueta>
                     <table className="w-full text-lg">
                       <tbody>
@@ -141,7 +141,28 @@ export function CierreDelDia() {
                   </div>
                 )}
 
-                <div className="rounded-3xl bg-white p-4 ring-2 ring-stone-200">
+                {r.porCobrador.length > 0 && (
+                  <div className="rounded-3xl bg-superficie p-4 ring-2 ring-stone-200">
+                    <Etiqueta>Lo que cobró cada uno</Etiqueta>
+                    <p className="mb-2 text-base text-stone-600">El efectivo es lo que cada quien te tiene que entregar.</p>
+                    <ul className="divide-y divide-stone-100">
+                      {r.porCobrador.map((c) => (
+                        <li key={String(c.usuarioId)} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2">
+                          <span className="text-lg font-bold">{c.nombre}</span>
+                          <span className="flex flex-wrap items-baseline gap-x-4 text-base text-stone-600">
+                            {c.porMetodo.tarjeta > 0 && <span>Tarjeta {formatoQ(c.porMetodo.tarjeta)}</span>}
+                            {c.porMetodo.transferencia > 0 && <span>Transferencia {formatoQ(c.porMetodo.transferencia)}</span>}
+                            <span className="tabular text-lg font-black text-secundario-900">
+                              {c.porMetodo.efectivo > 0 ? `Entrega ${formatoQ(c.porMetodo.efectivo)}` : "Sin efectivo"}
+                            </span>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                <div className="rounded-3xl bg-superficie p-4 ring-2 ring-stone-200">
                   <Etiqueta>Por lavador</Etiqueta>
                   <table className="w-full text-lg">
                     <tbody>
@@ -171,7 +192,7 @@ export function CierreDelDia() {
                 )}
               </div>
 
-              <div className="space-y-3 rounded-3xl bg-white p-4 ring-2 ring-stone-200">
+              <div className="space-y-3 rounded-3xl bg-superficie p-4 ring-2 ring-stone-200">
                 <div className="flex justify-between text-lg">
                   <span className="text-stone-600">Efectivo esperado</span>
                   <span className="tabular font-extrabold">{formatoQ(r.efectivoEsperadoCentavos)}</span>
@@ -199,7 +220,7 @@ export function CierreDelDia() {
                 />
                 <MensajeError error={guardar.error} />
                 {guardar.isSuccess && !guardar.isPending && <p className="font-bold text-primario-700">Cierre guardado.</p>}
-                <div className="sticky bottom-3 z-10 rounded-2xl bg-white shadow-[0_-8px_16px_-8px_rgb(0_0_0/0.15)]">
+                <div className="sticky bottom-3 z-10 rounded-2xl bg-superficie shadow-[0_-8px_16px_-8px_rgb(0_0_0/0.15)]">
                   <Boton grande className="w-full" disabled={contado === null || guardar.isPending} onClick={() => guardar.mutate()}>
                     {guardar.isPending ? "Guardando…" : datos.data!.cierre ? "Rehacer cierre" : "Guardar cierre"}
                   </Boton>
@@ -231,7 +252,7 @@ function ReporteDias({
   const num = reporte.porDia.reduce((s, d) => s + d.numLavados, 0);
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,7fr)_minmax(0,3fr)]">
-      <div className="overflow-x-auto rounded-3xl bg-white ring-2 ring-stone-200">
+      <div className="overflow-x-auto rounded-3xl bg-superficie ring-2 ring-stone-200">
         <table className="w-full text-lg whitespace-nowrap">
           <thead className="bg-stone-100 text-left text-base text-stone-600">
             <tr>
@@ -277,7 +298,7 @@ function ReporteDias({
           </tfoot>
         </table>
       </div>
-      <div className="rounded-3xl bg-white p-4 ring-2 ring-stone-200">
+      <div className="rounded-3xl bg-superficie p-4 ring-2 ring-stone-200">
         <Etiqueta>Por servicio</Etiqueta>
         <table className="w-full text-lg">
           <tbody>

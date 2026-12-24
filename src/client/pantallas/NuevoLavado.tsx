@@ -134,7 +134,7 @@ export function NuevoLavado() {
 
   const registrar = useMutation({
     mutationFn: () =>
-      post("/lavados", {
+      post<{ id: number }>("/lavados", {
         placa: placaNormal,
         tipoVehiculoId: tipoId,
         servicioIds: seleccion,
@@ -142,10 +142,11 @@ export function NuevoLavado() {
         entregaPrometida: entrega,
         ...(datosCita && { citaId: datosCita.id }),
       }),
-    onSuccess: () => {
+    onSuccess: (r) => {
       cliente.invalidateQueries({ queryKey: ["tablero"] });
       cliente.invalidateQueries({ queryKey: ["citas"] });
-      navegar("/", { replace: true });
+      // El tablero lo busca y lo resalta para que se vea dónde quedó
+      navegar("/", { replace: true, state: { recien: r.id } });
     },
   });
 
@@ -172,7 +173,7 @@ export function NuevoLavado() {
             {datosCita.notas && <div className="text-sm font-normal">{datosCita.notas}</div>}
           </div>
         )}
-        <div className="rounded-3xl bg-white p-4 shadow-sm ring-2 ring-stone-200">
+        <div className="rounded-3xl bg-superficie p-4 shadow-sm ring-2 ring-stone-200">
           <Etiqueta>Placa</Etiqueta>
           <div className="flex min-h-20 items-center justify-center rounded-2xl border-4 border-secundario-800 bg-stone-50 font-mono text-4xl font-black tracking-widest break-all sm:text-5xl">
             {placa || <span className="font-sans text-2xl font-bold tracking-normal text-stone-500">Ej. P-123ABC</span>}
@@ -278,9 +279,9 @@ export function NuevoLavado() {
           </div>
         </div>
 
-        <div className="sticky bottom-0 z-10 mt-auto flex flex-wrap items-center gap-3 rounded-3xl bg-secundario-800 p-3 text-white shadow-lg sm:gap-4 sm:p-4">
+        <div className="sticky bottom-0 z-10 mt-auto flex flex-wrap items-center gap-3 rounded-3xl bg-carbon-800 p-3 text-white shadow-lg sm:gap-4 sm:p-4">
           <div className="flex-1">
-            <div className="text-secundario-200">Total</div>
+            <div className="text-carbon-200">Total</div>
             <div className="tabular text-4xl font-black whitespace-nowrap sm:text-5xl">{formatoQ(total)}</div>
           </div>
           <Boton grande className="w-full sm:w-auto sm:min-w-72" disabled={!listo || registrar.isPending} onClick={() => registrar.mutate()}>

@@ -142,7 +142,7 @@ export function DetalleLavado({
       </div>
 
       {pendiente && puedeCambiarEntrega && cambiandoEntrega && (
-        <div className="mt-6 space-y-2 rounded-2xl bg-white p-4 ring-2 ring-stone-200">
+        <div className="mt-6 space-y-2 rounded-2xl bg-superficie p-4 ring-2 ring-stone-200">
           <div className="text-lg font-extrabold">¿Para cuándo queda?</div>
           <SelectorEntrega valor={lavado.entregaPrometida} hoy={hoy} alCambiar={(dia) => cambiarEntrega.mutate(dia)} />
           <MensajeError error={cambiarEntrega.error} />
@@ -247,7 +247,7 @@ function FormAnticipo({ lavado, alCerrar, alGuardar }: { lavado: Lavado; alCerra
     onSuccess: alGuardar,
   });
   return (
-    <div className="mt-6 space-y-3 rounded-2xl bg-white p-4 ring-2 ring-stone-200">
+    <div className="mt-6 space-y-3 rounded-2xl bg-superficie p-4 ring-2 ring-stone-200">
       <Etiqueta>Anticipo (el total es {formatoQ(lavado.totalCentavos)})</Etiqueta>
       <input className={campo} inputMode="decimal" autoFocus placeholder="Cuánto deja (Q)" aria-label="Monto del anticipo" value={texto} onChange={(e) => setTexto(e.target.value)} />
       <div className="flex flex-wrap gap-2">

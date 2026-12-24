@@ -16,7 +16,7 @@ import { cuenta } from "../../shared/texto";
 type Pestana = "catalogo" | "tipos" | "usuarios" | "negocio" | "whatsapp" | "respaldo" | "tablet";
 
 const campo =
-  "min-h-12 w-full rounded-2xl border-2 border-stone-300 bg-white px-4 text-lg focus:border-primario-500 focus:outline-none";
+  "min-h-12 w-full rounded-2xl border-2 border-stone-300 bg-superficie px-4 text-lg focus:border-primario-500 focus:outline-none";
 
 export function Ajustes() {
   const [pestana, setPestana] = useState<Pestana>("catalogo");
@@ -35,7 +35,7 @@ export function Ajustes() {
   const visible = PESTANAS.some(([id]) => id === pestana) ? pestana : "catalogo";
   return (
     <div className="flex flex-col lg:h-full lg:flex-row">
-      <nav className="flex shrink-0 gap-2 overflow-x-auto border-b border-stone-200 bg-white p-2 lg:w-64 lg:flex-col lg:overflow-visible lg:border-r lg:border-b-0 lg:p-3">
+      <nav className="flex shrink-0 gap-2 overflow-x-auto border-b border-stone-200 bg-superficie p-2 lg:w-64 lg:flex-col lg:overflow-visible lg:border-r lg:border-b-0 lg:p-3">
         <h1 className="hidden px-2 py-1 text-2xl font-black lg:block">Ajustes</h1>
         {PESTANAS.map(([id, nombre]) => (
           <button
@@ -43,7 +43,7 @@ export function Ajustes() {
             type="button"
             onClick={() => setPestana(id)}
             className={`presionable min-h-12 shrink-0 rounded-2xl px-4 text-left text-base font-bold whitespace-nowrap lg:min-h-14 lg:text-lg ${
-              visible === id ? "bg-secundario-700 text-white" : "text-stone-700 hover:bg-stone-100"
+              visible === id ? "bg-carbon-700 text-white" : "text-stone-700 hover:bg-stone-100"
             }`}
           >
             {nombre}
@@ -115,7 +115,7 @@ function CatalogoPrecios() {
         </div>
       )}
       <p className="text-stone-600">Toca un precio para cambiarlo. Si un servicio no aplica a un tipo de vehículo, déjalo vacío.</p>
-      <div className="overflow-x-auto rounded-3xl bg-white ring-2 ring-stone-200">
+      <div className="overflow-x-auto rounded-3xl bg-superficie ring-2 ring-stone-200">
         <table className="w-full text-lg">
           <thead className="bg-stone-100 text-left text-base text-stone-600">
             <tr>
@@ -149,7 +149,7 @@ function CatalogoPrecios() {
                               type="button"
                               onClick={() => setEditando({ servicio: s, tipo: t, actual: p?.precioCentavos })}
                               className={`presionable tabular min-h-12 w-full min-w-24 rounded-xl px-2 font-bold whitespace-nowrap ring-2 ${
-                                p ? (p.esEjemplo ? "bg-amber-50 ring-amber-300" : "bg-white ring-stone-200") : "bg-stone-50 text-stone-400 ring-stone-100"
+                                p ? (p.esEjemplo ? "bg-amber-50 ring-amber-300" : "bg-superficie ring-stone-200") : "bg-stone-50 text-stone-400 ring-stone-100"
                               }`}
                             >
                               {p ? formatoQ(p.precioCentavos) : "—"}
@@ -177,7 +177,7 @@ function CatalogoPrecios() {
       <MensajeError error={cambiarServicio.error} />
 
       {nuevo ? (
-        <div className="flex flex-wrap items-end gap-3 rounded-3xl bg-white p-4 ring-2 ring-stone-200">
+        <div className="flex flex-wrap items-end gap-3 rounded-3xl bg-superficie p-4 ring-2 ring-stone-200">
           <label className="min-w-72 flex-1">
             <span className="mb-1 block font-bold">Nombre del servicio</span>
             <input className={campo} value={nuevo.nombre} onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value })} autoFocus />
@@ -265,7 +265,7 @@ function TiposVehiculo() {
       </p>
       <div className="space-y-2">
         {tipos.map((t, i) => (
-          <div key={t.id} className={`flex flex-wrap items-center gap-2 rounded-2xl bg-white p-3 ring-2 ring-stone-200 sm:gap-3 ${t.activo ? "" : "opacity-60"}`}>
+          <div key={t.id} className={`flex flex-wrap items-center gap-2 rounded-2xl bg-superficie p-3 ring-2 ring-stone-200 sm:gap-3 ${t.activo ? "" : "opacity-60"}`}>
             {renombrar?.id === t.id ? (
               <>
                 <input className={campo} value={renombrar.nombre} onChange={(e) => setRenombrar({ ...renombrar, nombre: e.target.value })} autoFocus />
@@ -339,7 +339,7 @@ function Usuarios() {
       <MensajeError error={usuarios.error} />
       <div className="space-y-2">
         {usuarios.data?.map((u) => (
-          <div key={u.id} className={`flex flex-wrap items-center gap-2 rounded-2xl bg-white p-3 ring-2 ring-stone-200 sm:gap-3 ${u.activo ? "" : "opacity-60"}`}>
+          <div key={u.id} className={`flex flex-wrap items-center gap-2 rounded-2xl bg-superficie p-3 ring-2 ring-stone-200 sm:gap-3 ${u.activo ? "" : "opacity-60"}`}>
             <span className="flex size-12 items-center justify-center rounded-full bg-secundario-100 text-xl font-black text-secundario-800">
               {u.nombre.charAt(0).toUpperCase()}
             </span>
@@ -488,7 +488,7 @@ function Respaldo() {
         </p>
       )}
       {estado.data && (
-        <div className={`rounded-3xl p-5 text-lg ring-2 ${!u ? "bg-white ring-stone-200" : u.ok ? "bg-primario-50 ring-primario-200" : "bg-red-50 ring-red-200"}`}>
+        <div className={`rounded-3xl p-5 text-lg ring-2 ${!u ? "bg-superficie ring-stone-200" : u.ok ? "bg-primario-50 ring-primario-200" : "bg-red-50 ring-red-200"}`}>
           <Etiqueta>Último respaldo</Etiqueta>
           {u ? (
             <>

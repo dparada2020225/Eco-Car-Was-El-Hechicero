@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
 import { and, eq, gte, inArray, lte, ne, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import { cierres, lavados, usuarios } from "../../db/schema";
 import { calcularCierre, type LavadoParaCierre, type MetodoPago, type MovimientosDelDia } from "../../shared/cierre";
 import { diaGuatemala, esDiaValido, sumarDias } from "../../shared/fechas";
@@ -24,6 +25,8 @@ interface DatosDelDia {
  * Todo lo que mueve dinero entre dos días (incluidos): lavados entregados y anticipos.
  * Siempre cuenta todo, aunque algún módulo esté apagado.
  */
+const cobrador = alias(usuarios, "cobrador");
+
 export async function datosCierre(db: Db, desde: string, hasta: string): Promise<Map<string, DatosDelDia>> {
   const [cobrados, anticipos] = await Promise.all([
     db
@@ -35,15 +38,19 @@ export async function datosCierre(db: Db, desde: string, hasta: string): Promise
         metodoPago: lavados.metodoPago,
         lavadorId: lavados.lavadorId,
         lavadorNombre: usuarios.nombre,
+        cobradorId: lavados.entregadoPor,
+        cobradorNombre: cobrador.nombre,
         anulado: lavados.anulado,
         estado: lavados.estado,
       })
       .from(lavados)
       .leftJoin(usuarios, eq(usuarios.id, lavados.lavadorId))
+      .leftJoin(cobrador, eq(cobrador.id, lavados.entregadoPor))
       .where(and(gte(lavados.diaCobro, desde), lte(lavados.diaCobro, hasta))),
     db
-      .select({ dia: lavados.anticipoDia, centavos: lavados.anticipoCentavos, metodo: lavados.anticipoMetodo })
+      .select({ dia: lavados.anticipoDia, centavos: lavados.anticipoCentavos, metodo: lavados.anticipoMetodo, porId: lavados.anticipoPor, porNombre: usuarios.nombre })
       .from(lavados)
+      .leftJoin(usuarios, eq(usuarios.id, lavados.anticipoPor))
       .where(and(gte(lavados.anticipoDia, desde), lte(lavados.anticipoDia, hasta), eq(lavados.anulado, false))),
   ]);
   const porDia = new Map<string, DatosDelDia>();
@@ -56,7 +63,7 @@ export async function datosCierre(db: Db, desde: string, hasta: string): Promise
     return d;
   };
   for (const l of cobrados) del(l.dia!).lavados.push({ ...l, metodoPago: l.metodoPago as MetodoPago | null });
-  for (const a of anticipos) if (a.centavos > 0 && a.metodo) del(a.dia!).movimientos.anticipos.push({ centavos: a.centavos, metodo: a.metodo });
+  for (const a of anticipos) if (a.centavos > 0 && a.metodo) del(a.dia!).movimientos.anticipos.push({ centavos: a.centavos, metodo: a.metodo, porId: a.porId, porNombre: a.porNombre });
   return porDia;
 }
 

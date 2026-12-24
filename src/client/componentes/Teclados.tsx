@@ -2,7 +2,7 @@ import { PREFIJOS_PLACA } from "../../shared/placa";
 import { IconoBorrar } from "./Iconos";
 
 const tecla =
-  "presionable flex min-h-14 items-center justify-center rounded-2xl bg-white text-2xl font-bold text-stone-800 shadow-sm ring-2 ring-stone-200 active:bg-stone-100";
+  "presionable flex min-h-14 items-center justify-center rounded-2xl bg-superficie text-2xl font-bold text-stone-800 shadow-sm ring-2 ring-stone-200 active:bg-stone-100";
 
 /** Teclado numérico propio (PIN y montos). No abre el teclado del sistema. */
 export function TecladoNumerico({
@@ -87,7 +87,7 @@ export function TecladoPlaca({
               key={t}
               type="button"
               onClick={() => alTocar(t)}
-              className="presionable flex min-h-12 min-w-0 flex-1 items-center justify-center rounded-lg bg-white text-lg font-bold text-stone-800 shadow-sm ring-2 ring-stone-200 active:bg-stone-100 sm:rounded-xl sm:text-xl"
+              className="presionable flex min-h-12 min-w-0 flex-1 items-center justify-center rounded-lg bg-superficie text-lg font-bold text-stone-800 shadow-sm ring-2 ring-stone-200 active:bg-stone-100 sm:rounded-xl sm:text-xl"
             >
               {t}
             </button>

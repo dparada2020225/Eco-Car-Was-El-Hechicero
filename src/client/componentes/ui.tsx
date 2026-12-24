@@ -4,10 +4,10 @@ import { IconoCerrar } from "./Iconos";
 type Variante = "primario" | "secundario" | "claro" | "peligro" | "fantasma";
 
 const VARIANTES: Record<Variante, string> = {
-  primario: "bg-primario-600 text-white shadow-sm hover:bg-primario-700 disabled:bg-stone-300",
-  secundario: "bg-secundario-700 text-white shadow-sm hover:bg-secundario-800 disabled:bg-stone-300",
-  claro: "bg-white text-stone-800 ring-2 ring-stone-200 hover:ring-stone-300 disabled:text-stone-400",
-  peligro: "bg-red-600 text-white hover:bg-red-700 disabled:bg-stone-300",
+  primario: "bg-azul-600 text-white shadow-sm hover:bg-azul-700 disabled:bg-stone-300",
+  secundario: "bg-carbon-700 text-white shadow-sm hover:bg-carbon-800 disabled:bg-stone-300",
+  claro: "bg-superficie text-stone-800 ring-2 ring-stone-200 hover:ring-stone-300 disabled:text-stone-400",
+  peligro: "bg-rojo-600 text-white hover:bg-rojo-700 disabled:bg-stone-300",
   fantasma: "bg-transparent text-stone-700 hover:bg-stone-200/60",
 };
 
@@ -46,8 +46,8 @@ export function Opcion({
       {...props}
       className={`presionable flex min-h-14 flex-col items-center justify-center rounded-2xl px-4 py-2 text-lg font-bold ring-2 ${
         activa
-          ? "bg-primario-600 text-white ring-primario-700"
-          : "bg-white text-stone-800 ring-stone-200 hover:ring-primario-300 disabled:bg-stone-100 disabled:text-stone-400 disabled:ring-stone-200"
+          ? "bg-azul-600 text-white ring-azul-700"
+          : "bg-superficie text-stone-800 ring-stone-200 hover:ring-primario-300 disabled:bg-stone-100 disabled:text-stone-400 disabled:ring-stone-200"
       } ${className}`}
     >
       {children}
@@ -72,7 +72,7 @@ export function Modal({
     return () => window.removeEventListener("keydown", tecla);
   }, [alCerrar]);
   return (
-    <div className="fondo-modal fixed inset-0 z-40 flex items-center justify-center bg-stone-950/50 sm:p-4" onClick={alCerrar}>
+    <div className="fondo-modal fixed inset-0 z-40 flex items-center justify-center bg-black/50 sm:p-4" onClick={alCerrar}>
       <div
         role="dialog"
         aria-modal="true"

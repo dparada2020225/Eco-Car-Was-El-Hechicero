@@ -49,6 +49,23 @@
   --color-listo-600: #059656;
   --color-listo-700: #047848;
 
+  /* Fijos: no cambian en modo oscuro (botones, encabezado, barras de color con texto blanco) */
+  --color-superficie: #ffffff;
+  --color-azul-500: #4c82ad;
+  --color-azul-600: #3d7095;
+  --color-azul-700: #33597a;
+  --color-azul-800: #2d4b65;
+  --color-carbon-50: #f6f6f7;
+  --color-carbon-100: #e9eaec;
+  --color-carbon-200: #d4d6da;
+  --color-carbon-700: #3e4147;
+  --color-carbon-800: #25272b;
+  --color-carbon-900: #17181b;
+  --color-carbon-950: #0b0b0d;
+  --color-rojo-600: #dc2626;
+  --color-rojo-700: #b91c1c;
+  --color-verde-600: #059656;
+
   --font-sans: "Nunito Variable", ui-sans-serif, system-ui, sans-serif;
 
   /* Curvas de movimiento: salida fuerte para respuestas de la interfaz (nunca ease-in) */
@@ -208,4 +225,86 @@
   .sacudida {
     animation: sacudir 360ms var(--ease-salida);
   }
+}
+
+/*
+ * ============================================================
+ *  MODO OSCURO
+ *  Se prende con la clase "oscuro" en <html> (ver src/client/tema.ts).
+ *  En vez de repetir dark: en cada clase, se cambian las escalas:
+ *  los tonos claros (50–300) pasan a ser fondos oscuros con el mismo
+ *  matiz y los oscuros (600–950) pasan a ser texto claro. Lo que debe
+ *  verse igual en los dos modos usa los colores fijos de arriba.
+ * ============================================================
+ */
+:root.oscuro {
+  color-scheme: dark;
+  --color-superficie: #1f1d1b;
+
+  --color-stone-50: #191816;
+  --color-stone-100: #121110;
+  --color-stone-200: #34312e;
+  --color-stone-300: #4a4642;
+  --color-stone-400: #77716a;
+  --color-stone-500: #a39c94;
+  --color-stone-600: #bdb6ae;
+  --color-stone-700: #d4cfc8;
+  --color-stone-800: #e6e2dc;
+  --color-stone-900: #f2efeb;
+  --color-stone-950: #faf8f5;
+
+  --color-primario-50: #172330;
+  --color-primario-100: #1c2c3c;
+  --color-primario-200: #2a4359;
+  --color-primario-300: #3e6283;
+  --color-primario-400: #5f90b8;
+  --color-primario-500: #77a6cc;
+  --color-primario-600: #8fb6d7;
+  --color-primario-700: #a8c7e1;
+  --color-primario-800: #c2d8ea;
+  --color-primario-900: #d9e7f2;
+  --color-primario-950: #eef4f9;
+
+  --color-secundario-50: #1c1d20;
+  --color-secundario-100: #25272b;
+  --color-secundario-200: #363940;
+  --color-secundario-300: #4c5058;
+  --color-secundario-400: #70757f;
+  --color-secundario-500: #9196a0;
+  --color-secundario-600: #abafb8;
+  --color-secundario-700: #c6c9cf;
+  --color-secundario-800: #dcdee2;
+  --color-secundario-900: #eceef0;
+  --color-secundario-950: #f7f7f8;
+
+  --color-agua-100: #11313f;
+  --color-agua-700: #73cdee;
+
+  --color-listo-50: #102619;
+  --color-listo-200: #1f5638;
+  --color-listo-300: #2c774f;
+  --color-listo-600: #3cc487;
+  --color-listo-700: #63d8a0;
+
+  --color-red-50: #2b1515;
+  --color-red-100: #3b1b1b;
+  --color-red-200: #5e2828;
+  --color-red-300: #823636;
+  --color-red-400: #c45a5a;
+  --color-red-600: #f08080;
+  --color-red-700: #f49d9d;
+  --color-red-800: #f8baba;
+  --color-red-900: #fbd5d5;
+
+  --color-amber-50: #2a2010;
+  --color-amber-100: #3a2c13;
+  --color-amber-200: #5a4319;
+  --color-amber-300: #7c5c20;
+  --color-amber-700: #f0c25c;
+  --color-amber-800: #f5d281;
+  --color-amber-900: #f8dfa3;
+  --color-amber-950: #fcedc9;
+}
+:root.oscuro img:not([src$=".svg"]) {
+  filter: brightness(0.92);
 }

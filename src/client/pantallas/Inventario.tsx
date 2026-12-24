@@ -56,7 +56,7 @@ export function Inventario() {
       <div className="flex flex-wrap items-center gap-2">
         <Opcion activa={tipo === "producto"} onClick={() => setTipo("producto")} className="flex-row gap-2">
           Productos
-          {bajos > 0 && <span className="rounded-full bg-red-600 px-2 text-sm text-white">{bajos}</span>}
+          {bajos > 0 && <span className="rounded-full bg-rojo-600 px-2 text-sm text-white">{bajos}</span>}
         </Opcion>
         <Opcion activa={tipo === "herramienta"} onClick={() => setTipo("herramienta")}>
           Herramientas
@@ -89,7 +89,7 @@ export function Inventario() {
             <button
               type="button"
               onClick={() => setAbierto(i)}
-              className={`presionable flex w-full items-center gap-3 rounded-3xl bg-white p-4 text-left ring-2 ${
+              className={`presionable flex w-full items-center gap-3 rounded-3xl bg-superficie p-4 text-left ring-2 ${
                 i.bajo ? "ring-red-300" : "ring-stone-200 hover:ring-primario-300"
               }`}
             >
@@ -210,7 +210,7 @@ function DetalleItem({ item, alCerrar }: { item: ItemInventario; alCerrar: () =>
           </div>
         )}
 
-        <div className="space-y-3 rounded-3xl bg-white p-4 ring-2 ring-stone-200">
+        <div className="space-y-3 rounded-3xl bg-superficie p-4 ring-2 ring-stone-200">
           <Etiqueta>Anotar un movimiento</Etiqueta>
           <div className="flex flex-wrap gap-2">
             {(Object.keys(NOMBRE_MOV) as TipoMov[]).map((t) => (
@@ -248,7 +248,7 @@ function DetalleItem({ item, alCerrar }: { item: ItemInventario; alCerrar: () =>
           <Etiqueta>Últimos movimientos</Etiqueta>
           {movs.isLoading && <Cargando />}
           {movs.data && movs.data.movimientos.length === 0 && <p className="text-stone-500">Ninguno todavía.</p>}
-          <ul className="divide-y divide-stone-200 rounded-3xl bg-white ring-2 ring-stone-200">
+          <ul className="divide-y divide-stone-200 rounded-3xl bg-superficie ring-2 ring-stone-200">
             {movs.data?.movimientos.map((m) => (
               <li key={m.id} className="flex items-center gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">

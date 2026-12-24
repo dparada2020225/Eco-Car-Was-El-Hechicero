@@ -13,13 +13,24 @@ export interface LavadoParaCierre {
   metodoPago: MetodoPago | null;
   lavadorId: number | null;
   lavadorNombre: string | null;
+  /** Quién cobró (el que lo entregó) */
+  cobradorId?: number | null;
+  cobradorNombre?: string | null;
   anulado: boolean;
   estado: string;
 }
 
 /** Dinero que entró o salió ese día fuera de los cobros de lavados. */
 export interface MovimientosDelDia {
-  anticipos?: { centavos: number; metodo: MetodoPago }[];
+  anticipos?: { centavos: number; metodo: MetodoPago; porId?: number | null; porNombre?: string | null }[];
+}
+
+/** Lo que cobró cada persona ese día (cobros + anticipos que recibió): lo que le tiene que entregar al dueño. */
+export interface TotalCobrador {
+  usuarioId: number | null;
+  nombre: string;
+  numCobros: number;
+  porMetodo: Record<MetodoPago, number>;
 }
 
 export interface TotalLavador {
@@ -36,6 +47,7 @@ export interface ResumenCierre {
   /** Lo que entró por cada método */
   porMetodo: Record<MetodoPago, number>;
   porLavador: TotalLavador[];
+  porCobrador: TotalCobrador[];
   /** Valor de lo entregado ese día (total - descuentos) */
   ventasCentavos: number;
   descuentosCentavos: number;
@@ -63,11 +75,22 @@ export function calcularCierre(
   const validos = lavados.filter((l) => !l.anulado && l.estado === "entregado");
   const porMetodo = vacio();
   const lavadores = new Map<string, TotalLavador>();
+  const cobradores = new Map<string, TotalCobrador>();
+  const sumarA = (id: number | null | undefined, nombre: string | null | undefined, metodo: MetodoPago, centavos: number) => {
+    const clave = String(id ?? "sin");
+    const c = cobradores.get(clave) ?? { usuarioId: id ?? null, nombre: nombre ?? "Sin registrar", numCobros: 0, porMetodo: vacio() };
+    c.numCobros += 1;
+    c.porMetodo[metodo] += centavos;
+    cobradores.set(clave, c);
+  };
 
   for (const l of validos) {
     const descuento = l.descuentoCentavos ?? 0;
     const resto = l.totalCentavos - descuento - (l.anticipoCentavos ?? 0);
-    if (resto > 0 && l.metodoPago) porMetodo[l.metodoPago] += resto;
+    if (resto > 0 && l.metodoPago) {
+      porMetodo[l.metodoPago] += resto;
+      sumarA(l.cobradorId, l.cobradorNombre, l.metodoPago, resto);
+    }
     const clave = String(l.lavadorId ?? "sin");
     const actual = lavadores.get(clave) ?? {
       lavadorId: l.lavadorId,
@@ -79,7 +102,10 @@ export function calcularCierre(
     actual.totalCentavos += l.totalCentavos - descuento;
     lavadores.set(clave, actual);
   }
-  for (const a of movimientos.anticipos ?? []) porMetodo[a.metodo] += a.centavos;
+  for (const a of movimientos.anticipos ?? []) {
+    porMetodo[a.metodo] += a.centavos;
+    sumarA(a.porId, a.porNombre, a.metodo, a.centavos);
+  }
 
   const total = sumarCentavos(METODOS.map((m) => porMetodo[m]));
   const efectivoEsperado = porMetodo.efectivo;
@@ -89,6 +115,9 @@ export function calcularCierre(
     porMetodo,
     porLavador: [...lavadores.values()].sort(
       (a, b) => b.totalCentavos - a.totalCentavos || a.nombre.localeCompare(b.nombre, "es"),
+    ),
+    porCobrador: [...cobradores.values()].sort(
+      (a, b) => b.porMetodo.efectivo - a.porMetodo.efectivo || a.nombre.localeCompare(b.nombre, "es"),
     ),
     ventasCentavos: sumarCentavos(validos.map((l) => l.totalCentavos - (l.descuentoCentavos ?? 0))),
     descuentosCentavos: sumarCentavos(validos.map((l) => l.descuentoCentavos ?? 0)),

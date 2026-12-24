@@ -112,7 +112,7 @@ export function AjustesNegocio() {
           <input className={campo} inputMode="url" maxLength={300} {...f.campoDe("facebook")} />
         </Campo>
       </div>
-      <div className="flex items-center gap-4 rounded-3xl bg-white p-4 ring-2 ring-stone-200">
+      <div className="flex items-center gap-4 rounded-3xl bg-superficie p-4 ring-2 ring-stone-200">
         <div className="flex-1">
           <div className="text-lg font-extrabold">Mostrar precios en la página</div>
           <div className="text-base text-stone-600">Déjalo apagado mientras haya precios de ejemplo en el catálogo.</div>
@@ -142,7 +142,7 @@ export function AjustesWhatsapp() {
             Se abre en WhatsApp ya escrito; el lavador solo le da enviar. Puedes usar {"{nombre}"}, {"{placa}"}, {"{vehiculo}"} y {"{total}"}.
           </p>
           <textarea className={`${campo} min-h-28 py-2`} maxLength={500} aria-label="Mensaje de ya está listo" {...f.campoDe("mensaje_listo")} />
-          <div className="rounded-2xl bg-[#e7f6ec] p-4 text-lg text-stone-800 ring-2 ring-[#bfe3cb]">
+          <div className="rounded-2xl bg-listo-50 p-4 text-lg text-stone-800 ring-2 ring-listo-200">
             <Etiqueta>Así se ve</Etiqueta>
             {ejemplo}
           </div>

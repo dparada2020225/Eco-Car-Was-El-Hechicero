@@ -9,7 +9,7 @@ export function AvisoDemo() {
   return (
     <div className="fixed top-16 right-2 z-[60] max-w-[calc(100vw-1rem)] text-sm sm:max-w-sm md:top-auto md:right-auto md:bottom-3 md:left-3">
       {abierto ? (
-        <div className="space-y-2 rounded-2xl bg-stone-900/95 p-4 text-white shadow-2xl">
+        <div className="space-y-2 rounded-2xl bg-carbon-900/95 p-4 text-white shadow-2xl">
           <div className="text-base font-extrabold">Demo · los datos solo existen en este teléfono</div>
           <div>
             Dueño: <b>{info.correo}</b> / <b>{info.contrasena}</b> · PIN <b>{info.pinDueno}</b>
@@ -23,7 +23,7 @@ export function AvisoDemo() {
             ))}
           </div>
           <div className="flex gap-2 pt-1">
-            <button type="button" onClick={info.reiniciar} className="min-h-12 rounded-xl bg-red-600 px-4 font-bold">
+            <button type="button" onClick={info.reiniciar} className="min-h-12 rounded-xl bg-rojo-600 px-4 font-bold">
               Reiniciar demo
             </button>
             <button type="button" onClick={() => setAbierto(false)} className="min-h-12 rounded-xl bg-white/20 px-4 font-bold">
@@ -35,7 +35,7 @@ export function AvisoDemo() {
         <button
           type="button"
           onClick={() => setAbierto(true)}
-          className="min-h-10 rounded-full bg-amber-400/95 px-3 text-xs font-extrabold text-amber-950 shadow-lg lg:min-h-12 lg:px-4 lg:text-sm"
+          className="min-h-10 rounded-full bg-amber-400/95 px-3 text-xs font-extrabold text-carbon-950 shadow-lg lg:min-h-12 lg:px-4 lg:text-sm"
         >
           DEMO<span className="hidden lg:inline"> · ver accesos</span>
         </button>

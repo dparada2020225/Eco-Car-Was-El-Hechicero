@@ -103,7 +103,7 @@ describe("permisos validados en la API", () => {
     expect(detalle.json.lavado.anulado).toBe(false);
     // En el tablero ve cuántos carros hay, pero no el dinero del día
     const tablero = (await t.pedir("/api/lavados/tablero")).json;
-    expect(tablero.totales).toEqual({ cobradoCentavos: null, porCobrarCentavos: null, totalCentavos: null, numLavados: 1 });
+    expect(tablero.totales).toEqual({ cobradoCentavos: null, porCobrarCentavos: null, totalCentavos: null, numLavados: 1, miEfectivoCentavos: 0 });
     // Un lavado que ya no está en el tablero (de otro día) no lo puede abrir
     await t.DB.prepare("UPDATE lavados SET estado = 'entregado', dia_cobro = '2020-01-01' WHERE id = ?").bind(nuevo.json.id).run();
     expect((await t.pedir(`/api/lavados/${nuevo.json.id}`)).status).toBe(404);

@@ -1,7 +1,8 @@
 import { useEffect, type ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { eventosAcceso } from "./api";
+import { eventosAcceso, post, salida, ultimaActividad } from "./api";
+import { INACTIVIDAD_MS } from "../shared/inactividad";
 import { useAcceso } from "./sesion";
 import { puede, type Permiso } from "../shared/permisos";
 import { Cargando } from "./componentes/ui";
@@ -52,6 +53,22 @@ export function App() {
     eventosAcceso.addEventListener("acceso-perdido", alPerder);
     return () => eventosAcceso.removeEventListener("acceso-perdido", alPerder);
   }, [cliente]);
+
+  // Si nadie toca la tablet un rato, se cierra la sesión de quien estaba (dueño 5 min, lavador 15 min)
+  const acceso = useAcceso();
+  const rol = acceso.data?.usuario?.rol;
+  useEffect(() => {
+    if (!rol) return;
+    const id = setInterval(async () => {
+      if (Date.now() - ultimaActividad < INACTIVIDAD_MS[rol]) return;
+      clearInterval(id);
+      salida.motivo = "inactividad";
+      await post("/acceso/salir").catch(() => {});
+      cliente.removeQueries({ predicate: (q) => q.queryKey[0] !== "acceso" && q.queryKey[0] !== "usuarios-entrada" });
+      cliente.invalidateQueries({ queryKey: ["acceso"] });
+    }, 10_000);
+    return () => clearInterval(id);
+  }, [rol, cliente]);
 
   return (
     <Routes>

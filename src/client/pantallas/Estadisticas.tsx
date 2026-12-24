@@ -39,7 +39,7 @@ function Cambio({ actual, anterior, alReves }: { actual: number; anterior: numbe
 
 function Tarjeta({ titulo, valor, children }: { titulo: string; valor: string; children?: ReactNode }) {
   return (
-    <div className="rounded-3xl bg-white p-4 ring-2 ring-stone-200">
+    <div className="rounded-3xl bg-superficie p-4 ring-2 ring-stone-200">
       <div className="text-sm font-bold text-stone-500">{titulo}</div>
       <div className="text-2xl font-black whitespace-nowrap tabular-nums sm:text-3xl">{valor}</div>
       {children}
@@ -86,7 +86,7 @@ function Columnas({
         ))}
         {activo !== null && datos[activo] && (
           <div
-            className="pointer-events-none absolute -top-2 z-10 -translate-x-1/2 -translate-y-full rounded-xl bg-stone-900 px-3 py-1.5 text-center text-sm whitespace-nowrap text-white shadow-lg"
+            className="pointer-events-none absolute -top-2 z-10 -translate-x-1/2 -translate-y-full rounded-xl bg-carbon-900 px-3 py-1.5 text-center text-sm whitespace-nowrap text-white shadow-lg"
             style={{ left: `${((activo + 0.5) / datos.length) * 100}%` }}
           >
             <div className="font-bold">{datos[activo].etiqueta}</div>
@@ -176,7 +176,7 @@ export function Estadisticas() {
             <Vacio>Todavía no hay lavados cobrados en estos días.</Vacio>
           ) : (
             <>
-              <section className="rounded-3xl bg-white p-4 ring-2 ring-stone-200">
+              <section className="rounded-3xl bg-superficie p-4 ring-2 ring-stone-200">
                 <Etiqueta>Lo que entró cada día</Etiqueta>
                 <Columnas
                   datos={d.actual.dias.map((x) => ({
@@ -190,19 +190,19 @@ export function Estadisticas() {
                 />
               </section>
               <div className="grid gap-4 lg:grid-cols-2">
-                <section className="rounded-3xl bg-white p-4 ring-2 ring-stone-200">
+                <section className="rounded-3xl bg-superficie p-4 ring-2 ring-stone-200">
                   <Etiqueta>A qué hora llegan</Etiqueta>
                   <Columnas datos={horasCompletas} formato={(n) => `${n} carros`} cadaEtiqueta={2} alto={130} />
                 </section>
-                <section className="rounded-3xl bg-white p-4 ring-2 ring-stone-200">
+                <section className="rounded-3xl bg-superficie p-4 ring-2 ring-stone-200">
                   <Etiqueta>Qué días hay más trabajo</Etiqueta>
                   <Columnas datos={semana} formato={(n) => `${n} carros`} alto={130} />
                 </section>
-                <section className="rounded-3xl bg-white p-4 ring-2 ring-stone-200">
+                <section className="rounded-3xl bg-superficie p-4 ring-2 ring-stone-200">
                   <Etiqueta>Lo que más se vende</Etiqueta>
                   <Barras datos={d.servicios.map((s) => ({ nombre: s.nombre, valor: s.cantidad, texto: `${s.cantidad} · ${formatoQ(s.totalCentavos)}` }))} />
                 </section>
-                <section className="rounded-3xl bg-white p-4 ring-2 ring-stone-200">
+                <section className="rounded-3xl bg-superficie p-4 ring-2 ring-stone-200">
                   <Etiqueta>Tipos de vehículo</Etiqueta>
                   <Barras datos={d.vehiculos.map((v) => ({ nombre: v.nombre, valor: v.cantidad, texto: String(v.cantidad) }))} />
                 </section>

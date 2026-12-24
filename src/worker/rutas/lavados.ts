@@ -73,6 +73,15 @@ rutasLavados.get("/tablero", requiere("ver_tablero"), async (c) => {
   const porCobrar = filas.filter((l) => l.estado !== "entregado").reduce((s, l) => s + l.totalCentavos - l.anticipoCentavos, 0);
   // El dinero del día solo lo ve el dueño; el colaborador ve cuántos vehículos van
   const conDinero = puede(c.get("usuario").rol, "ver_totales_dia");
+  // Lo que cobró en efectivo quien está en turno (cobros y anticipos de hoy): lo que le entrega al dueño
+  const yo = c.get("usuario").id;
+  const miEfectivo =
+    filas
+      .filter((l) => l.estado === "entregado" && l.diaCobro === hoy && l.entregadoPor === yo && l.metodoPago === "efectivo")
+      .reduce((s, l) => s + Math.max(0, l.totalCentavos - l.descuentoCentavos - l.anticipoCentavos), 0) +
+    filas
+      .filter((l) => l.anticipoDia === hoy && l.anticipoPor === yo && l.anticipoMetodo === "efectivo")
+      .reduce((s, l) => s + l.anticipoCentavos, 0);
   return c.json({
     dia: hoy,
     lavados: detalle,
@@ -81,6 +90,7 @@ rutasLavados.get("/tablero", requiere("ver_tablero"), async (c) => {
       porCobrarCentavos: conDinero ? porCobrar : null,
       totalCentavos: conDinero ? cobrado + porCobrar : null,
       numLavados: filas.length,
+      miEfectivoCentavos: miEfectivo,
     },
   });
 });

@@ -67,11 +67,14 @@ const ESTILOS = `
 @font-face{font-family:Instrument;src:url(/instrument.woff2) format("woff2");font-weight:400;font-style:normal;font-display:swap}
 @font-face{font-family:Instrument;src:url(/instrument-italica.woff2) format("woff2");font-weight:400;font-style:italic;font-display:swap}
 :root{
-  --espuma:#f4f7f9;--blanco:#fff;--carbon:#232529;--texto:#2b2e33;--suave:#5b626b;--borde:#dde5eb;
+  --espuma:#f4f7f9;--blanco:#fff;--carbon:#232529;--titulo:#232529;--borde-agua:#d3e3ed;color-scheme:light dark;--texto:#2b2e33;--suave:#5b626b;--borde:#dde5eb;
   --azul:#2775b0;--azul-osc:#1f5f8f;--agua:#e3eef5;
   --noche:#07131b;--noche-2:#0c1d28;--turquesa:#5fe0cf;--niebla:#9fb4bf;
   --salida:cubic-bezier(.23,1,.32,1);--en-salida:cubic-bezier(.77,0,.175,1)
 }
+/* Modo oscuro: sigue al teléfono o compu del visitante. La portada de color y la sección de noche ya son oscuras; aquí solo cambian las secciones claras. */
+@media (prefers-color-scheme:dark){:root{--espuma:#0e171d;--blanco:#16222a;--titulo:#eef3f6;--texto:#d5dee4;--suave:#9aa9b3;--borde:#26343e;--agua:#122a38;--borde-agua:#1f3b4d}
+.ola i{background:radial-gradient(circle at 35% 30%,#dfe9ef 0 30%,#9db3c1 70%)}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
 body{margin:0;font-family:Nunito,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--texto);background:var(--espuma);line-height:1.55;font-size:1.0625rem}
@@ -79,14 +82,14 @@ a{color:inherit}
 img{display:block;max-width:100%}
 :focus-visible{outline:3px solid #fff;outline-offset:3px;border-radius:8px;box-shadow:0 0 0 6px rgba(0,0,0,.35)}
 .ancho{max-width:76rem;margin:0 auto;padding-left:1.25rem;padding-right:1.25rem}
-.rotulo{font-family:Lilita,Nunito,sans-serif;font-weight:400;letter-spacing:.01em;line-height:1;color:var(--carbon)}
+.rotulo{font-family:Lilita,Nunito,sans-serif;font-weight:400;letter-spacing:.01em;line-height:1;color:var(--titulo)}
 
 /* Botones */
 .boton{display:inline-flex;align-items:center;justify-content:center;gap:.55rem;min-height:3.25rem;padding:0 1.35rem;border-radius:999px;font-weight:900;font-size:1.05rem;text-decoration:none;border:2px solid transparent;transition:transform .16s var(--salida),background-color .2s,border-color .2s,color .2s;cursor:pointer;font-family:inherit}
 .boton:active{transform:scale(.97)}
 .principal{background:var(--azul);color:#fff}
 .wa{background:#1f8f4e;color:#fff}
-.linea{background:var(--blanco);border-color:var(--borde);color:var(--carbon)}
+.linea{background:var(--blanco);border-color:var(--borde);color:var(--titulo)}
 @media (hover:hover){.principal:hover{background:var(--azul-osc)}.wa:hover{background:#187a42}.linea:hover{border-color:var(--azul)}}
 .acciones{display:flex;flex-wrap:wrap;gap:.7rem}
 
@@ -146,7 +149,7 @@ h2{font-size:clamp(2.1rem,4.4vw,3rem);margin:0 0 .6rem}
 .servicio img{width:100%;height:15rem;object-fit:cover}
 .servicio:nth-child(1) img,.servicio:nth-child(2) img{height:19rem}
 .servicio div{padding:1rem 1.15rem 1.2rem;border-top:.35rem solid var(--c)}
-.servicio h3{font-family:Lilita,Nunito,sans-serif;font-weight:400;font-size:1.45rem;margin:0 0 .25rem;color:var(--carbon)}
+.servicio h3{font-family:Lilita,Nunito,sans-serif;font-weight:400;font-size:1.45rem;margin:0 0 .25rem;color:var(--titulo)}
 .servicio p{margin:0;color:var(--suave)}
 .precios{margin-top:2rem;background:var(--blanco);border:1px solid var(--borde);border-radius:1rem;padding:1.2rem 1.4rem}
 .precios h3{margin:0 0 .6rem;font-size:1.2rem}
@@ -156,7 +159,7 @@ h2{font-size:clamp(2.1rem,4.4vw,3rem);margin:0 0 .6rem}
 
 .proceso{background:var(--blanco)}
 .proceso .ancho{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:2.5rem;align-items:center}
-.lavadero{background:var(--agua);border-radius:1.75rem;padding:1.1rem 1.1rem .9rem;border:1px solid #d3e3ed}
+.lavadero{background:var(--agua);border-radius:1.75rem;padding:1.1rem 1.1rem .9rem;border:1px solid var(--borde-agua)}
 .escena{display:block;width:100%;height:auto}
 .pasos{display:flex;flex-wrap:wrap;justify-content:center;gap:.3rem;margin-top:.5rem}
 .paso{padding:.3rem .85rem;border-radius:999px;font-weight:800;font-size:.95rem;color:var(--suave);background:transparent}
@@ -255,7 +258,7 @@ function olaEspuma() {
     [86, 30, 1.5], [91, 48, 2.6], [97, 34, 1.9],
   ];
   return `<div class="ola" aria-hidden="true">
-<svg viewBox="0 0 1440 136" preserveAspectRatio="none"><path fill="#f4f7f9" d="M0 70 C60 40 110 34 170 52 C230 70 270 96 340 82 C410 68 430 30 500 28 C570 26 600 70 670 74 C740 78 770 40 840 36 C910 32 950 74 1020 78 C1090 82 1120 46 1190 40 C1260 34 1300 62 1360 64 C1400 65 1420 58 1440 52 L1440 136 L0 136 Z"/></svg>
+<svg viewBox="0 0 1440 136" preserveAspectRatio="none"><path style="fill:var(--espuma)" d="M0 70 C60 40 110 34 170 52 C230 70 270 96 340 82 C410 68 430 30 500 28 C570 26 600 70 670 74 C740 78 770 40 840 36 C910 32 950 74 1020 78 C1090 82 1120 46 1190 40 C1260 34 1300 62 1360 64 C1400 65 1420 58 1440 52 L1440 136 L0 136 Z"/></svg>
 ${burbujas.map(([x, y, r]) => `<i style="left:${x}%;top:${y}%;width:${r}rem;height:${r}rem"></i>`).join("")}
 </div>`;
 }

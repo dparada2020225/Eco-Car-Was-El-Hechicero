@@ -62,7 +62,7 @@ export function SuperAdmin() {
           {GRUPOS.map((g) => (
             <section key={g.titulo} className="space-y-2">
               <h2 className="text-xl font-black text-stone-700">{g.titulo}</h2>
-              <ul className="divide-y divide-stone-200 overflow-hidden rounded-3xl bg-white ring-2 ring-stone-200">
+              <ul className="divide-y divide-stone-200 overflow-hidden rounded-3xl bg-superficie ring-2 ring-stone-200">
                 {g.claves.map((clave) => {
                   const m = porClave.get(clave);
                   if (!m) return null;
@@ -103,7 +103,7 @@ export function SuperAdmin() {
             <h2 className="text-xl font-black text-stone-700">El sistema</h2>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {NOMBRES_CONTEO.map(([k, nombre]) => (
-                <div key={k} className="rounded-2xl bg-white p-4 ring-2 ring-stone-200">
+                <div key={k} className="rounded-2xl bg-superficie p-4 ring-2 ring-stone-200">
                   <div className="text-sm font-bold text-stone-500">{nombre}</div>
                   <div className="text-2xl font-black tabular-nums">{datos.data.sistema.conteos[k] ?? 0}</div>
                 </div>

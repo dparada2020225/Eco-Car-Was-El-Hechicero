@@ -35,7 +35,7 @@ export function SelectorEntrega({ valor, hoy, alCambiar }: { valor: string | nul
         <input
           type="date"
           aria-label="Fecha de entrega"
-          className="min-h-14 w-full rounded-2xl border-2 border-stone-300 bg-white px-4 text-xl font-bold focus:border-primario-500 sm:w-auto"
+          className="min-h-14 w-full rounded-2xl border-2 border-stone-300 bg-superficie px-4 text-xl font-bold focus:border-primario-500 sm:w-auto"
           min={sumarDias(hoy, 1)}
           max={sumarDias(hoy, 60)}
           value={valor ?? ""}

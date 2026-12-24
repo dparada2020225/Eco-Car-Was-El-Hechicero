@@ -72,8 +72,8 @@ export async function montarApp() {
   const app = crearApp();
   const cookies = new Map<string, string>();
 
-  async function pedir(ruta: string, init: { method?: string; body?: unknown; sinCookies?: boolean } = {}) {
-    const headers: Record<string, string> = { "content-type": "application/json" };
+  async function pedir(ruta: string, init: { method?: string; body?: unknown; sinCookies?: boolean; activo?: boolean } = {}) {
+    const headers: Record<string, string> = { "content-type": "application/json", ...(init.activo ? { "x-activo": "1" } : {}) };
     if (!init.sinCookies && cookies.size) {
       headers.cookie = [...cookies].map(([k, v]) => `${k}=${v}`).join("; ");
     }

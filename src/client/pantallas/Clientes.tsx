@@ -66,7 +66,7 @@ export function Clientes() {
             <button
               type="button"
               onClick={() => setAbierto(c.id)}
-              className="presionable flex w-full flex-col items-start rounded-3xl bg-white p-4 text-left ring-2 ring-stone-200 hover:ring-primario-300"
+              className="presionable flex w-full flex-col items-start rounded-3xl bg-superficie p-4 text-left ring-2 ring-stone-200 hover:ring-primario-300"
             >
               <span className="text-lg font-extrabold">{c.nombre}</span>
               <span className="text-sm text-stone-600">{c.telefono || "Sin teléfono"}</span>
@@ -139,7 +139,7 @@ function DetalleDeCliente({ id, alCerrar }: { id: number; alCerrar: () => void }
           <section>
             <Etiqueta>Últimos lavados</Etiqueta>
             {d.lavados.length === 0 && <p className="text-stone-500">Todavía ninguno.</p>}
-            <ul className="divide-y divide-stone-200 rounded-3xl bg-white ring-2 ring-stone-200">
+            <ul className="divide-y divide-stone-200 rounded-3xl bg-superficie ring-2 ring-stone-200">
               {d.lavados.map((l) => (
                 <li key={l.id} className={`flex items-center gap-3 px-4 py-3 ${l.anulado ? "text-stone-400 line-through" : ""}`}>
                   <span className="w-24 shrink-0">{diaCorto(l.dia)}</span>

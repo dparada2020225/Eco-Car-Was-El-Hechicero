@@ -212,3 +212,24 @@ export const IconoEditar = (p: Props) => (
     <path d="m13.5 6.5 4 4" />
   </Svg>
 );
+
+export const IconoSol = (p: Props) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+  </Svg>
+);
+
+export const IconoLuna = (p: Props) => (
+  <Svg {...p}>
+    <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z" />
+  </Svg>
+);
+
+/** Mitad sol, mitad luna: el tema sigue al de la tablet. */
+export const IconoTemaAuto = (p: Props) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor" />
+  </Svg>
+);

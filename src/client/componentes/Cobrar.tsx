@@ -67,10 +67,10 @@ export function Cobrar({ lavado, alCerrar, alCobrar }: { lavado: Lavado; alCerra
     <Modal titulo={`Cobrar ${lavado.placa}`} alCerrar={alCerrar} ancho="max-w-4xl">
       <div className="grid gap-4 md:grid-cols-2 md:gap-6">
         <div className="space-y-4">
-          <div className="rounded-3xl bg-secundario-800 p-5 text-white">
-            <div className="text-lg text-secundario-200">{aPagar === lavado.totalCentavos ? "Total a cobrar" : "Falta cobrar"}</div>
+          <div className="rounded-3xl bg-carbon-800 p-5 text-white">
+            <div className="text-lg text-carbon-200">{aPagar === lavado.totalCentavos ? "Total a cobrar" : "Falta cobrar"}</div>
             <div className="tabular text-4xl font-black sm:text-5xl">{formatoQ(Math.max(0, aPagar))}</div>
-            <ul className="mt-2 text-secundario-100">
+            <ul className="mt-2 text-carbon-100">
               {lavado.items.map((i) => (
                 <li key={i.id} className="flex justify-between">
                   <span>{i.nombre}</span>
@@ -169,7 +169,7 @@ export function Cobrar({ lavado, alCerrar, alCobrar }: { lavado: Lavado; alCerra
               />
             </>
           ) : (
-            <p className="rounded-3xl bg-white p-6 text-xl text-stone-600 ring-2 ring-stone-200">
+            <p className="rounded-3xl bg-superficie p-6 text-xl text-stone-600 ring-2 ring-stone-200">
               {metodo === "tarjeta"
                 ? "Pasa la tarjeta en el POS y confirma que salió aprobada antes de entregar."
                 : "Revisa que la transferencia ya aparezca en la cuenta antes de entregar."}

@@ -31,8 +31,8 @@ export function Autorizar() {
   }
 
   return (
-    <div className="flex min-h-full items-center justify-center bg-gradient-to-br from-secundario-900 via-secundario-800 to-primario-800 p-3 sm:p-6">
-      <form onSubmit={enviar} className="w-full max-w-lg space-y-5 rounded-3xl bg-white p-5 shadow-2xl sm:p-8">
+    <div className="flex min-h-full items-center justify-center bg-gradient-to-br from-carbon-900 via-carbon-800 to-azul-800 p-3 sm:p-6">
+      <form onSubmit={enviar} className="w-full max-w-lg space-y-5 rounded-3xl bg-superficie p-5 shadow-2xl sm:p-8">
         <div className="flex items-center gap-4">
           <img src={publico("logo.svg")} alt="" className="size-20 shrink-0 sm:size-24" />
           <div>
