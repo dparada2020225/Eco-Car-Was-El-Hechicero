@@ -7,15 +7,13 @@
  * - Portada: el hechicero del logo sale de la espuma, y la espuma es su barba. El título dice qué hacen y dónde.
  * - Se mueven solo la animación del detallado y el globo; la galería se desliza con el dedo.
  * - Visítanos: horario, cómo llegar, el globo que marca el local y el mapa. En el teléfono, reservar y llegar quedan fijos abajo.
- * - Debajo del detallado, «Lávalo tú» (lavalo.ts): un carro con lodo que se limpia con el dedo.
- * El JavaScript es solo para jugar (letrero que se actualiza, burbujas, lavado, globo y mapa) y nada usa WebGL; sin él, la página está completa.
+ * El JavaScript es solo para jugar (letrero que se actualiza, burbujas, globo y mapa) y nada usa WebGL; sin él, la página está completa.
  */
 import type { Ajustes } from "../shared/ajustes";
 import { numeroWhatsapp } from "../shared/ajustes";
 import { formatoQ } from "../shared/dinero";
 import { leerHorario, proximosEstados } from "../shared/horario";
 import { escenaDetallado, pasosDetallado } from "./escena";
-import { ESTILOS_LAVALO, guionLavalo, seccionLavalo } from "./lavalo";
 import { ESTILOS_MAPA, guionMapa, LOCAL, mapaVivo } from "./mapa";
 
 export interface ServicioPublico {
@@ -81,7 +79,7 @@ const ESTILOS = `
 }
 /* Modo oscuro: sigue al teléfono o compu del visitante. La portada queda igual (la barba es espuma blanca); cambian las demás secciones. */
 @media (prefers-color-scheme:dark){:root{--fondo:#0e171d;--espuma:#121f27;--blanco:#16222a;--titulo:#eef3f6;--texto:#d5dee4;--suave:#9aa9b3;--borde:#26343e;--agua:#122a38;--borde-agua:#1f3b4d;--azul:#8fb6d7}
-#servicios,#lavalo:not([hidden]) + section{border-top:2px solid #fff;background:var(--fondo) ${GOTAS} 50% -3px/5rem 2.2rem repeat-x padding-box}}
+#servicios{border-top:2px solid #fff;background:var(--fondo) ${GOTAS} 50% -3px/5rem 2.2rem repeat-x padding-box}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
 body{margin:0;font-family:Nunito,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--texto);background:var(--fondo);line-height:1.55;font-size:1.0625rem}
@@ -139,8 +137,8 @@ img{display:block;max-width:100%}
 section{padding:5rem 0;scroll-margin-top:1rem}
 .portada{padding:0}
 /* Se monta 1 px sobre la portada para que no se asome el celeste */
-#servicios,#lavalo:not([hidden]) + section{position:relative;margin-top:-1px}
-@media (prefers-color-scheme:light){#servicios,#lavalo + section{background:var(--fondo)}}
+#servicios{position:relative;margin-top:-1px}
+@media (prefers-color-scheme:light){#servicios{background:var(--fondo)}}
 h2{font-size:clamp(2.1rem,4.4vw,3rem);margin:0 0 .6rem}
 .intro{color:var(--suave);font-size:1.12rem;margin:0 0 1.8rem;max-width:40rem}
 
@@ -241,7 +239,7 @@ footer img{width:2.3rem;height:2.3rem;background:#fff;border-radius:50%;padding:
 .escena{display:block;width:100%;height:auto}
 .pasos{display:flex;flex-wrap:wrap;justify-content:center;gap:.3rem;margin-top:.5rem}
 .paso{padding:.3rem .85rem;border-radius:999px;font-weight:800;font-size:.95rem;color:var(--suave);background:transparent}
-${ESTILOS_MAPA}${ESTILOS_LAVALO}`;
+${ESTILOS_MAPA}`;
 
 const ICONO = {
   wa: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 20.5 5 16.3A8.5 8.5 0 1 1 8 19.2z"/><path d="M9 9.5c.3 2.6 2.4 4.9 5.2 5.4l1.3-1.4-2-1-1 .8c-.9-.4-1.7-1.2-2.1-2.1l.8-1-1-2z"/></svg>`,
@@ -581,7 +579,6 @@ ${pasosDetallado()}
 </div>
 </div></section>
 
-${seccionLavalo(boton(urlWa, ICONO.wa, `${reservar} por WhatsApp`, "lleno"))}
 <section id="trabajos" class="trabajos">
 <div class="ancho">
 <h2 class="rotulo">Así quedan</h2>
@@ -606,6 +603,6 @@ ${enCiudadVieja && mapaEmbebido ? mapaVivo(esc(mapaEmbebido), `Mapa de ${esc(nom
 </main>
 <footer><div class="ancho"><img src="/logo.svg" alt="" width="35" height="35"><span>© ${new Date().getFullYear()} ${esc(nombre)}</span></div></footer>
 ${urlWa || urlMapa ? `<div class="fija">${acciones(reservar, "Llegar")}</div>` : ""}
-<script>${guionPortada()}${guionLavalo()}${enCiudadVieja ? guionDelGlobo() + guionMapa({ nombre: esc(nombre), direccion: esc(direccion), url: urlMapa ? esc(urlMapa) : null }) : ""}</script>
+<script>${guionPortada()}${enCiudadVieja ? guionDelGlobo() + guionMapa({ nombre: esc(nombre), direccion: esc(direccion), url: urlMapa ? esc(urlMapa) : null }) : ""}</script>
 </body></html>`;
 }

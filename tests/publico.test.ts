@@ -40,7 +40,6 @@ describe("página pública", () => {
     expect(p.texto).not.toContain("Precios</h3>");
     expect(p.texto).not.toMatch(/Desde Q/);
     expect(p.texto).toMatch(/class="letrero" data-abierto="[01]"/);
-    expect(p.texto).toContain('id="lavalo"');
     // Sin dirección de Ciudad Vieja no salen el globo ni el mapa interactivo, sino el de Google
     expect(p.texto).not.toContain('class="mapa-vivo"');
     // Nada que lleve a la app interna
