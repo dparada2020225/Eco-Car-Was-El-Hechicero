@@ -18,7 +18,7 @@ interface Vehiculo {
 const VEHICULOS: Vehiculo[] = [
   { clave: "sedan", nombre: "Sedán", asientos: "los cuatro asientos", modelo: "Ford Focus Sedan", autor: "BHP3D", url: "https://sketchfab.com/3d-models/ford-focus-sedan-9bc5e9e5edd5487f97d8501a22c3c8b5" },
   { clave: "pickup", nombre: "Pickup", asientos: "los dos asientos", modelo: "American pickup truck", autor: "local.yany", url: "https://sketchfab.com/3d-models/american-pickup-truck-2a3afc6780614a819fb575fee959b3ab" },
-  // { clave: "moto", nombre: "Moto", asientos: "el asiento", modelo: "Motorcycle", autor: "eriklys", url: "https://sketchfab.com/3d-models/motorcycle-135b505f55bb4da0b82b8987a34443b2" },
+  { clave: "moto", nombre: "Moto", asientos: "el asiento", modelo: "Motorcycle", autor: "eriklys", url: "https://sketchfab.com/3d-models/motorcycle-135b505f55bb4da0b82b8987a34443b2" },
   // { clave: "deportivo", nombre: "Deportivo", asientos: "los cuatro asientos", modelo: "Car Concept", autor: "Khronos", url: "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept" },
 ];
 
@@ -34,7 +34,7 @@ const PASOS: [string, number][] = [
 ];
 const DURA = 15.4;
 /** Súbelo al cambiar un video: los navegadores guardan el anterior un día. */
-const VERSION = 2;
+const VERSION = 3;
 
 export const ESTILOS_DETALLADO = `
 .taller{margin:0;color:var(--suave)}
