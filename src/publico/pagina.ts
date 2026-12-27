@@ -340,9 +340,9 @@ function guionDelGlobo() {
     const cLo = (baseLon + extraLon) * rad, cLa = Math.max(-60, Math.min(60, 16 + extraLat)) * rad;
     ctx.clearRect(0, 0, s, s);
     // Brillo alrededor (atmósfera) y esfera
-    let g = ctx.createRadialGradient(c, c, R * 0.9, c, c, R * 1.22);
+    let g = ctx.createRadialGradient(c, c, R * 0.9, c, c, R * 1.18);
     g.addColorStop(0, "rgba(108,158,196,.35)"); g.addColorStop(1, "rgba(108,158,196,0)");
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c, c, R * 1.22, 0, 7); ctx.fill();
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c, c, R * 1.18, 0, 7); ctx.fill();
     g = ctx.createRadialGradient(c - R * 0.35, c - R * 0.4, R * 0.1, c, c, R);
     g.addColorStop(0, "#2f4a61"); g.addColorStop(1, "#17181b");
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c, c, R, 0, 7); ctx.fill();
