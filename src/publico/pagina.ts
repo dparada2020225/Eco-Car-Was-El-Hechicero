@@ -7,12 +7,15 @@
  * - Portada: el hechicero del logo sale de la espuma, y la espuma es su barba. El título dice qué hacen y dónde.
  * - Se mueven solo la animación del detallado y el globo; la galería se desliza con el dedo.
  * - Visítanos: horario, cómo llegar, el globo que marca el local y el mapa. En el teléfono, reservar y llegar quedan fijos abajo.
- * Solo el globo usa JavaScript; sin él, la página está completa.
+ * - Debajo del detallado, «Lávalo tú» (lavalo.ts): un carro con lodo que se limpia con el dedo.
+ * El JavaScript es solo para jugar (letrero que se actualiza, ojos, lavado y globo) y nada usa WebGL; sin él, la página está completa.
  */
 import type { Ajustes } from "../shared/ajustes";
 import { numeroWhatsapp } from "../shared/ajustes";
 import { formatoQ } from "../shared/dinero";
+import { leerHorario, proximosEstados } from "../shared/horario";
 import { escenaDetallado, pasosDetallado } from "./escena";
+import { ESTILOS_LAVALO, guionLavalo, seccionLavalo } from "./lavalo";
 
 export interface ServicioPublico {
   nombre: string;
@@ -68,19 +71,19 @@ const GOTAS = `url("data:image/svg+xml,${encodeURIComponent(
 )}")`;
 
 /** Ciudad Vieja, Sacatepéquez (donde está el local), para el globo. */
-const LOCAL = { lat: 14.524, lon: -90.765 };
+const LOCAL = { lat: 14.5263, lon: -90.7604 };
 
 const ESTILOS = `
 @font-face{font-family:Lilita;src:url(/lilita.woff2) format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:Nunito;src:url(/nunito.woff2) format("woff2");font-weight:200 1000;font-display:swap}
 :root{
-  --fondo:#fff;--espuma:#eef5f9;--blanco:#fff;--tinta:#17181b;--cielo:#a9cbe0;--carbon:#232529;--titulo:#232529;--borde-agua:#d3e3ed;color-scheme:light dark;--texto:#2b2e33;--suave:#5b626b;--borde:#dde5eb;
+  --fondo:#fff;--espuma:#eef5f9;--blanco:#fff;--tinta:#17181b;--cielo:#a9cbe0;--carbon:#232529;--titulo:#232529;--borde-agua:#d3e3ed;color-scheme:light dark;--franja:${FRANJA};--texto:#2b2e33;--suave:#5b626b;--borde:#dde5eb;
   --azul:#3d7095;--agua:#e3eef5;
   --salida:cubic-bezier(.23,1,.32,1);--en-salida:cubic-bezier(.77,0,.175,1)
 }
 /* Modo oscuro: sigue al teléfono o compu del visitante. La portada queda igual (la barba es espuma blanca); cambian las demás secciones. */
 @media (prefers-color-scheme:dark){:root{--fondo:#0e171d;--espuma:#121f27;--blanco:#16222a;--titulo:#eef3f6;--texto:#d5dee4;--suave:#9aa9b3;--borde:#26343e;--agua:#122a38;--borde-agua:#1f3b4d;--azul:#8fb6d7}
-#servicios{border-top:2px solid #fff;background:var(--fondo) ${GOTAS} 50% -3px/5rem 2.2rem repeat-x padding-box}}
+#servicios,#lavalo:not([hidden]) + section{border-top:2px solid #fff;background:var(--fondo) ${GOTAS} 50% -3px/5rem 2.2rem repeat-x padding-box}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
 body{margin:0;font-family:Nunito,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--texto);background:var(--fondo);line-height:1.55;font-size:1.0625rem}
@@ -99,7 +102,7 @@ img{display:block;max-width:100%}
 
 /* ───────── Portada: siempre de día, también en modo oscuro ───────── */
 .portada{--titulo:var(--tinta);--fondo:#fff;position:relative;background:var(--cielo);color:var(--tinta);overflow:hidden;isolation:isolate;min-height:min(100svh,56rem);display:flex;flex-direction:column}
-.portada::after{content:"";position:absolute;left:0;right:0;bottom:-4px;height:5rem;background:${FRANJA} 0 0/22.5rem 5rem repeat-x;z-index:-1}
+.portada::after{content:"";position:absolute;left:0;right:0;bottom:-4px;height:5rem;background:var(--franja) 0 0/22.5rem 5rem repeat-x;z-index:-1}
 .barra{display:flex;align-items:center;gap:2rem;width:100%;padding-top:1.5rem;padding-bottom:1.5rem}
 .barra .nombre{font-size:1.5rem;margin-right:auto}
 .menu{display:flex;gap:2rem;font-weight:800;font-size:1.15rem}
@@ -116,16 +119,33 @@ img{display:block;max-width:100%}
 .bajada{font-size:clamp(1.12rem,1.6vw,1.4rem);line-height:1.38;max-width:29rem;margin:0 0 1.6rem;font-weight:700}
 .portada .cuando{margin:1.5rem 0 0;font-weight:800;font-size:1.1rem}
 .cuando span{display:block}
+/* Letrero de abierto o cerrado, colgado de su clavo */
+.letrero{position:relative;display:inline-block;margin:3.4rem 0 0 .5rem;padding:.7rem 1.4rem .8rem;background:#fff;color:var(--tinta);border:4px solid var(--tinta);border-radius:.8rem;transform:rotate(-2deg);transform-origin:50% -2.6rem;animation:mecer 2.8s ease-in-out .4s 1 both}
+.letrero::before{content:"";position:absolute;left:50%;top:-2.55rem;width:min(9rem,70%);height:2.4rem;transform:translateX(-50%);background:linear-gradient(to bottom right,transparent calc(50% - 1.6px),var(--tinta) calc(50% - 1.2px) calc(50% + 1.2px),transparent calc(50% + 1.6px)) 0 0/50% 100% no-repeat,linear-gradient(to top right,transparent calc(50% - 1.6px),var(--tinta) calc(50% - 1.2px) calc(50% + 1.2px),transparent calc(50% + 1.6px)) 100% 0/50% 100% no-repeat}
+.letrero::after{content:"";position:absolute;left:50%;top:-3.05rem;width:.95rem;height:.95rem;margin-left:-.475rem;border-radius:50%;background:var(--tinta)}
+.letrero strong{display:block;font:400 2.1rem/1 Lilita,Nunito,sans-serif;letter-spacing:.01em}
+.letrero span{display:block;font-weight:800;font-size:1rem;margin-top:.25rem}
+.letrero[data-abierto="0"]{background:var(--tinta);color:#fff}
+@keyframes mecer{0%{transform:rotate(9deg)}25%{transform:rotate(-8deg)}48%{transform:rotate(3.5deg)}70%{transform:rotate(-4.5deg)}100%{transform:rotate(-2deg)}}
 .mago{position:relative;align-self:end;justify-self:start;width:min(108%,46rem,84svh);aspect-ratio:790/790}
 .mago img{position:absolute;left:0;top:0;width:93.7%;height:auto}
 .mago svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+/* El hechicero vivo: mira el cursor, parpadea y suelta burbujas si lo tocan */
+.mago{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pupila{transition:transform .18s var(--salida)}
+.parpado{transform:scaleY(0);transform-box:fill-box;transform-origin:50% 0;animation:parpadeo 5.2s infinite}
+@keyframes parpadeo{0%,94%,100%{transform:scaleY(0)}96%,97.5%{transform:scaleY(1)}}
+.mago.brinco img,.mago.brinco .ojos{animation:brinco .5s var(--salida)}
+@keyframes brinco{35%{transform:translateY(-2.5%) rotate(-1.5deg)}}
+.burbuja{position:absolute;width:var(--t);height:var(--t);border-radius:50%;pointer-events:none;border:2px solid #fff;background:radial-gradient(circle at 32% 28%,#fff 0 12%,rgba(255,255,255,.35) 22%,rgba(255,255,255,.12) 60%,rgba(255,255,255,.45));animation:subir var(--d) ease-out forwards}
+@keyframes subir{0%{transform:translate(-50%,-50%) scale(.2);opacity:0}12%{opacity:1}85%{opacity:1}100%{transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y))) scale(1);opacity:0}}
 
 /* ───────── Secciones ───────── */
 section{padding:5rem 0;scroll-margin-top:1rem}
 .portada{padding:0}
 /* Se monta 1 px sobre la portada para que no se asome el celeste */
-#servicios{position:relative;margin-top:-1px}
-@media (prefers-color-scheme:light){#servicios{background:var(--fondo)}}
+#servicios,#lavalo:not([hidden]) + section{position:relative;margin-top:-1px}
+@media (prefers-color-scheme:light){#servicios,#lavalo + section{background:var(--fondo)}}
 h2{font-size:clamp(2.1rem,4.4vw,3rem);margin:0 0 .6rem}
 .intro{color:var(--suave);font-size:1.12rem;margin:0 0 1.8rem;max-width:40rem}
 
@@ -173,7 +193,13 @@ h2{font-size:clamp(2.1rem,4.4vw,3rem);margin:0 0 .6rem}
 .globo canvas{width:100%;height:100%;display:block}
 .globo .pista{position:absolute;left:0;right:0;bottom:.4rem;text-align:center;font-size:.95rem;font-weight:700;color:var(--suave)}
 .con-mapa{margin-top:3rem}
-.mapa{display:block;width:100%;height:26rem;border:0;border-radius:1.25rem;background:var(--agua)}
+.mapa,.ilustrado img{display:block;width:100%;border:0;border-radius:1.25rem;background:var(--agua)}
+.mapa{height:26rem}
+.ilustrado{margin-bottom:0}
+.ilustrado a{display:block;position:relative;border-radius:1.25rem}
+.ilustrado img{aspect-ratio:760/420;height:auto;object-fit:cover;border:3px solid var(--titulo)}
+.ilustrado figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.25rem 1.5rem;margin-top:.7rem;color:var(--suave);font-size:.95rem}
+.ilustrado figcaption a{display:inline;color:inherit}
 .fija{display:none}
 footer{background:var(--fondo);color:var(--suave);padding:1.6rem 0;font-size:.95rem}
 footer .ancho{display:flex;align-items:center;gap:.8rem}
@@ -201,6 +227,9 @@ footer img{width:2.3rem;height:2.3rem;background:#fff;border-radius:50%;padding:
   .portada h1{font-size:clamp(2.6rem,11.6vw,4rem);margin-bottom:.9rem}
   .bajada{margin-bottom:.8rem}
   .portada .cuando{margin-top:0;font-size:1rem;line-height:1.4}
+  .letrero{margin-top:2.7rem;padding:.5rem 1.1rem .6rem;transform-origin:50% -2rem}
+  .letrero strong{font-size:1.7rem}.letrero span{font-size:.95rem}
+  .letrero::before{top:-2rem;height:1.85rem}.letrero::after{top:-2.45rem}
   .mago{justify-self:center;width:min(100%,27rem);aspect-ratio:790/715}
   .mago svg{height:auto;aspect-ratio:790/790}
   .portada::after{height:3rem;background-size:13.5rem 3rem}
@@ -217,17 +246,22 @@ footer img{width:2.3rem;height:2.3rem;background:#fff;border-radius:50%;padding:
   .servicio:nth-child(1){grid-column:span 1}
   .servicio img,.servicio:nth-child(1) img{height:14rem}
   .mapa{height:18rem}
+  .ilustrado img{aspect-ratio:1/1.02}
 }
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   .boton{transition:none!important}
+  .letrero,.parpado,.mago.brinco img,.mago.brinco .ojos{animation:none!important}
 }
-`;
+${ESTILOS_LAVALO}`;
 
 const ICONO = {
   wa: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 20.5 5 16.3A8.5 8.5 0 1 1 8 19.2z"/><path d="M9 9.5c.3 2.6 2.4 4.9 5.2 5.4l1.3-1.4-2-1-1 .8c-.9-.4-1.7-1.2-2.1-2.1l.8-1-1-2z"/></svg>`,
   pin: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>`,
 };
+
+/** Pupilas y párpados sobre los ojos del logo, en las medidas de la caja .mago. Los párpados son tinta: se funden con la sombra del sombrero. */
+const OJOS = `<g class="ojos"><circle class="pupila" cx="303" cy="440" r="9.500" fill="#17181b"/><circle class="pupila" cx="441" cy="437" r="9.500" fill="#17181b"/><rect class="parpado" x="212" y="408" width="118" height="66" fill="#17181b"/><rect class="parpado" x="414" y="410" width="74" height="54" fill="#17181b"/></g>`;
 
 /** La barba de espuma del hechicero y la que le quedó en el sombrero, en las medidas de la caja .mago (790 × 790). */
 function barbaDeEspuma() {
@@ -236,7 +270,7 @@ function barbaDeEspuma() {
     [565, 641, 66], [640, 671, 62], [710, 706, 66], [785, 742, 52], [185, 596, 30], [255, 606, 24], [535, 586, 26],
   ];
   const sombrero = [[42, 372, 24], [78, 356, 32], [118, 374, 22], [664, 322, 14], [694, 284, 9]];
-  return `<svg viewBox="0 0 790 790" aria-hidden="true"><g fill="#dcebf4">${barba.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join("")}</g><g fill="#fff">${barba
+  return `<svg viewBox="0 0 790 790" aria-hidden="true">${OJOS}<g fill="#dcebf4">${barba.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join("")}</g><g fill="#fff">${barba
     .map(([x, y, r]) => `<circle cx="${Math.round(x + r * 0.07)}" cy="${Math.round(y + r * 0.13)}" r="${Math.round(r * 0.93)}"/>`)
     .join("")}<path d="M70 672H710L785 745V800H-20V745Z"/>${sombrero.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join("")}</g></svg>`;
 }
@@ -287,12 +321,58 @@ export function paginaNoEncontrada(nombre: string) {
 const foto = (nombre: string, alt: string, extra = "") =>
   `<img src="/fotos/${nombre}.webp" alt="${esc(alt)}" width="405" height="720" loading="lazy" decoding="async"${extra}>`;
 
+/** El letrero cambia solo a la hora de abrir y cerrar; el hechicero sigue el cursor, y al tocarlo suelta burbujas. */
+function guionPortada() {
+  return `
+(() => {
+  const letrero = document.querySelector(".letrero");
+  if (letrero) {
+    const estados = JSON.parse(letrero.dataset.estados);
+    const poner = () => {
+      const e = estados.find((x) => x.hasta > Date.now());
+      if (!e) return letrero.remove();
+      letrero.dataset.abierto = e.abierto ? "1" : "0";
+      letrero.firstElementChild.textContent = e.abierto ? "Abierto" : "Cerrado";
+      letrero.lastElementChild.textContent = e.detalle;
+    };
+    poner(); setInterval(poner, 20000);
+    document.addEventListener("visibilitychange", poner);
+  }
+  const mago = document.querySelector(".mago");
+  if (!mago) return;
+  const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const pupilas = [...mago.querySelectorAll(".pupila")];
+  let ultimo = 0;
+  const mirar = (x, y) => pupilas.forEach((p) => { p.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px)"; });
+  const hacia = (e) => {
+    const c = mago.getBoundingClientRect();
+    const dx = e.clientX - (c.left + c.width * 0.47), dy = e.clientY - (c.top + c.height * 0.555), d = Math.hypot(dx, dy) || 1, f = Math.min(1, d / 180);
+    ultimo = Date.now(); mirar((dx / d) * 15 * f, Math.max(-5, (dy / d) * 9 * f));
+  };
+  if (!quieto) {
+    addEventListener("pointermove", hacia, { passive: true });
+    addEventListener("pointerdown", hacia, { passive: true });
+    // Si nadie mueve nada, mira para donde quiere
+    setInterval(() => { if (Date.now() - ultimo > 2500 && !document.hidden) mirar((Math.random() - 0.5) * 30, (Math.random() - 0.3) * 9); }, 1900);
+  }
+  mago.addEventListener("click", (e) => {
+    if (quieto) return;
+    const c = mago.getBoundingClientRect();
+    for (let i = 0; i < 14; i++) {
+      const b = document.createElement("i"); b.className = "burbuja";
+      b.style.cssText = "left:" + (e.clientX - c.left) + "px;top:" + (e.clientY - c.top) + "px;--t:" + (10 + Math.random() * 38).toFixed(0) + "px;--x:" + ((Math.random() - 0.5) * 300).toFixed(0) + "px;--y:" + (-80 - Math.random() * 300).toFixed(0) + "px;--d:" + (1.2 + Math.random() * 1.6).toFixed(2) + "s";
+      b.addEventListener("animationend", () => b.remove()); mago.append(b);
+    }
+    mago.classList.remove("brinco"); void mago.offsetWidth; mago.classList.add("brinco");
+  });
+})();`;
+}
+
 /**
- * El globo de puntos que se mece y marca el local; se gira arrastrándolo. Es el único JavaScript de la página:
- * con "reducir movimiento" se queda quieto, y si no carga, la sección se entiende igual.
+ * El globo de puntos que se mece y marca el local; se gira arrastrándolo. Con "reducir movimiento" se queda quieto, y si no carga, la sección se entiende igual.
  */
 function guionDelGlobo() {
-  return `<script>
+  return `
 (() => {
   const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
   // ── Globo de puntos ──
@@ -421,8 +501,7 @@ function guionDelGlobo() {
   const soltar = () => { arrastre = null; };
   caja.addEventListener("pointerup", soltar);
   caja.addEventListener("pointercancel", soltar);
-})();
-</script>`;
+})();`;
 }
 
 export function paginaPublica(d: DatosPagina) {
@@ -443,6 +522,13 @@ export function paginaPublica(d: DatosPagina) {
   const horario = lineas(a.horario);
   const conPrecios = d.servicios.filter((s) => s.desdeCentavos !== null);
   const mapaEmbebido = direccion ? `https://www.google.com/maps?q=${encodeURIComponent(`${nombre}, ${direccion}`)}&output=embed` : null;
+
+  // Letrero: el servidor manda el estado de ahora y los que siguen (hora de Guatemala)
+  const semana = leerHorario(a.horario);
+  const estados = semana ? proximosEstados(semana, Date.now()) : [];
+  const letrero = estados.length
+    ? `<p class="letrero" data-abierto="${estados[0].abierto ? 1 : 0}" data-estados="${esc(JSON.stringify(estados))}"><strong>${estados[0].abierto ? "Abierto" : "Cerrado"}</strong><span>${estados[0].detalle}</span></p>`
+    : "";
 
   // Datos estructurados para Google (negocio local)
   const ld: Record<string, unknown> = {
@@ -492,7 +578,7 @@ export function paginaPublica(d: DatosPagina) {
 <h1 class="rotulo">${queHacen}</h1>
 ${descripcion ? `<p class="bajada">${esc(descripcion)}</p>` : ""}
 <div class="acciones">${acciones(`${reservar} por WhatsApp`, "Cómo llegar") || `<a class="boton lleno" href="#trabajos">Ver trabajos</a>`}</div>
-${horario.length ? `<p class="cuando">${horario.map((l) => `<span>${horas(l)}</span>`).join("")}</p>` : ""}
+${letrero || (horario.length ? `<p class="cuando">${horario.map((l) => `<span>${horas(l)}</span>`).join("")}</p>` : "")}
 </div>
 <div class="mago"><img src="/hechicero.svg" alt="El hechicero del logo, con la barba hecha de espuma" width="740" height="634">${barbaDeEspuma()}</div>
 </div>
@@ -524,6 +610,7 @@ ${pasosDetallado()}
 </div>
 </div></section>
 
+${seccionLavalo(boton(urlWa, ICONO.wa, `${reservar} por WhatsApp`, "lleno"))}
 <section id="trabajos" class="trabajos">
 <div class="ancho">
 <h2 class="rotulo">Así quedan</h2>
@@ -543,11 +630,11 @@ ${redes.length ? `<p class="redes">Mira más trabajos en ${redes.map(([r, u]) =>
 </div>
 ${enCiudadVieja ? `<div class="globo" role="img" aria-label="Globo terráqueo que marca dónde está el local, en Ciudad Vieja, Guatemala"><canvas></canvas><span class="pista" aria-hidden="true">Arrástralo para girarlo</span></div>` : ""}
 </div>
-${mapaEmbebido ? `<div class="ancho con-mapa"><iframe class="mapa" src="${esc(mapaEmbebido)}" title="Mapa de ${esc(nombre)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div>` : ""}
+${enCiudadVieja ? `<figure class="ancho con-mapa ilustrado"><a href="${esc(urlMapa ?? "#visitanos")}" target="_blank" rel="noopener"><img src="/mapa-ciudad-vieja.svg" alt="Mapa ilustrado de Ciudad Vieja: El Hechicero está entre el río Guacalate y la Ruta Nacional 10, cerca de la iglesia y del campo" width="1520" height="840" loading="lazy"></a><figcaption><span>Toca el mapa para abrirlo en Google Maps.</span><span>Calles: © colaboradores de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></span></figcaption></figure>` : mapaEmbebido ? `<div class="ancho con-mapa"><iframe class="mapa" src="${esc(mapaEmbebido)}" title="Mapa de ${esc(nombre)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div>` : ""}
 </section>
 </main>
 <footer><div class="ancho"><img src="/logo.svg" alt="" width="35" height="35"><span>© ${new Date().getFullYear()} ${esc(nombre)}</span></div></footer>
 ${urlWa || urlMapa ? `<div class="fija">${acciones(reservar, "Llegar")}</div>` : ""}
-${enCiudadVieja ? guionDelGlobo() : ""}
+<script>${guionPortada()}${guionLavalo()}${enCiudadVieja ? guionDelGlobo() : ""}</script>
 </body></html>`;
 }
