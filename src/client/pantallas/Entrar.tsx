@@ -78,7 +78,7 @@ export function Entrar() {
     <div className="flex min-h-full flex-col bg-gradient-to-br from-carbon-900 via-carbon-800 to-azul-800 md:h-full md:flex-row">
       <section className={`flex flex-col p-4 sm:p-6 md:w-1/2 ${elegido ? "max-md:hidden" : ""}`}>
         <div className="mb-4 flex items-center gap-3 text-white sm:mb-6 sm:gap-4">
-          <img src={publico("logo.svg")} alt="" className="size-14 shrink-0 rounded-2xl bg-superficie p-1 sm:size-16 sm:p-1.5" />
+          <img src={publico("logo.svg")} alt="" className="size-14 shrink-0 rounded-2xl bg-white p-1 sm:size-16 sm:p-1.5" />
           <div className="min-w-0">
             <h1 className="text-2xl font-black sm:text-3xl">Eco Car Wash El Hechicero</h1>
             <p className="text-base text-carbon-200 sm:text-lg">¿Quién está en turno? Toca tu nombre.</p>

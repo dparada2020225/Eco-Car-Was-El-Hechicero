@@ -305,7 +305,7 @@ Cada parte de la app es un módulo. **Ajustes no lo es**: siempre está. Solo el
 
 La app sigue en su link de siempre, con `noindex` en todo (`<meta>`, `public/_headers` y la API). Lo que Google indexa es **otro Worker**, `eco-car-wash-el-hechicero` (`wrangler.publico.jsonc`, código en `src/publico`):
 
-- HTML hecho en el servidor, sin JavaScript, **sin ningún enlace a la app** (hay una prueba que lo revisa).
+- HTML hecho en el servidor; el único JavaScript es el globo de Visítanos (`tierra.bin` trae los puntos), **sin ningún enlace a la app** (hay una prueba que lo revisa).
 - Lee la misma base D1, solo lectura: nombre, descripción, horario, dirección, mapa, WhatsApp y redes (se editan en **Ajustes → Negocio y página**).
 - Precios solo si se prende **Mostrar precios** en ese mismo lugar (apagado de fábrica porque los precios del catálogo son de ejemplo). Se muestra «Desde Q…».
 - Con el módulo Citas prendido el botón dice «Reservar por WhatsApp».

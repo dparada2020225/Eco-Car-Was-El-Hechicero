@@ -5,9 +5,9 @@
  *
  * Diseño:
  * - Portada: el hechicero del logo sale de la espuma, y la espuma es su barba. El título dice qué hacen y dónde.
- * - Lo único que se mueve solo es la animación del detallado; la galería se desliza con el dedo.
- * - Visítanos: horario, cómo llegar y mapa. En el teléfono, reservar y llegar quedan fijos abajo.
- * No usa JavaScript.
+ * - Se mueven solo la animación del detallado y el globo; la galería se desliza con el dedo.
+ * - Visítanos: horario, cómo llegar, el globo que marca el local y el mapa. En el teléfono, reservar y llegar quedan fijos abajo.
+ * Solo el globo usa JavaScript; sin él, la página está completa.
  */
 import type { Ajustes } from "../shared/ajustes";
 import { numeroWhatsapp } from "../shared/ajustes";
@@ -66,6 +66,9 @@ const FRANJA = `url("data:image/svg+xml,${encodeURIComponent(
 const GOTAS = `url("data:image/svg+xml,${encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 35.2" width="80" height="35.2"><clipPath id="c"><path d="M0 2h80v32H0z"/></clipPath><circle cx="40" cy="-20" r="50" fill="#fff" clip-path="url(#c)"/></svg>`,
 )}")`;
+
+/** Ciudad Vieja, Sacatepéquez (donde está el local), para el globo. */
+const LOCAL = { lat: 14.524, lon: -90.765 };
 
 const ESTILOS = `
 @font-face{font-family:Lilita;src:url(/lilita.woff2) format("woff2");font-weight:400;font-display:swap}
@@ -155,7 +158,6 @@ h2{font-size:clamp(2.1rem,4.4vw,3rem);margin:0 0 .6rem}
 /* ───────── Visítanos ───────── */
 .visita{background:var(--espuma)}
 .visita .rejilla{display:grid;grid-template-columns:minmax(0,27.5rem) minmax(0,1fr);gap:4rem;align-items:center}
-.visita .solo{grid-template-columns:minmax(0,27.5rem)}
 .visita h2{font-size:clamp(2.4rem,4.6vw,3.5rem);line-height:1;margin-bottom:1.5rem;text-wrap:balance}
 .donde{margin:0 0 1.2rem;font-weight:700;font-size:1.15rem}
 .horario{margin:0 0 1.8rem;font-size:1.15rem}
@@ -165,7 +167,13 @@ h2{font-size:clamp(2.1rem,4.4vw,3rem);margin:0 0 .6rem}
 .visita .boton{flex:1 1 100%}
 .redes{margin:1.6rem 0 0;font-weight:700}
 .redes a{font-weight:800;color:var(--azul);display:inline-block;padding:.35rem 0}
-.mapa{display:block;width:100%;height:32rem;border:0;border-radius:1.25rem;background:var(--agua)}
+.visita .solo{grid-template-columns:minmax(0,27.5rem)}
+.globo{position:relative;aspect-ratio:1;width:100%;max-width:36rem;justify-self:center;touch-action:pan-y;cursor:grab}
+.globo:active{cursor:grabbing}
+.globo canvas{width:100%;height:100%;display:block}
+.globo .pista{position:absolute;left:0;right:0;bottom:.4rem;text-align:center;font-size:.95rem;font-weight:700;color:var(--suave)}
+.con-mapa{margin-top:3rem}
+.mapa{display:block;width:100%;height:26rem;border:0;border-radius:1.25rem;background:var(--agua)}
 .fija{display:none}
 footer{background:var(--fondo);color:var(--suave);padding:1.6rem 0;font-size:.95rem}
 footer .ancho{display:flex;align-items:center;gap:.8rem}
@@ -178,6 +186,8 @@ footer img{width:2.3rem;height:2.3rem;background:#fff;border-radius:50%;padding:
   .servicio:nth-child(1){grid-column:span 2}
   .servicio img,.servicio:nth-child(2) img{height:13rem}
   .mapa{height:24rem}
+  .globo{max-width:28rem}
+  .con-mapa{margin-top:2rem}
   .portada{min-height:min(100svh,42rem)}
 }
 @media (max-width:48rem){
@@ -276,6 +286,144 @@ export function paginaNoEncontrada(nombre: string) {
 
 const foto = (nombre: string, alt: string, extra = "") =>
   `<img src="/fotos/${nombre}.webp" alt="${esc(alt)}" width="405" height="720" loading="lazy" decoding="async"${extra}>`;
+
+/**
+ * El globo de puntos que se mece y marca el local; se gira arrastrándolo. Es el único JavaScript de la página:
+ * con "reducir movimiento" se queda quieto, y si no carga, la sección se entiende igual.
+ */
+function guionDelGlobo() {
+  return `<script>
+(() => {
+  const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // ── Globo de puntos ──
+  const caja = document.querySelector(".globo");
+  if (!caja) return;
+  const lienzo = caja.querySelector("canvas");
+  const ctx = lienzo.getContext("2d");
+  const LOCAL = { lat: ${LOCAL.lat}, lon: ${LOCAL.lon} };
+  const rad = Math.PI / 180;
+  let lat = [], lon = [], gt = [], listo = false, visible = false, tam = 0, dpr = 1;
+  let arrastre = null, vel = 0, extraLon = 0, extraLat = 0, t0 = performance.now();
+
+  fetch("/tierra.bin").then((r) => r.arrayBuffer()).then((b) => {
+    const d = new Int16Array(b);
+    for (let i = 0; i < d.length; i += 2) {
+      lat.push((d[i] / 100) * rad);
+      lon.push(((d[i + 1] >> 1) / 50) * rad);
+      gt.push(d[i + 1] & 1);
+    }
+    listo = true;
+    medir();
+    if (quieto) dibujar(performance.now());
+    else pedir();
+  }).catch(() => {});
+
+  function medir() {
+    dpr = Math.min(2, devicePixelRatio || 1);
+    tam = caja.clientWidth;
+    lienzo.width = Math.round(tam * dpr);
+    lienzo.height = Math.round(tam * dpr);
+  }
+  addEventListener("resize", () => { if (listo) { medir(); dibujar(performance.now()); } });
+
+  function proyectar(la, lo, cLa, cLo, R, c) {
+    const cosLa = Math.cos(la), d = lo - cLo;
+    const z = Math.sin(cLa) * Math.sin(la) + Math.cos(cLa) * cosLa * Math.cos(d);
+    return [c + R * cosLa * Math.sin(d), c - R * (Math.cos(cLa) * Math.sin(la) - Math.sin(cLa) * cosLa * Math.cos(d)), z];
+  }
+
+  function dibujar(ahora) {
+    const s = tam * dpr, c = s / 2, R = s * 0.42;
+    const t = (ahora - t0) / 1000;
+    // Se mece alrededor de Guatemala; al arrastrar se suma lo que la persona movió
+    const baseLon = quieto ? LOCAL.lon : LOCAL.lon + 24 * Math.sin(t * 0.22);
+    const cLo = (baseLon + extraLon) * rad, cLa = Math.max(-60, Math.min(60, 16 + extraLat)) * rad;
+    ctx.clearRect(0, 0, s, s);
+    // Brillo alrededor (atmósfera) y esfera
+    let g = ctx.createRadialGradient(c, c, R * 0.9, c, c, R * 1.22);
+    g.addColorStop(0, "rgba(108,158,196,.35)"); g.addColorStop(1, "rgba(108,158,196,0)");
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c, c, R * 1.22, 0, 7); ctx.fill();
+    g = ctx.createRadialGradient(c - R * 0.35, c - R * 0.4, R * 0.1, c, c, R);
+    g.addColorStop(0, "#2f4a61"); g.addColorStop(1, "#17181b");
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c, c, R, 0, 7); ctx.fill();
+    // Meridianos y paralelos
+    ctx.lineWidth = dpr * 0.6; ctx.strokeStyle = "rgba(169,203,224,.12)";
+    for (let m = -180; m < 180; m += 20) {
+      ctx.beginPath(); let a = false;
+      for (let p = -90; p <= 90; p += 4) {
+        const [x, y, z] = proyectar(p * rad, m * rad, cLa, cLo, R, c);
+        if (z > 0) { a ? ctx.lineTo(x, y) : ctx.moveTo(x, y); a = true; } else a = false;
+      }
+      ctx.stroke();
+    }
+    for (let p = -60; p <= 60; p += 20) {
+      ctx.beginPath(); let a = false;
+      for (let m = -180; m <= 180; m += 4) {
+        const [x, y, z] = proyectar(p * rad, m * rad, cLa, cLo, R, c);
+        if (z > 0) { a ? ctx.lineTo(x, y) : ctx.moveTo(x, y); a = true; } else a = false;
+      }
+      ctx.stroke();
+    }
+    // Tierra en puntos (más brillantes al frente) y Guatemala resaltada
+    const sinC = Math.sin(cLa), cosC = Math.cos(cLa), pt = dpr * 1.5;
+    for (let i = 0; i < lat.length; i++) {
+      const la = lat[i], d = lon[i] - cLo, cl = Math.cos(la), cd = Math.cos(d);
+      const z = sinC * Math.sin(la) + cosC * cl * cd;
+      if (z <= 0.02) continue;
+      const x = c + R * cl * Math.sin(d), y = c - R * (cosC * Math.sin(la) - sinC * cl * cd);
+      if (gt[i]) { ctx.fillStyle = "rgba(255,255,255," + (0.55 + 0.45 * z) + ")"; ctx.fillRect(x - pt * 0.8, y - pt * 0.8, pt * 1.6, pt * 1.6); }
+      else { ctx.fillStyle = "rgba(143,196,232," + (0.15 + 0.6 * z) + ")"; ctx.fillRect(x - pt / 2, y - pt / 2, pt, pt); }
+    }
+    // El local: punto con ondas
+    const [x, y, z] = proyectar(LOCAL.lat * rad, LOCAL.lon * rad, cLa, cLo, R, c);
+    if (z > 0.05) {
+      for (let k = 0; k < 2; k++) {
+        const f = quieto ? 0.5 : ((t * 0.55 + k * 0.5) % 1);
+        ctx.strokeStyle = "rgba(169,203,224," + (0.8 * (1 - f)) + ")"; ctx.lineWidth = dpr * 1.4;
+        ctx.beginPath(); ctx.arc(x, y, dpr * (5 + f * 26), 0, 7); ctx.stroke();
+      }
+      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(x, y, dpr * 3.6, 0, 7); ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = dpr; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + dpr * 34, y - dpr * 30); ctx.lineTo(x + dpr * 44, y - dpr * 30); ctx.stroke();
+      ctx.font = "800 " + 13 * dpr + "px Nunito, system-ui, sans-serif"; ctx.fillStyle = "#f3f7f8"; ctx.textBaseline = "middle";
+      ctx.fillText("Ciudad Vieja", x + dpr * 48, y - dpr * 30);
+    }
+  }
+
+  function cuadro(ahora) {
+    if (!visible) return;
+    if (!arrastre && !quieto) {
+      // Después de soltar, sigue un poco por inercia y regresa despacio
+      extraLon += vel; vel *= 0.94;
+      if (Math.abs(vel) < 0.01) { extraLon *= 0.985; extraLat *= 0.985; }
+    }
+    dibujar(ahora);
+    requestAnimationFrame(cuadro);
+  }
+  function pedir() { if (visible) requestAnimationFrame(cuadro); }
+  new IntersectionObserver(([e]) => {
+    const antes = visible; visible = e.isIntersecting;
+    if (listo && visible && !antes) { if (quieto) dibujar(performance.now()); else pedir(); }
+  }).observe(caja);
+
+  // Arrastrar para girar
+  caja.addEventListener("pointerdown", (e) => {
+    arrastre = { x: e.clientX, y: e.clientY, lon: extraLon, lat: extraLat, ult: e.clientX };
+    caja.setPointerCapture(e.pointerId);
+  });
+  caja.addEventListener("pointermove", (e) => {
+    if (!arrastre) return;
+    const k = 180 / (tam * 0.42 * Math.PI);
+    extraLon = arrastre.lon - (e.clientX - arrastre.x) * k;
+    extraLat = arrastre.lat + (e.clientY - arrastre.y) * k * (e.pointerType === "touch" ? 0 : 1);
+    vel = -(e.clientX - arrastre.ult) * k * 0.6; arrastre.ult = e.clientX;
+    if (quieto) dibujar(performance.now());
+  });
+  const soltar = () => { arrastre = null; };
+  caja.addEventListener("pointerup", soltar);
+  caja.addEventListener("pointercancel", soltar);
+})();
+</script>`;
+}
 
 export function paginaPublica(d: DatosPagina) {
   const a = d.ajustes;
@@ -385,7 +533,7 @@ ${pasosDetallado()}
 ${tiktok ? `<div class="ancho"><div class="acciones"><a class="boton linea" href="${esc(tiktok)}" target="_blank" rel="noopener">Ver más en TikTok</a></div></div>` : ""}
 </section>
 
-<section id="visitanos" class="visita"><div class="ancho rejilla${mapaEmbebido ? "" : " solo"}">
+<section id="visitanos" class="visita"><div class="ancho rejilla${enCiudadVieja ? "" : " solo"}">
 <div>
 <h2 class="rotulo">${enCiudadVieja ? "Visítanos en Ciudad Vieja" : "Visítanos"}</h2>
 ${direccion ? `<p class="donde">${esc(direccion)}</p>` : ""}
@@ -393,10 +541,13 @@ ${horario.length ? `<dl class="horario">${horario.map(filaHorario).join("")}</dl
 <div class="acciones">${boton(urlMapa, ICONO.pin, "Cómo llegar", "lleno")}${boton(urlWa, ICONO.wa, "Escribir por WhatsApp", urlMapa ? "linea" : "lleno")}</div>
 ${redes.length ? `<p class="redes">Mira más trabajos en ${redes.map(([r, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${r}</a>`).join(", ").replace(/, (?=[^,]*$)/, " y ").replace(" y <a href=\"https://www.instagram", " e <a href=\"https://www.instagram")}</p>` : ""}
 </div>
-${mapaEmbebido ? `<iframe class="mapa" src="${esc(mapaEmbebido)}" title="Mapa de ${esc(nombre)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>` : ""}
-</div></section>
+${enCiudadVieja ? `<div class="globo" role="img" aria-label="Globo terráqueo que marca dónde está el local, en Ciudad Vieja, Guatemala"><canvas></canvas><span class="pista" aria-hidden="true">Arrástralo para girarlo</span></div>` : ""}
+</div>
+${mapaEmbebido ? `<div class="ancho con-mapa"><iframe class="mapa" src="${esc(mapaEmbebido)}" title="Mapa de ${esc(nombre)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div>` : ""}
+</section>
 </main>
 <footer><div class="ancho"><img src="/logo.svg" alt="" width="35" height="35"><span>© ${new Date().getFullYear()} ${esc(nombre)}</span></div></footer>
 ${urlWa || urlMapa ? `<div class="fija">${acciones(reservar, "Llegar")}</div>` : ""}
+${enCiudadVieja ? guionDelGlobo() : ""}
 </body></html>`;
 }

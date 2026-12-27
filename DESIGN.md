@@ -56,6 +56,6 @@ sin desborde horizontal, todos los estados (vacío, cargando, error, bloqueado) 
 
 - El hechicero del logo es el protagonista y su barba es la espuma (`barbaDeEspuma` en `src/publico/pagina.ts`). Es lo único llamativo: lo demás va tranquilo.
 - Letras: Lilita One en títulos y Nunito en el resto. Nada de serif ni palabras sueltas de otro color.
-- Solo se mueve la animación del detallado. Sin carruseles automáticos.
+- Se mueven la animación del detallado y el globo de Visítanos (a Denil le gusta: se queda). Sin carruseles automáticos.
 - La portada no cambia en modo oscuro.
 - Se dice «detallado», no «detailing».
