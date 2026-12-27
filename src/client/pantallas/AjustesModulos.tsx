@@ -91,7 +91,7 @@ export function AjustesNegocio() {
         </div>
         <div className="sm:col-span-2">
           <Campo etiqueta="Dirección">
-            <input className={campo} maxLength={200} {...f.campoDe("direccion")} />
+            <textarea className={`${campo} min-h-20 py-2`} maxLength={200} {...f.campoDe("direccion")} />
           </Campo>
         </div>
         <div className="sm:col-span-2">

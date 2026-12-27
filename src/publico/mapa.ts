@@ -79,7 +79,7 @@ export function guionMapa(ficha: { nombre: string; direccion: string; url: strin
     // El local queda un poco abajo del centro, para que el globito con la dirección quepa completo
     const centro = (z) => { const alto = mapa.getSize().y; return mapa.unproject(mapa.project(LOCAL, z).subtract([0, Math.min(alto / 2 - 40, Math.max(0, 290 - alto / 2))]), z); };
     if (quieto) mapa.setView(centro(CERCA), CERCA, { animate: false });
-    let buenas = 0, malas = 0;
+    let buenas = 0, malas = 0, vivo = true;
     // Cada cuadro de OpenStreetMap se repinta con los colores de la marca: de lo oscuro (letras) a lo claro (tierra y calles)
     const oscuro = matchMedia("(prefers-color-scheme: dark)").matches;
     const tonos = oscuro
@@ -105,7 +105,7 @@ export function guionMapa(ficha: { nombre: string; direccion: string; url: strin
           } catch (e) { /* se queda con los colores originales */ }
           listo(null, c);
         };
-        img.onerror = () => { listo(new Error("mosaico"), c); if (++malas > 5 && !buenas) { malas = -1e9; mapa.remove(); google(); } };
+        img.onerror = () => { listo(new Error("mosaico"), c); if (++malas > 5 && !buenas) { malas = -1e9; vivo = false; mapa.stop(); google(); /* sin remove(): una animación a medias daría error */ } };
         img.src = "https://tile.openstreetmap.org/" + z.z + "/" + z.x + "/" + z.y + ".png";
         return c;
       },
@@ -125,7 +125,7 @@ export function guionMapa(ficha: { nombre: string; direccion: string; url: strin
       new IntersectionObserver(([e]) => { if (!e.isIntersecting) { caja.classList.remove("despierto"); mapa.dragging.disable(); } }).observe(caja);
     }
     // Llega volando desde más arriba
-    if (!quieto) setTimeout(() => mapa.flyTo(centro(CERCA), CERCA, { duration: 2.2 }), 500);
+    if (!quieto) setTimeout(() => vivo && mapa.flyTo(centro(CERCA), CERCA, { duration: 2.2 }), 500);
     abajo.hidden = false;
     let yo = null, linea = null;
     const volar = () => (quieto ? mapa.setView(centro(CERCA), CERCA) : mapa.flyTo(centro(CERCA), CERCA, { duration: 1.4 }));

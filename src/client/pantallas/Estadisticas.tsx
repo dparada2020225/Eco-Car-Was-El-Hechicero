@@ -136,7 +136,11 @@ export function Estadisticas() {
     placeholderData: (p) => p,
   });
   const d = datos.data;
-  const horasCompletas = Array.from({ length: 13 }, (_, i) => i + 6).map((h) => ({
+  // De 6 a. m. a 6 p. m., y más si hubo carros antes o después: ninguno se queda fuera
+  const conCarros = (d?.horas ?? []).filter((x) => x.cantidad > 0).map((x) => x.hora);
+  const primera = Math.min(6, ...conCarros);
+  const ultima = Math.max(18, ...conCarros);
+  const horasCompletas = Array.from({ length: ultima - primera + 1 }, (_, i) => i + primera).map((h) => ({
     etiqueta: `${h % 12 || 12}${h < 12 ? "a" : "p"}`,
     valor: d?.horas.find((x) => x.hora === h)?.cantidad ?? 0,
   }));

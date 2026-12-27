@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { Context } from "hono";
 import type { Usuario } from "../../db/schema";
 import { ITERACIONES_PBKDF2 } from "../../shared/contrasena";
@@ -29,3 +30,12 @@ export function idParam(c: Context<AppEnv>): number | null {
   const id = Number(c.req.param("id"));
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
+
+/** Teléfono opcional: vacío o con 8 dígitos o más, sin letras. */
+export const telefono = z
+  .string()
+  .trim()
+  .max(20)
+  .refine((t) => t === "" || (!/[^\d\s()+.-]/.test(t) && t.replace(/\D/g, "").length >= 8), "El teléfono debe tener al menos 8 dígitos, sin letras")
+  .nullable()
+  .optional();

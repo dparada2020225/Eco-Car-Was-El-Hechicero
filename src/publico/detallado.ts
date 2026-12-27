@@ -76,7 +76,7 @@ export function guionDetallado() {
   const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let pausado = false;
   const marcar = () => {
-    let i = 0; tiempos.forEach((t, k) => { if (video.currentTime >= t) i = k; });
+    let i = 0; if (video.currentTime < ${DURA} - 0.5) tiempos.forEach((t, k) => { if (video.currentTime >= t) i = k; });
     pasos.forEach((p, k) => (k === i ? p.setAttribute("aria-current", "step") : p.removeAttribute("aria-current")));
   };
   const andar = () => { const p = video.play(); if (p) p.catch((e) => { if (e.name !== "AbortError") video.controls = true; }); };

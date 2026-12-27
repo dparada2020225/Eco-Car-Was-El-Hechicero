@@ -40,11 +40,15 @@ export function CierreDelDia() {
     enabled: vista === "reporte",
   });
 
+  // Efectivo que entró (o se anuló) después de guardar el cierre: hay que volver a contar
+  const c0 = datos.data?.cierre;
+  const despues = c0 ? datos.data!.resumen.efectivoEsperadoCentavos - (c0.efectivoContadoCentavos - c0.diferenciaCentavos) : 0;
+
   useEffect(() => {
     const c = datos.data?.cierre;
-    setTexto(c ? (c.efectivoContadoCentavos / 100).toString() : "");
+    setTexto(c && despues === 0 ? (c.efectivoContadoCentavos / 100).toString() : "");
     setNotas(c?.notas ?? "");
-  }, [datos.data?.cierre, dia]);
+  }, [datos.data?.cierre, dia, despues]);
 
   const contado = texto === "" ? null : aCentavos(texto);
   const guardar = useMutation({
@@ -186,8 +190,12 @@ export function CierreDelDia() {
                   <p className="rounded-2xl bg-primario-50 p-4 text-base text-primario-900 ring-2 ring-primario-200 sm:text-lg">
                     <IconoCheck className="mr-1 inline-block -translate-y-px" />
                     Cerrado por {datos.data!.cierre.cerradoPorNombre ?? "—"} el {fechaHoraGuatemala(datos.data!.cierre.creadoEn)} y contó{" "}
-                    {formatoQ(datos.data!.cierre.efectivoContadoCentavos)} · <Diferencia centavos={datos.data!.cierre.diferenciaCentavos} />.
-                    Si cobraron algo después, puedes rehacer el cierre.
+                    {formatoQ(datos.data!.cierre.efectivoContadoCentavos)} · <Diferencia centavos={datos.data!.cierre.diferenciaCentavos} />.{" "}
+                    {despues === 0
+                      ? "Si cobran algo después, puedes rehacer el cierre."
+                      : despues > 0
+                        ? `Después entraron ${formatoQ(despues)} más en efectivo: vuelve a contar la caja y rehaz el cierre.`
+                        : `Después el efectivo bajó ${formatoQ(-despues)}: vuelve a contar la caja y rehaz el cierre.`}
                   </p>
                 )}
               </div>
@@ -199,8 +207,11 @@ export function CierreDelDia() {
                 </div>
                 <div className="rounded-2xl bg-stone-50 p-3 ring-2 ring-stone-200">
                   <div className="text-stone-600">Efectivo contado en caja</div>
-                  <div className="tabular text-4xl font-black">{contado === null ? "Q —" : formatoQ(contado)}</div>
-                  <div className="text-2xl font-extrabold">{diferencia !== null && <Diferencia centavos={diferencia} />}</div>
+                  {/* La diferencia va al lado, no abajo: así el teclado no se mueve mientras se escribe */}
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+                    <span className="tabular text-4xl font-black">{contado === null ? "Q —" : formatoQ(contado)}</span>
+                    <span className="text-xl font-extrabold">{diferencia !== null && <Diferencia centavos={diferencia} />}</span>
+                  </div>
                 </div>
                 <TecladoNumerico
                   conPunto
@@ -208,6 +219,13 @@ export function CierreDelDia() {
                   alTocar={(t) => setTexto((a) => agregarAMonto(a, t))}
                   alBorrar={() => setTexto((a) => a.slice(0, -1))}
                 />
+                <MensajeError error={guardar.error} />
+                {guardar.isSuccess && !guardar.isPending && <p className="font-bold text-primario-700">Cierre guardado.</p>}
+                <div className="pt-1">
+                  <Boton grande className="w-full" disabled={contado === null || guardar.isPending} onClick={() => guardar.mutate()}>
+                    {guardar.isPending ? "Guardando…" : datos.data!.cierre ? "Rehacer cierre" : "Guardar cierre"}
+                  </Boton>
+                </div>
                 <label htmlFor="notas-cierre" className="block text-stone-600">
                   Notas (opcional)
                 </label>
@@ -218,13 +236,6 @@ export function CierreDelDia() {
                   placeholder="Ej. faltaron Q 5 de vuelto"
                   className="min-h-12 w-full rounded-2xl border-2 border-stone-300 px-4 text-lg focus:border-primario-500 focus:outline-none"
                 />
-                <MensajeError error={guardar.error} />
-                {guardar.isSuccess && !guardar.isPending && <p className="font-bold text-primario-700">Cierre guardado.</p>}
-                <div className="sticky bottom-3 z-10 rounded-2xl bg-superficie shadow-[0_-8px_16px_-8px_rgb(0_0_0/0.15)]">
-                  <Boton grande className="w-full" disabled={contado === null || guardar.isPending} onClick={() => guardar.mutate()}>
-                    {guardar.isPending ? "Guardando…" : datos.data!.cierre ? "Rehacer cierre" : "Guardar cierre"}
-                  </Boton>
-                </div>
               </div>
             </div>
           )}

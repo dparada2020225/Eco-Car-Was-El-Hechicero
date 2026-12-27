@@ -609,7 +609,7 @@ ${tiktok ? `<div class="ancho"><div class="acciones"><a class="boton linea" href
 <section id="visitanos" class="visita"><div class="ancho rejilla${enCiudadVieja ? "" : " solo"}">
 <div>
 <h2 class="rotulo">${enCiudadVieja ? "Visítanos en Ciudad Vieja" : "Visítanos"}</h2>
-${direccion ? `<p class="donde">${esc(direccion)}</p>` : ""}
+${direccion ? `<p class="donde">${esc(direccion).replace(/Ciudad Vieja/g, "Ciudad&nbsp;Vieja")}</p>` : ""}
 ${horario.length ? `<dl class="horario">${horario.map(filaHorario).join("")}</dl>` : ""}
 <div class="acciones">${boton(urlMapa, ICONO.pin, "Cómo llegar", "lleno")}${boton(urlWa, ICONO.wa, "Escribir por WhatsApp", urlMapa ? "linea" : "lleno")}</div>
 ${redes.length ? `<p class="redes">Mira más trabajos en ${redes.map(([r, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${r}</a>`).join(", ").replace(/, (?=[^,]*$)/, " y ").replace(" y <a href=\"https://www.instagram", " e <a href=\"https://www.instagram")}</p>` : ""}

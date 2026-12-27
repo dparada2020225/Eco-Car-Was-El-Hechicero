@@ -12,6 +12,11 @@ export function esPlacaValida(placa: string): boolean {
   return p.length >= 3 && p.length <= 12;
 }
 
+/** ¿Tiene la forma de una placa de Guatemala? (tipo + 3 números + 3 letras). Las de otro país no, pero se aceptan confirmando. */
+export function esPlacaDeGuatemala(placa: string): boolean {
+  return /^(TC|CD|[PMCAOU])\d{3}[A-Z]{3}$/.test(normalizarPlaca(placa));
+}
+
 /** Prefijos comunes de placas en Guatemala, para botones rápidos */
 export const PREFIJOS_PLACA = ["P", "M", "C", "A", "O", "U", "TC", "CD"];
 

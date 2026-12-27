@@ -369,7 +369,7 @@ export function TableroDelDia() {
             <div>
               <div className="text-sm text-stone-600">Tu efectivo de hoy</div>
               <div className="tabular font-extrabold whitespace-nowrap text-listo-700">{formatoQ(datos.totales.miEfectivoCentavos)}</div>
-              <div className="text-xs text-stone-500">Entrégaselo al dueño</div>
+              <div className="text-sm text-stone-600">Entrégaselo al dueño</div>
             </div>
           )}
           {tablero.isFetching && <span className="ml-auto size-3 animate-pulse rounded-full bg-primario-400" title="Actualizando" />}

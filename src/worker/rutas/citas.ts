@@ -11,7 +11,7 @@ import { clienteDePlaca } from "../cobro";
 import { obtenerDb } from "../db";
 import type { AppEnv } from "../env";
 import { requiereModulo } from "../modulos";
-import { idParam, validacion } from "./util";
+import { idParam, telefono, validacion } from "./util";
 
 export const rutasCitas = new Hono<AppEnv>();
 rutasCitas.use("*", conSesion, requiereModulo("citas"), requiere("gestionar_citas"));
@@ -21,7 +21,7 @@ const esquema = z.object({
   dia: z.string().refine(esDiaValido, "Fecha inválida"),
   hora,
   nombre: z.string().trim().min(2).max(80),
-  telefono: z.string().trim().max(20).nullable().optional(),
+  telefono,
   placa: z.string().trim().max(20).nullable().optional(),
   servicio: z.string().trim().max(120).nullable().optional(),
   notas: z.string().trim().max(300).nullable().optional(),

@@ -5,7 +5,7 @@ import { api, post } from "../api";
 import { useAcceso, useModulo, usePuede } from "../sesion";
 import type { Catalogo, Cita, Sugerencia, UsuarioEntrada } from "../tipos";
 import { formatoQ } from "../../shared/dinero";
-import { esPlacaValida, normalizarPlaca, partesPlaca } from "../../shared/placa";
+import { esPlacaDeGuatemala, esPlacaValida, normalizarPlaca, partesPlaca } from "../../shared/placa";
 import { Placa } from "../componentes/Placa";
 import { Boton, Cargando, Etiqueta, MensajeError, Opcion } from "../componentes/ui";
 import { IconoCheck, IconoMas, IconoRepetir } from "../componentes/Iconos";
@@ -31,7 +31,7 @@ function PanelCliente({ placa }: { placa: string }) {
   if (!esPlacaValida(placa) || datos.isLoading) return null;
   const c = datos.data?.cliente;
   return (
-    <div className="mt-3 rounded-2xl bg-stone-50 p-3 ring-2 ring-stone-200">
+    <div className="rounded-2xl bg-stone-50 p-3 ring-2 ring-stone-200">
       {c ? (
         <div className="font-extrabold">
           {c.nombre}
@@ -131,7 +131,11 @@ export function NuevoLavado() {
 
   const seleccion = [principalId, ...extras].filter((x): x is number => x !== null);
   const total = seleccion.reduce((s, id) => s + (precioDe(id) ?? 0), 0);
-  const listo = placaNormal.length >= 3 && tipoId !== null && seleccion.length > 0;
+  const faltan = [placaNormal.length < 3 && "placa", tipoId === null && "vehículo", seleccion.length === 0 && "lavado"].filter(Boolean);
+  const listo = faltan.length === 0;
+  // Una placa que no parece de Guatemala casi siempre es un dedazo: se pregunta una vez, por si es de otro país
+  const [placaConfirmada, setPlacaConfirmada] = useState("");
+  const preguntarPlaca = listo && !esPlacaDeGuatemala(placaNormal) && placaConfirmada !== placaNormal;
 
   const registrar = useMutation({
     mutationFn: () =>
@@ -175,11 +179,29 @@ export function NuevoLavado() {
           </div>
         )}
         <div>
-          <div className="flex justify-center py-1" role="status" aria-label={placa ? `Placa ${placa}` : "Escribe la placa"}>
+          <div className="flex min-h-28 items-center justify-center py-1 lg:min-h-34" role="status" aria-label={placa ? `Placa ${placa}` : "Escribe la placa"}>
             <Placa placa={placa || "P-123ABC"} ejemplo={!placa} className="text-6xl lg:text-7xl" />
           </div>
+        </div>
+        <TecladoPlaca
+          alTocar={(t) => setPlaca((p) => (normalizarPlaca(p).length < 9 ? p + t : p))}
+          alBorrar={() => setPlaca((p) => p.slice(0, -1).replace(/-$/, ""))}
+          alLimpiar={() => setPlaca("")}
+          prefijo={partesPlaca(placa).prefijo}
+          alPrefijo={(pre) => {
+            setPlaca(`${pre}-${placa.replace(/^[A-Z]{1,2}-/, "")}`);
+            const moto = pre === "M" && cat.tiposVehiculo.find((t) => /moto/i.test(t.nombre));
+            if (moto && !tipoId) setTipoId(moto.id);
+          }}
+        />
+      </section>
+
+      {/* Servicio */}
+      {/* El margen negativo deja lugar a los bordes de los botones: sin él se cortan al hacer scroll */}
+      <section className="flex flex-col gap-3 lg:-mx-1 lg:-mt-1 lg:min-h-0 lg:overflow-y-auto lg:px-1 lg:pt-1">
+        {/* Lo que se sabe de la placa va aquí, no sobre el teclado: ahí movía las teclas mientras se escribe */}
           {sug && (
-            <div className="mt-3 rounded-2xl bg-secundario-50 p-3 ring-2 ring-secundario-200">
+            <div className="rounded-2xl bg-secundario-50 p-3 ring-2 ring-secundario-200">
               <div className="font-bold text-secundario-900">
                 <IconoRepetir className="mr-1.5 inline-block -translate-y-0.5" />
                 Ya vino {sug.visitas} {sug.visitas === 1 ? "vez" : "veces"}. Último: {sug.tipoVehiculoNombre} ·{" "}
@@ -195,19 +217,6 @@ export function NuevoLavado() {
             </div>
           )}
           {conClientes && placaDiferida === placaNormal && <PanelCliente placa={placaNormal} />}
-        </div>
-        <TecladoPlaca
-          alTocar={(t) => setPlaca((p) => (p.length < 12 ? p + t : p))}
-          alBorrar={() => setPlaca((p) => p.slice(0, -1).replace(/-$/, ""))}
-          alLimpiar={() => setPlaca("")}
-          prefijo={partesPlaca(placa).prefijo}
-          alPrefijo={(pre) => setPlaca(`${pre}-${placa.replace(/^[A-Z]{1,2}-/, "")}`)}
-        />
-      </section>
-
-      {/* Servicio */}
-      {/* El margen negativo deja lugar a los bordes de los botones: sin él se cortan al hacer scroll */}
-      <section className="flex flex-col gap-3 lg:-mx-1 lg:-mt-1 lg:min-h-0 lg:overflow-y-auto lg:px-1 lg:pt-1">
         <div>
           <Etiqueta>Tipo de vehículo</Etiqueta>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -267,10 +276,6 @@ export function NuevoLavado() {
           </div>
         )}
         <div>
-          <Etiqueta>¿Para cuándo?</Etiqueta>
-          <SelectorEntrega valor={entrega} hoy={hoy} alCambiar={setEntrega} />
-        </div>
-        <div>
           <Etiqueta>¿Quién lo lava?</Etiqueta>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
             {lavadores.data?.map((u) => (
@@ -280,17 +285,28 @@ export function NuevoLavado() {
             ))}
           </div>
         </div>
+        <div>
+          <Etiqueta>¿Para cuándo?</Etiqueta>
+          <SelectorEntrega valor={entrega} hoy={hoy} alCambiar={setEntrega} />
+        </div>
 
         <MensajeError error={registrar.error} />
         {/* En el teléfono es una barra delgada pegada abajo, para no tapar el formulario */}
-        <div className="sticky bottom-0 z-10 mt-auto flex items-center gap-3 bg-carbon-800 px-4 pt-2.5 text-white max-sm:-mx-3 max-sm:-mb-3 [padding-bottom:max(0.625rem,env(safe-area-inset-bottom))] sm:rounded-2xl sm:px-5 sm:py-3">
+        <div className="sticky bottom-0 z-10 mt-auto space-y-2">
+        {preguntarPlaca && (
+          <p role="status" className="rounded-2xl bg-amber-50 p-3 text-base font-bold text-amber-900 ring-2 ring-amber-200">
+            La placa {placaNormal} no tiene la forma de las de Guatemala (P 123ABC). Revísala; si está bien, toca «Sí, registrar».
+          </p>
+        )}
+        <div className="flex items-center gap-3 bg-carbon-800 px-4 pt-2.5 text-white max-sm:-mx-3 max-sm:-mb-3 [padding-bottom:max(0.625rem,env(safe-area-inset-bottom))] sm:rounded-2xl sm:px-5 sm:py-3">
           <div className="flex-1 sm:flex sm:items-baseline sm:gap-3">
-            <div className="text-sm font-bold text-carbon-200 sm:text-lg">Total</div>
-            <div className="tabular text-2xl leading-tight font-black whitespace-nowrap sm:text-4xl">{formatoQ(total)}</div>
+            <div className="text-sm font-bold text-carbon-200 sm:text-lg">{listo ? "Total" : `Falta: ${faltan.join(", ")}`}</div>
+            {(listo || total > 0) && <div className="tabular text-2xl leading-tight font-black whitespace-nowrap sm:text-4xl">{formatoQ(total)}</div>}
           </div>
-          <Boton variante="blanco" className="min-h-14 font-black sm:text-xl" disabled={!listo || registrar.isPending} onClick={() => registrar.mutate()}>
-            {registrar.isPending ? "Guardando…" : <span>Registrar<span className="max-sm:hidden"> lavado</span></span>}
+          <Boton variante="blanco" className="min-h-14 font-black sm:text-xl" disabled={!listo || registrar.isPending} onClick={() => { setPlacaConfirmada(placaNormal); registrar.mutate(); }}>
+            {registrar.isPending ? "Guardando…" : preguntarPlaca ? "Sí, registrar" : <span>Registrar<span className="max-sm:hidden"> lavado</span></span>}
           </Boton>
+        </div>
         </div>
       </section>
     </div>

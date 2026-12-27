@@ -160,11 +160,11 @@ export function Entrar() {
                 className={`flex h-14 items-center justify-center gap-3 ${fallos > 0 ? "sacudida" : ""}`}
                 aria-label={`${pin.length} dígitos`}
               >
-                {Array.from({ length: 6 }, (_, i) => (
+                {Array.from({ length: Math.max(4, pin.length) }, (_, i) => (
                   <span
                     key={i}
                     className={`size-5 rounded-full ${
-                      i < pin.length ? "bg-secundario-700" : i < 4 ? "bg-stone-300" : "bg-stone-200 ring-2 ring-stone-300 ring-inset"
+                      i < pin.length ? "bg-secundario-700" : "bg-stone-300"
                     }`}
                   />
                 ))}

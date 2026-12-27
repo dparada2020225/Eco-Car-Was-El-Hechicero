@@ -221,7 +221,7 @@ export function FormCliente({
           <input className={campo} autoFocus maxLength={80} value={nombre} onChange={(e) => setNombre(e.target.value)} />
         </Campo>
         <Campo etiqueta="Teléfono / WhatsApp (opcional)">
-          <input className={campo} inputMode="tel" maxLength={20} value={telefono} onChange={(e) => setTelefono(e.target.value)} />
+          <input className={campo} inputMode="tel" maxLength={20} value={telefono} onChange={(e) => setTelefono(e.target.value.replace(/[^\d\s()+.-]/g, ""))} />
         </Campo>
         <div className="sm:col-span-2">
           <Etiqueta>Placas de sus carros</Etiqueta>

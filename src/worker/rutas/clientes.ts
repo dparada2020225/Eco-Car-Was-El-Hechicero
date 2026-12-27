@@ -10,18 +10,11 @@ import { auditar } from "../auditoria";
 import { obtenerDb, type Db } from "../db";
 import type { AppEnv } from "../env";
 import { requiereModulo } from "../modulos";
-import { idParam, validacion } from "./util";
+import { idParam, validacion, telefono } from "./util";
 
 export const rutasClientes = new Hono<AppEnv>();
 rutasClientes.use("*", conSesion, requiereModulo("clientes"));
 
-const telefono = z
-  .string()
-  .trim()
-  .max(20)
-  .refine((t) => t === "" || t.replace(/\D/g, "").length >= 8, "El teléfono debe tener al menos 8 dígitos")
-  .nullable()
-  .optional();
 const esquema = z.object({
   nombre: z.string().trim().min(2).max(80),
   telefono,

@@ -91,7 +91,7 @@ export function TarjetaCita({ cita: c, hoy, alEditar }: { cita: Cita; hoy: strin
   return (
     <li className={`rounded-3xl bg-superficie p-4 ring-2 ${pendiente ? "ring-secundario-200" : "ring-stone-200 opacity-75"}`}>
       <div className="flex flex-wrap items-start gap-3">
-        <div className="w-24 shrink-0 text-xl font-black tabular-nums text-secundario-800">{horaBonita(c.hora)}</div>
+        <div className="shrink-0 text-xl font-black whitespace-nowrap tabular-nums text-secundario-800">{horaBonita(c.hora)}</div>
         <div className="min-w-0 flex-1">
           <div className="text-lg font-extrabold">
             {c.nombre}
@@ -174,7 +174,20 @@ function FormCita({ inicial, alCerrar }: { inicial?: Cita; alCerrar: () => void 
   const [servicio, setServicio] = useState(inicial?.servicio ?? "");
   const [notas, setNotas] = useState(inicial?.notas ?? "");
   const placaN = normalizarPlaca(placa);
-  const valido = dia >= hoy && /^\d{2}:\d{2}$/.test(hora) && nombre.trim().length >= 2 && (placa.trim() === "" || esPlacaValida(placaN));
+  const digitos = telefono.replace(/\D/g, "").length;
+  // Qué falta para poder guardar (se dice junto al botón apagado)
+  const falta =
+    nombre.trim().length < 2
+      ? "Escribe el nombre del cliente."
+      : dia < hoy
+        ? "Elige un día de hoy en adelante."
+        : !/^\d{2}:\d{2}$/.test(hora)
+          ? "Elige la hora."
+          : digitos > 0 && digitos < 8
+            ? "Al teléfono le faltan números: son 8."
+            : placa.trim() !== "" && !esPlacaValida(placaN)
+              ? "Revisa la placa."
+              : null;
 
   const guardar = useMutation({
     mutationFn: () => {
@@ -208,7 +221,7 @@ function FormCita({ inicial, alCerrar }: { inicial?: Cita; alCerrar: () => void 
           <input className={campo} autoFocus maxLength={80} value={nombre} onChange={(e) => setNombre(e.target.value)} />
         </Campo>
         <Campo etiqueta="Teléfono / WhatsApp (opcional)">
-          <input className={campo} inputMode="tel" maxLength={20} value={telefono} onChange={(e) => setTelefono(e.target.value)} />
+          <input className={campo} inputMode="tel" maxLength={20} value={telefono} onChange={(e) => setTelefono(e.target.value.replace(/[^\d\s()+.-]/g, ""))} />
         </Campo>
         <Campo etiqueta="Placa (opcional)">
           <input className={`${campo} font-placa uppercase`} maxLength={20} value={placa} onChange={(e) => setPlaca(e.target.value)} />
@@ -223,9 +236,10 @@ function FormCita({ inicial, alCerrar }: { inicial?: Cita; alCerrar: () => void 
         </div>
         <div className="sm:col-span-2">
           <MensajeError error={guardar.error} />
-          <Boton grande className="w-full" disabled={!valido || guardar.isPending} onClick={() => guardar.mutate()}>
+          <Boton grande className="w-full" disabled={!!falta || guardar.isPending} onClick={() => guardar.mutate()}>
             {guardar.isPending ? "Guardando…" : "Guardar cita"}
           </Boton>
+          {falta && <p className="mt-2 text-center text-base text-stone-600">{falta}</p>}
         </div>
       </div>
     </Modal>

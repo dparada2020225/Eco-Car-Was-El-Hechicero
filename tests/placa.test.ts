@@ -1,5 +1,6 @@
+import { telefono } from "../src/worker/rutas/util";
 import { describe, expect, it } from "vitest";
-import { partesPlaca } from "../src/shared/placa";
+import { esPlacaDeGuatemala, partesPlaca } from "../src/shared/placa";
 
 describe("partes de la placa", () => {
   it("separa el tipo del número", () => {
@@ -11,5 +12,17 @@ describe("partes de la placa", () => {
     expect(partesPlaca("ABC1234")).toEqual({ prefijo: "", numero: "ABC1234" });
     expect(partesPlaca("123ABC")).toEqual({ prefijo: "", numero: "123ABC" });
     expect(partesPlaca("")).toEqual({ prefijo: "", numero: "" });
+  });
+
+  it("reconoce la forma de las placas de Guatemala", () => {
+    for (const p of ["P123ABC", "p-123 abc", "M044JRT", "TC123ABC"]) expect(esPlacaDeGuatemala(p)).toBe(true);
+    for (const p of ["478DEF", "P097RT", "145SNV567800", "P1234BC", ""]) expect(esPlacaDeGuatemala(p)).toBe(false);
+  });
+});
+
+describe("teléfono de clientes y citas", () => {
+  it("vacío o con 8 dígitos o más, sin letras", () => {
+    for (const t of ["", null, "5555-5555", "+502 5555 5555"]) expect(telefono.safeParse(t).success).toBe(true);
+    for (const t of ["abcxyz", "5555", "55555555 ext a"]) expect(telefono.safeParse(t).success).toBe(false);
   });
 });
