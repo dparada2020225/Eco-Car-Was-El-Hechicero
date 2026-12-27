@@ -59,7 +59,12 @@ const GALERIA: [string, string][] = [
 
 /** Borde de espuma que se repite a todo lo ancho (una franja de 360 × 80). */
 const FRANJA = `url("data:image/svg+xml,${encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="80"><g fill="#dcebf4"><circle cx="0" cy="58" r="54"/><circle cx="90" cy="64" r="50"/><circle cx="180" cy="56" r="52"/><circle cx="270" cy="66" r="50"/><circle cx="360" cy="58" r="54"/></g><g fill="#fff"><circle cx="4" cy="66" r="50"/><circle cx="94" cy="71" r="46"/><circle cx="184" cy="63" r="48"/><circle cx="274" cy="73" r="46"/><circle cx="364" cy="66" r="50"/><path d="M0 60h360v20H0z"/></g></svg>`,
+  `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="80"><clipPath id="c"><path d="M0 0h360v78H0z"/></clipPath><g clip-path="url(#c)"><g fill="#dcebf4"><circle cx="0" cy="58" r="54"/><circle cx="90" cy="64" r="50"/><circle cx="180" cy="56" r="52"/><circle cx="270" cy="66" r="50"/><circle cx="360" cy="58" r="54"/></g><g fill="#fff"><circle cx="4" cy="66" r="50"/><circle cx="94" cy="71" r="46"/><circle cx="184" cy="63" r="48"/><circle cx="274" cy="73" r="46"/><circle cx="364" cy="66" r="50"/><path d="M0 60h360v18H0z"/></g></g></svg>`,
+)}")`;
+
+/** En modo oscuro, el borde de abajo de la espuma, que cuelga sobre la sección oscura. */
+const GOTAS = `url("data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 35.2" width="80" height="35.2"><clipPath id="c"><path d="M0 2h80v32H0z"/></clipPath><circle cx="40" cy="-20" r="50" fill="#fff" clip-path="url(#c)"/></svg>`,
 )}")`;
 
 const ESTILOS = `
@@ -72,7 +77,7 @@ const ESTILOS = `
 }
 /* Modo oscuro: sigue al teléfono o compu del visitante. La portada queda igual (la barba es espuma blanca); cambian las demás secciones. */
 @media (prefers-color-scheme:dark){:root{--fondo:#0e171d;--espuma:#121f27;--blanco:#16222a;--titulo:#eef3f6;--texto:#d5dee4;--suave:#9aa9b3;--borde:#26343e;--agua:#122a38;--borde-agua:#1f3b4d;--azul:#8fb6d7}
-#servicios{background:radial-gradient(circle at 50% -1.4rem,#fff 3rem,transparent 3.05rem) 50% 0/5rem 2rem repeat-x}}
+#servicios{border-top:2px solid #fff;background:var(--fondo) ${GOTAS} 50% -3px/5rem 2.2rem repeat-x padding-box}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
 body{margin:0;font-family:Nunito,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--texto);background:var(--fondo);line-height:1.55;font-size:1.0625rem}
@@ -91,7 +96,7 @@ img{display:block;max-width:100%}
 
 /* ───────── Portada: siempre de día, también en modo oscuro ───────── */
 .portada{--titulo:var(--tinta);--fondo:#fff;position:relative;background:var(--cielo);color:var(--tinta);overflow:hidden;isolation:isolate;min-height:min(100svh,56rem);display:flex;flex-direction:column}
-.portada::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:5rem;background:${FRANJA} 0 0/22.5rem 5rem repeat-x;z-index:-1}
+.portada::after{content:"";position:absolute;left:0;right:0;bottom:-4px;height:5rem;background:${FRANJA} 0 0/22.5rem 5rem repeat-x;z-index:-1}
 .barra{display:flex;align-items:center;gap:2rem;width:100%;padding-top:1.5rem;padding-bottom:1.5rem}
 .barra .nombre{font-size:1.5rem;margin-right:auto}
 .menu{display:flex;gap:2rem;font-weight:800;font-size:1.15rem}
@@ -115,6 +120,9 @@ img{display:block;max-width:100%}
 /* ───────── Secciones ───────── */
 section{padding:5rem 0;scroll-margin-top:1rem}
 .portada{padding:0}
+/* Se monta 1 px sobre la portada para que no se asome el celeste */
+#servicios{position:relative;margin-top:-1px}
+@media (prefers-color-scheme:light){#servicios{background:var(--fondo)}}
 h2{font-size:clamp(2.1rem,4.4vw,3rem);margin:0 0 .6rem}
 .intro{color:var(--suave);font-size:1.12rem;margin:0 0 1.8rem;max-width:40rem}
 
