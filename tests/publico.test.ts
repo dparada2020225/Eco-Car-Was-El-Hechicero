@@ -41,8 +41,8 @@ describe("página pública", () => {
     expect(p.texto).not.toMatch(/Desde Q/);
     expect(p.texto).toMatch(/class="letrero" data-abierto="[01]"/);
     expect(p.texto).toContain('id="lavalo"');
-    // Sin dirección de Ciudad Vieja no salen el globo ni el mapa ilustrado, sino el de Google
-    expect(p.texto).not.toContain("mapa-ciudad-vieja.svg");
+    // Sin dirección de Ciudad Vieja no salen el globo ni el mapa interactivo, sino el de Google
+    expect(p.texto).not.toContain('class="mapa-vivo"');
     // Nada que lleve a la app interna
     for (const prohibido of ["/entrar", "/autorizar", "/api", "car-wash.", "workers.dev", "PIN"]) expect(p.texto).not.toContain(prohibido);
     expect(p.r.headers.get("x-robots-tag")).toBeNull();

@@ -57,8 +57,8 @@ sin desborde horizontal, todos los estados (vacío, cargando, error, bloqueado) 
 - El hechicero del logo es el protagonista y su barba es la espuma (`barbaDeEspuma` en `src/publico/pagina.ts`). Es lo único llamativo: lo demás va tranquilo.
 - Letras: Lilita One en títulos y Nunito en el resto. Nada de serif ni palabras sueltas de otro color.
 - Se mueven la animación del detallado y el globo de Visítanos (a Denil le gusta: se queda). Sin carruseles automáticos.
-- Para jugar: el hechicero mira el cursor y suelta burbujas al tocarlo, «Lávalo tú» (`lavalo.ts`, a prueba) y el letrero de abierto o cerrado (`shared/horario.ts`, sale del horario de Ajustes).
+- Para jugar: el hechicero suelta burbujas al tocarlo (los ojos no se mueven: a Denil no le gustó), «Lávalo tú» (`lavalo.ts`, a prueba) y el letrero de abierto o cerrado (`shared/horario.ts`, sale del horario de Ajustes).
 - Nada usa WebGL: debe verse igual en todos los aparatos.
-- El mapa es una ilustración (`scripts/mapa-ilustrado.py`); si cambia la dirección a otro municipio, vuelve solo el de Google.
+- El mapa es interactivo (`mapa.ts`, Leaflet con OpenStreetMap en los azules de la marca). La versión ilustrada no gustó.
 - La portada no cambia en modo oscuro.
 - Se dice «detallado», no «detailing».
