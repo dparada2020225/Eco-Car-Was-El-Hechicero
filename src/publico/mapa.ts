@@ -37,7 +37,7 @@ export const ESTILOS_MAPA = `
 .toca-mapa{position:absolute;inset:0;z-index:1000;display:none;align-items:flex-end;justify-content:center;padding-bottom:2.4rem;pointer-events:none}
 .toca-mapa span{font-size:.95rem;background:#17181b;color:#fff;font-weight:800;padding:.6rem 1.1rem;border-radius:.8rem}
 @media (pointer:coarse){.mapa-vivo:not(.despierto) .toca-mapa{display:flex}}
-@media (max-width:40rem){.mapa-vivo{height:25rem}}
+@media (max-width:40rem){.mapa-vivo{height:27rem}.mapa-vivo .leaflet-bottom .leaflet-bar{margin-bottom:.7rem}.mapa-vivo:not(.despierto) .toca-mapa{padding:0 4.6rem 2.6rem .8rem}.toca-mapa span{text-align:center}.bajo-mapa{gap:.6rem}.bajo-mapa button{flex:1 1 auto;padding:0 .7rem}.bajo-mapa p{flex-basis:100%}}
 @media (prefers-color-scheme:dark){.mapa-vivo,.mapa-vivo .leaflet-container{background:#1b2f3c}.mapa-vivo .leaflet-bar a,.mapa-vivo .leaflet-bar a:hover{background:#fff;color:#17181b}.pin-local .disco{border-color:#fff}.pin-local .gota::after{border-top-color:#fff}.pin-local .onda{border-color:#8fbad6}}
 @media (prefers-reduced-motion:reduce){.pin-local .gota,.pin-local .onda{animation:none}}
 `;
@@ -71,9 +71,14 @@ export function guionMapa(ficha: { nombre: string; direccion: string; url: strin
   function armar(L) {
     const tactil = matchMedia("(pointer: coarse)").matches;
     const lienzo = document.createElement("div"); caja.append(lienzo);
-    const mapa = L.map(lienzo, { center: LOCAL, zoom: quieto ? CERCA : 14, minZoom: 6, maxZoom: 19, scrollWheelZoom: false, wheelPxPerZoomLevel: 90, touchZoom: true, bounceAtZoomLimits: false, dragging: !tactil, zoomControl: false, zoomAnimation: !quieto });
+    const mapa = L.map(lienzo, { center: LOCAL, zoom: 14, minZoom: 6, maxZoom: 19, scrollWheelZoom: false, wheelPxPerZoomLevel: 90, touchZoom: true, bounceAtZoomLimits: false, dragging: !tactil, zoomControl: false, zoomAnimation: !quieto });
     mapa.attributionControl.setPrefix(false);
-    L.control.zoom({ position: "topright", zoomInTitle: "Acercar", zoomOutTitle: "Alejar" }).addTo(mapa);
+    const angosto = lienzo.clientWidth < 520;
+    // En el teléfono los botones van abajo: arriba taparían el globito con la dirección
+    L.control.zoom({ position: angosto ? "bottomright" : "topright", zoomInTitle: "Acercar", zoomOutTitle: "Alejar" }).addTo(mapa);
+    // El local queda un poco abajo del centro, para que el globito con la dirección quepa completo
+    const centro = (z) => { const alto = mapa.getSize().y; return mapa.unproject(mapa.project(LOCAL, z).subtract([0, Math.min(alto / 2 - 40, Math.max(0, 290 - alto / 2))]), z); };
+    if (quieto) mapa.setView(centro(CERCA), CERCA, { animate: false });
     let buenas = 0, malas = 0;
     // Cada cuadro de OpenStreetMap se repinta con los colores de la marca: de lo oscuro (letras) a lo claro (tierra y calles)
     const oscuro = matchMedia("(prefers-color-scheme: dark)").matches;
@@ -106,7 +111,7 @@ export function guionMapa(ficha: { nombre: string; direccion: string; url: strin
       },
     });
     new Calles({ maxZoom: 19, attribution: '© colaboradores de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(mapa);
-    const pin = L.marker(LOCAL, { alt: "El Hechicero", title: "El Hechicero", icon: L.divIcon({ className: "pin-local", iconSize: [88, 106], iconAnchor: [44, 106], popupAnchor: [0, -104], html: '<i class="onda"></i><div class="gota"><div class="disco"><img src="/hechicero.svg" alt=""></div></div>' }) }).addTo(mapa).bindPopup(${texto}, { maxWidth: 230, autoPanPaddingTopLeft: [12, 12], autoPanPaddingBottomRight: [72, 12] });
+    const pin = L.marker(LOCAL, { alt: "El Hechicero", title: "El Hechicero", icon: L.divIcon({ className: "pin-local", iconSize: [88, 106], iconAnchor: [44, 106], popupAnchor: [0, -104], html: '<i class="onda"></i><div class="gota"><div class="disco"><img src="/hechicero.svg" alt=""></div></div>' }) }).addTo(mapa).bindPopup(${texto}, { maxWidth: Math.min(230, lienzo.clientWidth - 76), autoPanPaddingTopLeft: [12, 12], autoPanPaddingBottomRight: [angosto ? 12 : 72, 12] });
     // La rueda acerca en cuanto la persona mueve el mouse sobre el mapa. Si solo pasó por ahí al bajar por la página, no la atrapa
     lienzo.addEventListener("mousemove", (e) => { if (e.movementX || e.movementY) mapa.scrollWheelZoom.enable(); });
     lienzo.addEventListener("mouseleave", () => mapa.scrollWheelZoom.disable());
@@ -120,11 +125,11 @@ export function guionMapa(ficha: { nombre: string; direccion: string; url: strin
       new IntersectionObserver(([e]) => { if (!e.isIntersecting) { caja.classList.remove("despierto"); mapa.dragging.disable(); } }).observe(caja);
     }
     // Llega volando desde más arriba
-    if (!quieto) setTimeout(() => mapa.flyTo(LOCAL, CERCA, { duration: 2.2 }), 500);
+    if (!quieto) setTimeout(() => mapa.flyTo(centro(CERCA), CERCA, { duration: 2.2 }), 500);
     abajo.hidden = false;
     let yo = null, linea = null;
-    const volar = () => (quieto ? mapa.setView(LOCAL, CERCA) : mapa.flyTo(LOCAL, CERCA, { duration: 1.4 }));
-    abajo.querySelector(".volver").addEventListener("click", () => { volar(); pin.openPopup(); });
+    const volar = () => (quieto ? mapa.setView(centro(CERCA), CERCA) : mapa.flyTo(centro(CERCA), CERCA, { duration: 1.4 }));
+    abajo.querySelector(".volver").addEventListener("click", () => { mapa.closePopup(); mapa.once("moveend", () => pin.openPopup()); volar(); });
     abajo.querySelector(".lejos").addEventListener("click", () => {
       if (!navigator.geolocation) { aviso.textContent = "Tu navegador no puede decir dónde estás."; return; }
       aviso.textContent = "Buscándote…";
