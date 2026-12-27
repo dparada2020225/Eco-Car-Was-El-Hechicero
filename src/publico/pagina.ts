@@ -164,14 +164,15 @@ h2{font-size:clamp(2.1rem,4.4vw,3rem);margin:0 0 .6rem}
 .galeria{padding:2.6rem 0 2.2rem}
 .cinta{--alto:21rem;position:relative;width:110%;margin-left:-5%;padding:1rem 0;border-block:4px solid var(--tinta);background:var(--cielo);transform:rotate(-2deg);z-index:1}
 .cinta + .cinta{--alto:17rem;margin-top:calc(-1rem - 1.6vw);background:var(--tinta);border-block-color:#fff;transform:rotate(1.6deg);z-index:0;padding-top:calc(1.2rem + 4.4vw)}
-.cinta ul{display:flex;width:max-content;margin:0;padding:0;list-style:none;animation:correr 75s linear infinite}
-.cinta + .cinta ul{animation-direction:reverse;animation-duration:90s}
+.cinta ul{display:flex;width:max-content;margin:0;padding:0;list-style:none;animation:correr 42s linear infinite;will-change:transform}
+.cinta + .cinta ul{animation-direction:reverse;animation-duration:50s}
 .cinta li{padding-right:1rem;flex:none}
 .cinta img{display:block;height:var(--alto);width:auto;aspect-ratio:9/16;object-fit:cover;border:4px solid var(--tinta);border-radius:1.1rem;background:var(--agua);transition:transform .35s var(--salida)}
 .cinta + .cinta img{border-color:#fff}
 @keyframes correr{to{transform:translateX(-50%)}}
-/* Al pasar el mouse o tocar, se detiene y la foto se asoma */
-.galeria:hover ul,.galeria:active ul,.galeria:focus-visible ul{animation-play-state:paused}
+/* Siempre en marcha: solo se detiene al tocarla (o con Enter) */
+.galeria{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.galeria.quieta ul{animation-play-state:paused}
 @media (hover:hover){.cinta img:hover{transform:scale(1.06) rotate(1.5deg)}.cinta:hover{z-index:2}}
 .trabajos .acciones{margin-top:1rem}
 @media (max-width:48rem){.cinta{--alto:15.5rem;width:120%;margin-left:-10%;transform:rotate(-3deg)}.cinta + .cinta{--alto:12.5rem;transform:rotate(2.4deg)}.cinta li{padding-right:.75rem}.galeria{padding:1.8rem 0 1.4rem}}
@@ -243,8 +244,7 @@ footer img{width:2.3rem;height:2.3rem;background:#fff;border-radius:50%;padding:
   .mapa{height:18rem}
 }
 @media (prefers-reduced-motion:reduce){
-  .cinta ul{animation:none}
-  .cinta{overflow-x:auto}
+  .cinta ul,.cinta + .cinta ul{animation-duration:110s}
   html{scroll-behavior:auto}
   .boton{transition:none!important}
   .letrero,.mago.brinco img{animation:none!important}
@@ -334,6 +334,12 @@ function guionPortada() {
     };
     poner(); setInterval(poner, 20000);
     document.addEventListener("visibilitychange", poner);
+  }
+  const galeria = document.querySelector(".galeria");
+  if (galeria) {
+    const alternar = () => galeria.classList.toggle("quieta");
+    galeria.addEventListener("click", alternar);
+    galeria.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); alternar(); } });
   }
   const mago = document.querySelector(".mago");
   if (!mago) return;
@@ -601,7 +607,7 @@ ${pasosDetallado()}
 <section id="trabajos" class="trabajos">
 <div class="ancho">
 <h2 class="rotulo">Así quedan</h2>
-<p class="intro">Fotos de nuestro trabajo${enCiudadVieja ? " en Ciudad Vieja" : ""}. Pasa el cursor o tócalas para detenerlas.</p>
+<p class="intro">Fotos de nuestro trabajo${enCiudadVieja ? " en Ciudad Vieja" : ""}. Tócalas para detenerlas.</p>
 </div>
 <div class="galeria" tabindex="0" role="region" aria-label="Galería de trabajos">${cinta(GALERIA, true)}${cinta([...GALERIA.slice(6), ...GALERIA.slice(0, 6)], false)}</div>
 ${tiktok ? `<div class="ancho"><div class="acciones"><a class="boton linea" href="${esc(tiktok)}" target="_blank" rel="noopener">Ver más en TikTok</a></div></div>` : ""}
