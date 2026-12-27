@@ -34,8 +34,8 @@ export const ESTILOS_MAPA = `
 .bajo-mapa button{font:inherit;font-weight:800;min-height:3.25rem;padding:0 1.3rem;border-radius:.9rem;border:2.5px solid var(--titulo);background:none;color:var(--titulo);cursor:pointer}
 @media (hover:hover){.bajo-mapa button:hover{background:var(--titulo);color:var(--fondo)}}
 .bajo-mapa p{margin:0;font-weight:700}
-.toca-mapa{position:absolute;inset:0;z-index:1000;display:none;align-items:flex-end;justify-content:center;padding-bottom:2.4rem;border:0;background:none;font:inherit;cursor:pointer}
-.toca-mapa span{background:#17181b;color:#fff;font-weight:800;padding:.6rem 1.1rem;border-radius:.8rem}
+.toca-mapa{position:absolute;inset:0;z-index:1000;display:none;align-items:flex-end;justify-content:center;padding-bottom:2.4rem;pointer-events:none}
+.toca-mapa span{font-size:.95rem;background:#17181b;color:#fff;font-weight:800;padding:.6rem 1.1rem;border-radius:.8rem}
 @media (pointer:coarse){.mapa-vivo:not(.despierto) .toca-mapa{display:flex}}
 @media (max-width:40rem){.mapa-vivo{height:25rem}}
 @media (prefers-color-scheme:dark){.mapa-vivo,.mapa-vivo .leaflet-container{background:#1b2f3c}.mapa-vivo .leaflet-bar a,.mapa-vivo .leaflet-bar a:hover{background:#fff;color:#17181b}.pin-local .disco{border-color:#fff}.pin-local .gota::after{border-top-color:#fff}.pin-local .onda{border-color:#8fbad6}}
@@ -71,7 +71,7 @@ export function guionMapa(ficha: { nombre: string; direccion: string; url: strin
   function armar(L) {
     const tactil = matchMedia("(pointer: coarse)").matches;
     const lienzo = document.createElement("div"); caja.append(lienzo);
-    const mapa = L.map(lienzo, { center: LOCAL, zoom: quieto ? CERCA : 14, minZoom: 6, maxZoom: 19, scrollWheelZoom: false, dragging: !tactil, zoomControl: false, zoomAnimation: !quieto });
+    const mapa = L.map(lienzo, { center: LOCAL, zoom: quieto ? CERCA : 14, minZoom: 6, maxZoom: 19, scrollWheelZoom: false, wheelPxPerZoomLevel: 90, touchZoom: true, bounceAtZoomLimits: false, dragging: !tactil, zoomControl: false, zoomAnimation: !quieto });
     mapa.attributionControl.setPrefix(false);
     L.control.zoom({ position: "topright", zoomInTitle: "Acercar", zoomOutTitle: "Alejar" }).addTo(mapa);
     let buenas = 0, malas = 0;
@@ -107,14 +107,16 @@ export function guionMapa(ficha: { nombre: string; direccion: string; url: strin
     });
     new Calles({ maxZoom: 19, attribution: '© colaboradores de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(mapa);
     const pin = L.marker(LOCAL, { alt: "El Hechicero", title: "El Hechicero", icon: L.divIcon({ className: "pin-local", iconSize: [88, 106], iconAnchor: [44, 106], popupAnchor: [0, -104], html: '<i class="onda"></i><div class="gota"><div class="disco"><img src="/hechicero.svg" alt=""></div></div>' }) }).addTo(mapa).bindPopup(${texto}, { maxWidth: 230, autoPanPaddingTopLeft: [12, 12], autoPanPaddingBottomRight: [72, 12] });
-    // La rueda acerca solo después de tocar el mapa: así no estorba al bajar por la página
-    mapa.on("click", () => mapa.scrollWheelZoom.enable());
+    // La rueda acerca en cuanto la persona mueve el mouse sobre el mapa. Si solo pasó por ahí al bajar por la página, no la atrapa
+    lienzo.addEventListener("mousemove", (e) => { if (e.movementX || e.movementY) mapa.scrollWheelZoom.enable(); });
     lienzo.addEventListener("mouseleave", () => mapa.scrollWheelZoom.disable());
     if (tactil) {
-      const b = document.createElement("button"); b.type = "button"; b.className = "toca-mapa"; b.innerHTML = "<span>Toca para mover el mapa</span>";
-      b.addEventListener("click", () => { caja.classList.add("despierto"); mapa.dragging.enable(); });
-      caja.append(b);
-      // Al salir de la vista se vuelve a dormir, para que el dedo pueda bajar por la página
+      // Pellizcar funciona siempre; con un dedo se baja por la página hasta que tocan el mapa
+      const pista = document.createElement("div"); pista.className = "toca-mapa"; pista.innerHTML = "<span>Pellizca para acercar, toca para mover</span>";
+      caja.append(pista);
+      const despertar = () => { caja.classList.add("despierto"); mapa.dragging.enable(); };
+      mapa.on("click", despertar);
+      lienzo.addEventListener("touchstart", (e) => { if (e.touches.length > 1) caja.classList.add("despierto"); }, { passive: true });
       new IntersectionObserver(([e]) => { if (!e.isIntersecting) { caja.classList.remove("despierto"); mapa.dragging.disable(); } }).observe(caja);
     }
     // Llega volando desde más arriba
