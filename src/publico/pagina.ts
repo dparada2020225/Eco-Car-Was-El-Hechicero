@@ -13,7 +13,7 @@ import type { Ajustes } from "../shared/ajustes";
 import { numeroWhatsapp } from "../shared/ajustes";
 import { formatoQ } from "../shared/dinero";
 import { leerHorario, proximosEstados } from "../shared/horario";
-import { escenaDetallado, pasosDetallado } from "./escena";
+import { ESTILOS_DETALLADO, guionDetallado, videoDetallado } from "./detallado";
 import { ESTILOS_MAPA, guionMapa, LOCAL, mapaVivo } from "./mapa";
 
 export interface ServicioPublico {
@@ -249,11 +249,7 @@ footer img{width:2.3rem;height:2.3rem;background:#fff;border-radius:50%;padding:
   .boton{transition:none!important}
   .letrero,.mago.brinco img{animation:none!important}
 }
-.lavadero{background:var(--agua);border-radius:1.75rem;padding:1.1rem 1.1rem .9rem;border:1px solid var(--borde-agua)}
-.escena{display:block;width:100%;height:auto}
-.pasos{display:flex;flex-wrap:wrap;justify-content:center;gap:.3rem;margin-top:.5rem}
-.paso{padding:.3rem .85rem;border-radius:999px;font-weight:800;font-size:.95rem;color:var(--suave);background:transparent}
-${ESTILOS_MAPA}`;
+${ESTILOS_DETALLADO}${ESTILOS_MAPA}`;
 
 const ICONO = {
   wa: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 20.5 5 16.3A8.5 8.5 0 1 1 8 19.2z"/><path d="M9 9.5c.3 2.6 2.4 4.9 5.2 5.4l1.3-1.4-2-1-1 .8c-.9-.4-1.7-1.2-2.1-2.1l.8-1-1-2z"/></svg>`,
@@ -598,10 +594,7 @@ ${
 <h2 class="rotulo">Así es un detallado</h2>
 <p class="intro">Sacamos los asientos, aspiramos todo, lavamos a mano y lo entregamos brillando.</p>
 </div>
-<div class="lavadero">
-${escenaDetallado()}
-${pasosDetallado()}
-</div>
+${videoDetallado()}
 </div></section>
 
 <section id="trabajos" class="trabajos">
@@ -628,6 +621,6 @@ ${enCiudadVieja && mapaEmbebido ? mapaVivo(esc(mapaEmbebido), `Mapa de ${esc(nom
 </main>
 <footer><div class="ancho"><img src="/logo.svg" alt="" width="35" height="35"><span>© ${new Date().getFullYear()} ${esc(nombre)}</span></div></footer>
 ${urlWa || urlMapa ? `<div class="fija">${acciones(reservar, "Llegar")}</div>` : ""}
-<script>${guionPortada()}${enCiudadVieja ? guionDelGlobo() + guionMapa({ nombre: esc(nombre), direccion: esc(direccion), url: urlMapa ? esc(urlMapa) : null }) : ""}</script>
+<script>${guionPortada()}${guionDetallado()}${enCiudadVieja ? guionDelGlobo() + guionMapa({ nombre: esc(nombre), direccion: esc(direccion), url: urlMapa ? esc(urlMapa) : null }) : ""}</script>
 </body></html>`;
 }
