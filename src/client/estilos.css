@@ -1,4 +1,5 @@
 @import "@fontsource-variable/nunito";
+@import "@fontsource/barlow-semi-condensed/latin-700.css";
 @import "tailwindcss";
 
 /*
@@ -65,8 +66,15 @@
   --color-rojo-600: #dc2626;
   --color-rojo-700: #b91c1c;
   --color-verde-600: #059656;
+  /* Fondos vivos para texto oscuro (títulos y botones del tablero): contraste mayor a 8:1, se leen a pleno sol */
+  --color-celeste-400: #62c6ec;
+  --color-celeste-500: #45b3dd;
+  --color-verde-400: #45cf8c;
+  --color-verde-500: #2fbd78;
 
   --font-sans: "Nunito Variable", ui-sans-serif, system-ui, sans-serif;
+  /* Solo para placas de carro */
+  --font-placa: "Barlow Semi Condensed", "Arial Narrow", ui-sans-serif, sans-serif;
 
   /* Curvas de movimiento: salida fuerte para respuestas de la interfaz (nunca ease-in) */
   --ease-salida: cubic-bezier(0.23, 1, 0.32, 1);

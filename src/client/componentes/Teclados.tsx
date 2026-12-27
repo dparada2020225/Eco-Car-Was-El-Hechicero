@@ -60,34 +60,42 @@ export function TecladoPlaca({
   alBorrar,
   alLimpiar,
   alPrefijo,
+  prefijo,
 }: {
   alTocar: (t: string) => void;
   alBorrar: () => void;
   alLimpiar: () => void;
   alPrefijo: (p: string) => void;
+  /** El tipo de placa que está puesto, para marcarlo */
+  prefijo?: string;
 }) {
+  // En tablet y PC las teclas crecen para usar todo el alto que queda
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap gap-2">
+    <div className="flex flex-col gap-1.5 lg:min-h-0 lg:flex-1">
+      <div className="flex gap-1 sm:gap-1.5 lg:max-h-16 lg:flex-1">
         {PREFIJOS_PLACA.map((p) => (
           <button
             key={p}
             type="button"
             onClick={() => alPrefijo(p)}
-            className="presionable min-h-12 min-w-12 rounded-xl bg-secundario-100 px-2.5 sm:min-w-14 sm:px-3 text-lg font-extrabold text-secundario-800 ring-2 ring-secundario-200"
+            aria-label={`Placa tipo ${p}`}
+            aria-pressed={prefijo === p}
+            className={`presionable min-h-12 min-w-0 flex-1 rounded-lg text-lg font-extrabold sm:rounded-xl sm:text-xl ${
+              prefijo === p ? "bg-azul-600 text-white" : "bg-secundario-200 text-secundario-900"
+            }`}
           >
-            {p}-
+            {p}
           </button>
         ))}
       </div>
       {FILAS_PLACA.map((fila, i) => (
-        <div key={i} className="flex justify-center gap-1 sm:gap-1.5">
+        <div key={i} className="flex justify-center gap-1 sm:gap-1.5 lg:max-h-[4.75rem] lg:flex-1">
           {fila.map((t) => (
             <button
               key={t}
               type="button"
               onClick={() => alTocar(t)}
-              className="presionable flex min-h-12 min-w-0 flex-1 items-center justify-center rounded-lg bg-superficie text-lg font-bold text-stone-800 shadow-sm ring-2 ring-stone-200 active:bg-stone-100 sm:rounded-xl sm:text-xl"
+              className="presionable flex min-h-12 min-w-0 flex-1 items-center justify-center rounded-lg bg-superficie text-lg font-extrabold text-stone-900 ring-1 ring-stone-300 ring-inset active:bg-stone-100 sm:rounded-xl sm:text-xl"
             >
               {t}
             </button>
@@ -105,7 +113,7 @@ export function TecladoPlaca({
               <button
                 type="button"
                 onClick={alLimpiar}
-                className="presionable flex min-h-12 min-w-0 flex-[1.5] items-center justify-center rounded-lg bg-stone-200 text-sm font-bold sm:rounded-xl sm:text-base"
+                className="presionable flex min-h-12 min-w-0 flex-[1.5] items-center justify-center rounded-lg bg-stone-200 text-xs font-bold sm:rounded-xl sm:text-base"
               >
                 Limpiar
               </button>

@@ -11,36 +11,37 @@ import { diaLargo, diaRelativo, tiempoTranscurrido } from "../../shared/fechas";
 import { ESTADOS, NOMBRE_ESTADO, NOMBRE_METODO, siguienteEstado, type EstadoLavado } from "../../shared/estados";
 import { Esqueleto, MensajeError } from "../componentes/ui";
 import { IconoAviso, IconoCalendario, IconoMas, IconoOpciones, IconoPersona, IconoReloj, IconoSiguiente } from "../componentes/Iconos";
+import { Placa } from "../componentes/Placa";
 import { Cobrar } from "../componentes/Cobrar";
 import { DetalleLavado } from "../componentes/DetalleLavado";
 
-const COLUMNAS: Record<EstadoLavado, { fondo: string; titulo: string; tarjeta: string; accion: string; vacio: string }> = {
+const COLUMNAS: Record<EstadoLavado, { fondo: string; titulo: string; boton: string; accion: string; vacio: string }> = {
   en_espera: {
     fondo: "bg-amber-50",
     titulo: "bg-amber-400 text-carbon-950",
-    tarjeta: "ring-amber-300",
+    boton: "bg-amber-400 hover:bg-amber-500",
     accion: "Empezar a lavar",
     vacio: "Nadie esperando. Toca Nuevo lavado para registrar el siguiente carro.",
   },
   lavando: {
     fondo: "bg-agua-100",
-    titulo: "bg-agua-500 text-white",
-    tarjeta: "ring-agua-500/40",
+    titulo: "bg-celeste-400 text-carbon-950",
+    boton: "bg-celeste-400 hover:bg-celeste-500",
     accion: "Marcar listo",
-    vacio: "Ningún carro en lavado. Toca uno en espera para empezar.",
+    vacio: "Ningún carro en lavado. Toca Empezar a lavar en uno que esté en espera.",
   },
   listo: {
     fondo: "bg-listo-50",
-    titulo: "bg-verde-600 text-white",
-    tarjeta: "ring-listo-300",
+    titulo: "bg-verde-400 text-carbon-950",
+    boton: "bg-verde-400 hover:bg-verde-500",
     accion: "Cobrar y entregar",
     vacio: "Aquí llegan los carros terminados, listos para cobrar.",
   },
   entregado: {
-    fondo: "bg-secundario-50",
+    fondo: "bg-secundario-100",
     titulo: "bg-carbon-700 text-white",
-    tarjeta: "ring-secundario-200",
-    accion: "Ver detalle",
+    boton: "",
+    accion: "",
     vacio: "Los carros cobrados y entregados hoy aparecen aquí.",
   },
 };
@@ -66,23 +67,23 @@ function AvisoEntrega({ lavado, hoy }: { lavado: Lavado; hoy: string }) {
   const objetivo = diaObjetivo(lavado);
   if (objetivo < hoy) {
     return (
-      <div className="mb-1 inline-flex items-center gap-1 rounded-lg bg-red-100 px-2 text-sm font-bold text-red-800">
+      <div className="inline-flex items-center gap-1 self-start rounded-lg bg-red-100 px-2 text-sm font-bold text-red-800">
         <IconoAviso tam={15} />
-        Atrasado · era para {diaRelativo(objetivo, hoy)}
+        Atrasado, era para {diaRelativo(objetivo, hoy)}
       </div>
     );
   }
   if (!lavado.entregaPrometida) return null;
   if (objetivo === hoy) {
     return (
-      <div className="mb-1 inline-flex items-center gap-1 rounded-lg bg-amber-100 px-2 text-sm font-bold text-amber-900">
+      <div className="inline-flex items-center gap-1 self-start rounded-lg bg-amber-100 px-2 text-sm font-bold text-amber-900">
         <IconoCalendario tam={15} />
         Se entrega hoy
       </div>
     );
   }
   return (
-    <div className="mb-1 inline-flex items-center gap-1 rounded-lg bg-primario-50 px-2 text-sm font-bold text-primario-800">
+    <div className="inline-flex items-center gap-1 self-start rounded-lg bg-primario-50 px-2 text-sm font-bold text-primario-800">
       <IconoCalendario tam={15} />
       Entrega {diaRelativo(objetivo, hoy)}
     </div>
@@ -122,34 +123,34 @@ function Tarjeta({
     lavado.estado === "en_espera" ? lavado.creadoEn : lavado.estado === "lavando" ? lavado.lavandoEn : lavado.estado === "listo" ? lavado.listoEn : lavado.entregadoEn;
   const principal = lavado.items.find((i) => i.tipo === "principal");
   const extras = lavado.items.filter((i) => i.tipo === "extra");
-  const accion =
-    lavado.estado === "entregado"
-      ? lavado.metodoPago
-        ? NOMBRE_METODO[lavado.metodoPago]
-        : lavado.descuentoTipo
-          ? "Sin cobro"
-          : col.accion
-      : lavado.estado === "listo" && sinCobros
-        ? "Entregar"
-        : col.accion;
+  const total = lavado.totalCentavos - lavado.descuentoCentavos;
+  const entregado = lavado.estado === "entregado";
+  const cobra = lavado.estado === "listo" && !sinCobros;
+  const servicio = principal ? principal.nombre.charAt(0).toLowerCase() + principal.nombre.slice(1) : "solo extras";
   return (
     <div
       ref={caja}
-      className={`aparece relative scroll-my-2 rounded-2xl bg-superficie shadow-sm ring-2 transition-shadow duration-500 ${col.tarjeta} ${ocupada ? "opacity-60" : ""} ${
-        destacada ? "ring-4 ring-primario-500 shadow-[0_0_0_6px_rgb(76_130_173/0.25)]" : ""
+      className={`aparece scroll-my-2 rounded-2xl bg-superficie p-2.5 transition-shadow duration-500 ${ocupada ? "opacity-60" : ""} ${
+        destacada ? "ring-4 ring-primario-500" : ""
       }`}
     >
-      <button type="button" onClick={alTocar} disabled={ocupada} className="presionable block w-full p-2.5 text-left">
-        <div className="flex min-h-9 items-center pr-11">
-          <span className="truncate font-mono text-xl font-black tracking-wide">{lavado.placa}</span>
-        </div>
+      {/* Tocar la tarjeta abre el detalle; solo el botón de color mueve el carro */}
+      <button type="button" onClick={alDetalle} aria-label={`Detalle de ${lavado.placa}`} className="presionable flex w-full flex-col gap-1.5 text-left">
+        <span className="flex w-full items-center justify-between gap-2">
+          <Placa placa={lavado.placa} className="text-[1.6rem]" />
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-stone-800">
+            <IconoOpciones />
+          </span>
+        </span>
         <AvisoEntrega lavado={lavado} hoy={hoy} />
-        <div className="truncate text-sm font-bold text-stone-700">
-          {lavado.clienteNombre && <span className="text-secundario-900">{lavado.clienteNombre} · </span>}
-          {lavado.tipoVehiculoNombre} · {principal?.nombre ?? "Solo extras"}
-        </div>
-        {extras.length > 0 && <div className="truncate text-sm text-stone-600">+ {extras.map((e) => e.nombre).join(", ")}</div>}
-        <div className="mt-0.5 flex flex-wrap items-center justify-between gap-x-3 text-sm text-stone-600">
+        <span className="block w-full">
+          {lavado.clienteNombre && <span className="block truncate text-sm font-bold text-stone-600">{lavado.clienteNombre}</span>}
+          <span className="block leading-snug font-extrabold text-stone-900">
+            {lavado.tipoVehiculoNombre}, {servicio}
+          </span>
+          {extras.length > 0 && <span className="block truncate text-sm text-stone-700">+ {extras.map((e) => e.nombre).join(", ")}</span>}
+        </span>
+        <span className="flex w-full flex-wrap items-center justify-between gap-x-3 text-sm font-bold text-stone-600">
           <span className="flex min-w-0 items-center gap-1">
             <IconoPersona tam={14} />
             <span className="truncate">{lavado.lavadorNombre ?? "Sin lavador"}</span>
@@ -157,29 +158,37 @@ function Tarjeta({
           <span className="tabular ml-auto flex items-center gap-1 whitespace-nowrap">
             <IconoReloj tam={14} />
             {cuantoLleva(desde, ahora)}
-            {lavado.estado !== "entregado" && lavado.dia !== hoy && ` · llegó ${diaRelativo(lavado.dia, hoy)}`}
+            {!entregado && lavado.dia !== hoy && `, llegó ${diaRelativo(lavado.dia, hoy)}`}
           </span>
-        </div>
-        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-2">
-          <span className="tabular text-lg font-black whitespace-nowrap">
-            {formatoQ(lavado.totalCentavos - lavado.descuentoCentavos)}
-            {lavado.anticipoCentavos > 0 && lavado.estado !== "entregado" && (
-              <span className="ml-1 text-sm font-bold text-primario-700">dejó {formatoQ(lavado.anticipoCentavos)}</span>
-            )}
+        </span>
+        {!entregado && lavado.anticipoCentavos > 0 && (
+          <span className="tabular block text-sm font-bold text-primario-700">
+            {cobra ? `Total ${formatoQ(total)}, dejó ${formatoQ(lavado.anticipoCentavos)}` : `Dejó ${formatoQ(lavado.anticipoCentavos)}`}
           </span>
-          <span className="ml-auto text-sm font-extrabold whitespace-nowrap text-stone-600">{accion}</span>
-        </div>
+        )}
+        {entregado && (
+          <span className="flex w-full items-baseline justify-between gap-2">
+            <span className="text-sm font-bold text-stone-600">
+              {lavado.metodoPago ? `Pagó con ${NOMBRE_METODO[lavado.metodoPago].toLowerCase()}` : lavado.descuentoTipo ? "Sin cobro" : "Entregado"}
+            </span>
+            <span className="tabular font-black">{formatoQ(total)}</span>
+          </span>
+        )}
       </button>
-      <button
-        type="button"
-        onClick={alDetalle}
-        aria-label={`Detalle de ${lavado.placa}`}
-        className="presionable absolute top-1 right-1 flex size-11 items-center justify-center rounded-xl bg-stone-100 text-stone-600 hover:bg-stone-200"
-      >
-        <IconoOpciones />
-      </button>
+      {!entregado && (
+        <button
+          type="button"
+          onClick={alTocar}
+          disabled={ocupada}
+          className={`presionable mt-2 flex min-h-12 w-full flex-wrap items-center justify-between gap-x-2 rounded-xl px-3 py-1 text-left font-black text-carbon-950 ${col.boton}`}
+        >
+          {lavado.estado === "listo" && sinCobros ? "Entregar" : col.accion}
+          {/* Al cobrar se muestra lo que falta pagar */}
+          <span className="tabular whitespace-nowrap">{formatoQ(cobra ? Math.max(0, total - lavado.anticipoCentavos) : total)}</span>
+        </button>
+      )}
       {conWhatsapp && lavado.estado === "listo" && (
-        <div className="flex px-2.5 pb-2.5">
+        <div className="mt-2 flex">
           <AvisarWhatsapp lavado={lavado} />
         </div>
       )}
@@ -311,7 +320,6 @@ export function TableroDelDia() {
 
   function tocar(lavado: Lavado) {
     if (lavado.estado === "listo") return conCobros ? setCobrando(lavado) : entregar.mutate(lavado);
-    if (lavado.estado === "entregado") return setDetalle(lavado);
     const a = siguienteEstado(lavado.estado);
     if (a) avanzar.mutate({ lavado, a });
   }
@@ -320,7 +328,7 @@ export function TableroDelDia() {
   return (
     <div className="flex flex-col gap-3 p-3 lg:h-full">
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-stretch lg:flex-nowrap">
-        <div className="flex flex-1 flex-wrap items-center gap-x-6 gap-y-2 rounded-3xl bg-superficie px-4 py-2 shadow-sm ring-2 ring-stone-200 sm:px-5">
+        <div className="flex flex-1 flex-wrap items-center gap-x-6 gap-y-2 px-1">
           <div>
             <div className="text-sm font-bold text-stone-600">{datos ? diaLargo(datos.dia) : "Hoy"}</div>
             {datos && datos.totales.totalCentavos === null ? (
@@ -369,7 +377,7 @@ export function TableroDelDia() {
         {datos && <AvisosDelDia hoy={datos.dia} />}
         <Link
           to="/nuevo"
-          className="presionable flex min-h-16 items-center justify-center gap-2 rounded-3xl bg-azul-600 px-6 text-2xl font-black whitespace-nowrap text-white shadow-md hover:bg-azul-700 sm:px-8 lg:text-2xl"
+          className="presionable flex min-h-16 items-center justify-center gap-2 rounded-2xl bg-azul-600 px-6 text-2xl font-black whitespace-nowrap text-white hover:bg-azul-700 sm:px-8 lg:text-2xl"
         >
           <IconoMas tam={30} strokeWidth={2.75} />
           Nuevo lavado
@@ -421,11 +429,11 @@ export function TableroDelDia() {
               return (
                 <section
                   key={estado}
-                  className={`flex flex-col rounded-3xl lg:min-h-0 ${col.fondo} ${columnaMovil === estado ? "" : "max-md:hidden"}`}
+                  className={`flex flex-col rounded-2xl lg:min-h-0 ${col.fondo} ${columnaMovil === estado ? "" : "max-md:hidden"}`}
                 >
-                  <h2 className={`flex items-center justify-between rounded-t-3xl px-4 py-2 text-xl font-black max-md:hidden ${col.titulo}`}>
+                  <h2 className={`flex items-center justify-between rounded-t-2xl px-4 py-2 text-xl font-black max-md:hidden ${col.titulo}`}>
                     {NOMBRE_ESTADO[estado]}
-                    <span className="tabular rounded-full bg-black/15 px-3 text-lg">{lista.length}</span>
+                    <span className="tabular">{lista.length}</span>
                   </h2>
                   <div className="space-y-2 p-2 max-md:rounded-3xl lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
                     {(estado === "entregado" ? [...lista].reverse() : lista).map((l) => (

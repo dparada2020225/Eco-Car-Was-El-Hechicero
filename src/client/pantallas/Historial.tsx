@@ -57,7 +57,7 @@ export function Historial() {
             onChange={(e) => setPlaca(e.target.value.toUpperCase())}
             placeholder="P123ABC"
             autoCapitalize="characters"
-            className="min-h-14 w-full rounded-2xl border-2 sm:w-56 border-stone-300 px-4 font-mono text-2xl font-bold focus:border-primario-500 focus:outline-none"
+            className="min-h-14 w-full rounded-2xl border-2 sm:w-44 border-stone-300 px-4 font-placa text-2xl font-bold focus:border-primario-500 focus:outline-none"
           />
         </label>
         <label className="block flex-1 sm:flex-none">
@@ -80,7 +80,7 @@ export function Historial() {
             </Opcion>
           ))}
         </div>
-        <Boton type="submit" grande className="w-full sm:ml-auto sm:w-auto">
+        <Boton type="submit" className="min-h-14 w-full sm:w-auto">
           <IconoBuscar />
           Buscar
         </Boton>
@@ -106,7 +106,7 @@ export function Historial() {
             className={`presionable block w-full rounded-2xl bg-superficie p-3 text-left shadow-sm ring-2 ring-stone-200 ${l.anulado ? "bg-red-50 text-stone-500" : ""}`}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className={`font-mono text-xl font-black ${l.anulado ? "line-through" : ""}`}>{l.placa}</span>
+              <span className={`font-placa text-xl font-black ${l.anulado ? "line-through" : ""}`}>{l.placa}</span>
               <span className="tabular text-lg font-black whitespace-nowrap">{formatoQ(l.totalCentavos)}</span>
             </div>
             <div className="text-sm text-stone-600">
@@ -161,7 +161,7 @@ export function Historial() {
                   {!busqueda.dia && <span className="block text-sm">{l.dia}</span>}
                   {busqueda.dia ? "" : `${diaCorto(l.dia)}, `}{horaGuatemala(l.creadoEn)}
                 </td>
-                <td className={`px-4 py-3 font-mono font-black ${l.anulado ? "line-through" : ""}`}>{l.placa}</td>
+                <td className={`px-4 py-3 font-placa font-black ${l.anulado ? "line-through" : ""}`}>{l.placa}</td>
                 <td className="px-4 py-3">
                   {l.tipoVehiculoNombre} · {l.items.map((i) => i.nombre).join(" + ")}
                 </td>

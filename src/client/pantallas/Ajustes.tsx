@@ -106,7 +106,7 @@ function CatalogoPrecios() {
       {hayEjemplo && (
         <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-amber-50 p-4 text-base text-amber-900 ring-2 ring-amber-200 sm:gap-4 sm:text-lg">
           <span className="min-w-60 flex-1">
-            Los precios marcados con <b>“ejemplo”</b> vienen de la semilla. Toca cada uno para poner el precio real, o confírmalos
+            Los precios marcados con <b>“ejemplo”</b> son de muestra. Toca cada uno para poner el precio real, o confírmalos
             todos si ya están bien.
           </span>
           <Boton variante="claro" className="max-sm:w-full" onClick={() => confirmarEjemplo.mutate()} disabled={confirmarEjemplo.isPending}>

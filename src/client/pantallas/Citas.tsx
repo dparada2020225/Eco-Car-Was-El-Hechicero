@@ -95,7 +95,7 @@ export function TarjetaCita({ cita: c, hoy, alEditar }: { cita: Cita; hoy: strin
         <div className="min-w-0 flex-1">
           <div className="text-lg font-extrabold">
             {c.nombre}
-            {c.placa && <span className="ml-2 rounded-lg bg-stone-100 px-2 py-0.5 font-mono text-base">{c.placa}</span>}
+            {c.placa && <span className="ml-2 rounded-lg bg-stone-100 px-2 py-0.5 font-placa text-base">{c.placa}</span>}
           </div>
           {c.servicio && <div className="text-base text-stone-700">{c.servicio}</div>}
           <div className="text-sm text-stone-500">
@@ -211,7 +211,7 @@ function FormCita({ inicial, alCerrar }: { inicial?: Cita; alCerrar: () => void 
           <input className={campo} inputMode="tel" maxLength={20} value={telefono} onChange={(e) => setTelefono(e.target.value)} />
         </Campo>
         <Campo etiqueta="Placa (opcional)">
-          <input className={`${campo} font-mono uppercase`} maxLength={20} value={placa} onChange={(e) => setPlaca(e.target.value)} />
+          <input className={`${campo} font-placa uppercase`} maxLength={20} value={placa} onChange={(e) => setPlaca(e.target.value)} />
         </Campo>
         <Campo etiqueta="Qué se va a hacer (opcional)">
           <input className={campo} maxLength={120} value={servicio} onChange={(e) => setServicio(e.target.value)} placeholder="Ej. Detallado interior" />

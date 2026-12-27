@@ -177,7 +177,12 @@ export function Marco({ children }: { children: ReactNode }) {
         )}
       </header>
       <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
-      <nav className="flex border-t border-stone-200 bg-superficie md:hidden [padding-bottom:env(safe-area-inset-bottom)]">
+      {/* Al registrar un lavado, abajo va la barra del total: el menú se esconde (se sale con Cancelar) */}
+      <nav
+        className={`border-t border-stone-200 bg-superficie md:hidden [padding-bottom:env(safe-area-inset-bottom)] ${
+          ubicacion.pathname.startsWith("/nuevo") ? "hidden" : "flex"
+        }`}
+      >
         {abajo.map(({ ruta, nombre, Icono }) => (
           <NavLink key={ruta} to={ruta} end={ruta === "/"} className={enlaceMovil}>
             <Icono />

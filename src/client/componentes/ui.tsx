@@ -1,13 +1,15 @@
 import { useEffect, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { IconoCerrar } from "./Iconos";
 
-type Variante = "primario" | "secundario" | "claro" | "peligro" | "fantasma";
+type Variante = "primario" | "secundario" | "claro" | "blanco" | "peligro" | "fantasma";
 
 const VARIANTES: Record<Variante, string> = {
-  primario: "bg-azul-600 text-white shadow-sm hover:bg-azul-700 disabled:bg-stone-300",
-  secundario: "bg-carbon-700 text-white shadow-sm hover:bg-carbon-800 disabled:bg-stone-300",
+  primario: "bg-azul-600 text-white shadow-sm hover:bg-azul-700 disabled:bg-stone-200 disabled:text-stone-600 disabled:shadow-none",
+  secundario: "bg-carbon-700 text-white shadow-sm hover:bg-carbon-800 disabled:bg-stone-200 disabled:text-stone-600 disabled:shadow-none",
   claro: "bg-superficie text-stone-800 ring-2 ring-stone-200 hover:ring-stone-300 disabled:text-stone-400",
-  peligro: "bg-rojo-600 text-white hover:bg-rojo-700 disabled:bg-stone-300",
+  // Sobre barras oscuras (total y registrar)
+  blanco: "bg-white text-carbon-950 hover:bg-carbon-100 disabled:bg-carbon-700 disabled:text-carbon-200",
+  peligro: "bg-rojo-600 text-white hover:bg-rojo-700 disabled:bg-stone-200 disabled:text-stone-600 disabled:shadow-none",
   fantasma: "bg-transparent text-stone-700 hover:bg-stone-200/60",
 };
 

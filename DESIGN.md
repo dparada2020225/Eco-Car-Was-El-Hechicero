@@ -7,7 +7,9 @@ Impeccable (modo "Operate": herramienta de trabajo), Taste Skill y las de Emil K
 
 - Colores solo en `src/client/estilos.css` (`@theme`): **primario** azul del sombrero, **secundario** carbón del escudo.
   Ámbar = en espera, agua = lavando, verde = listo, carbón = entregado. El color marca estado o acción principal, nunca decoración.
-- Letra única: Nunito. Montos siempre con `tabular` (los números no bailan al cambiar).
+- Las columnas y los botones del tablero usan fondos vivos (`amber-400`, `celeste-400`, `verde-400`) con texto `carbon-950`:
+  se leen a pleno sol. No poner texto blanco sobre celeste o verde.
+- Letra: Nunito. Las placas van en Barlow Semi Condensed (`font-placa`), y solo las placas. Montos siempre con `tabular` (los números no bailan al cambiar).
 - Logo en `public/logo.svg`.
 
 ## Uso real
@@ -17,6 +19,9 @@ Tablet en el car wash, a pleno sol y con manos mojadas: botones de 48 px o más,
 
 ## Componentes
 
+- La placa es la identidad de cada carro: en el tablero y al registrar se dibuja con `componentes/Placa.tsx`; en listas y tablas, `font-placa`.
+- En el tablero solo el botón de color mueve el carro; tocar el resto de la tarjeta abre el detalle.
+- Bordes solo en lo que se toca. Los datos (total del día, tarjetas del tablero) van sin borde.
 - Íconos: solo los de `componentes/Iconos.tsx` (trazo 2). No usar emoji ni símbolos de texto (×, ⋯, ⌫, ✓, →) como ícono.
 - Etiquetas de sección con `Etiqueta`, en oración normal. No usar MAYÚSCULAS con espaciado ni "eyebrows".
 - Cantidades con `cuenta(n, "lavado", "lavados")` de `src/shared/texto.ts`, nunca "lavado(s)".
@@ -46,3 +51,11 @@ Con "reducir movimiento" activado en el aparato, todo queda en cambios de opacid
 
 `npm run build:demo` y revisar teléfono (390×844), tablet (820×1180 y 1180×820) y PC (1440×900):
 sin desborde horizontal, todos los estados (vacío, cargando, error, bloqueado) y foco visible con teclado.
+
+## Página pública
+
+- El hechicero del logo es el protagonista y su barba es la espuma (`barbaDeEspuma` en `src/publico/pagina.ts`). Es lo único llamativo: lo demás va tranquilo.
+- Letras: Lilita One en títulos y Nunito en el resto. Nada de serif ni palabras sueltas de otro color.
+- Solo se mueve la animación del detallado. Sin carruseles automáticos.
+- La portada no cambia en modo oscuro.
+- Se dice «detallado», no «detailing».

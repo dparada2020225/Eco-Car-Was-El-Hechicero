@@ -5,7 +5,8 @@ import { api, post } from "../api";
 import { useAcceso, useModulo, usePuede } from "../sesion";
 import type { Catalogo, Cita, Sugerencia, UsuarioEntrada } from "../tipos";
 import { formatoQ } from "../../shared/dinero";
-import { esPlacaValida, normalizarPlaca } from "../../shared/placa";
+import { esPlacaValida, normalizarPlaca, partesPlaca } from "../../shared/placa";
+import { Placa } from "../componentes/Placa";
 import { Boton, Cargando, Etiqueta, MensajeError, Opcion } from "../componentes/ui";
 import { IconoCheck, IconoMas, IconoRepetir } from "../componentes/Iconos";
 import { TecladoPlaca } from "../componentes/Teclados";
@@ -159,7 +160,7 @@ export function NuevoLavado() {
   return (
     <div className="grid gap-4 p-3 sm:p-4 lg:h-full lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       {/* Placa */}
-      <section className="flex flex-col gap-3">
+      <section className="flex flex-col gap-3 lg:-m-1 lg:min-h-0 lg:overflow-y-auto lg:p-1">
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-black sm:text-3xl">Nuevo lavado</h1>
           <Boton variante="claro" onClick={() => navegar("/")}>
@@ -173,10 +174,9 @@ export function NuevoLavado() {
             {datosCita.notas && <div className="text-sm font-normal">{datosCita.notas}</div>}
           </div>
         )}
-        <div className="rounded-3xl bg-superficie p-4 shadow-sm ring-2 ring-stone-200">
-          <Etiqueta>Placa</Etiqueta>
-          <div className="flex min-h-20 items-center justify-center rounded-2xl border-4 border-secundario-800 bg-stone-50 font-mono text-4xl font-black tracking-widest break-all sm:text-5xl">
-            {placa || <span className="font-sans text-2xl font-bold tracking-normal text-stone-500">Ej. P-123ABC</span>}
+        <div>
+          <div className="flex justify-center py-1" role="status" aria-label={placa ? `Placa ${placa}` : "Escribe la placa"}>
+            <Placa placa={placa || "P-123ABC"} ejemplo={!placa} className="text-6xl lg:text-7xl" />
           </div>
           {sug && (
             <div className="mt-3 rounded-2xl bg-secundario-50 p-3 ring-2 ring-secundario-200">
@@ -200,12 +200,14 @@ export function NuevoLavado() {
           alTocar={(t) => setPlaca((p) => (p.length < 12 ? p + t : p))}
           alBorrar={() => setPlaca((p) => p.slice(0, -1).replace(/-$/, ""))}
           alLimpiar={() => setPlaca("")}
+          prefijo={partesPlaca(placa).prefijo}
           alPrefijo={(pre) => setPlaca(`${pre}-${placa.replace(/^[A-Z]{1,2}-/, "")}`)}
         />
       </section>
 
       {/* Servicio */}
-      <section className="flex flex-col gap-3 pb-2 lg:min-h-0 lg:overflow-y-auto">
+      {/* El margen negativo deja lugar a los bordes de los botones: sin él se cortan al hacer scroll */}
+      <section className="flex flex-col gap-3 lg:-mx-1 lg:-mt-1 lg:min-h-0 lg:overflow-y-auto lg:px-1 lg:pt-1">
         <div>
           <Etiqueta>Tipo de vehículo</Etiqueta>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -279,16 +281,17 @@ export function NuevoLavado() {
           </div>
         </div>
 
-        <div className="sticky bottom-0 z-10 mt-auto flex flex-wrap items-center gap-3 rounded-3xl bg-carbon-800 p-3 text-white shadow-lg sm:gap-4 sm:p-4">
-          <div className="flex-1">
-            <div className="text-carbon-200">Total</div>
-            <div className="tabular text-4xl font-black whitespace-nowrap sm:text-5xl">{formatoQ(total)}</div>
+        <MensajeError error={registrar.error} />
+        {/* En el teléfono es una barra delgada pegada abajo, para no tapar el formulario */}
+        <div className="sticky bottom-0 z-10 mt-auto flex items-center gap-3 bg-carbon-800 px-4 pt-2.5 text-white max-sm:-mx-3 max-sm:-mb-3 [padding-bottom:max(0.625rem,env(safe-area-inset-bottom))] sm:rounded-2xl sm:px-5 sm:py-3">
+          <div className="flex-1 sm:flex sm:items-baseline sm:gap-3">
+            <div className="text-sm font-bold text-carbon-200 sm:text-lg">Total</div>
+            <div className="tabular text-2xl leading-tight font-black whitespace-nowrap sm:text-4xl">{formatoQ(total)}</div>
           </div>
-          <Boton grande className="w-full sm:w-auto sm:min-w-72" disabled={!listo || registrar.isPending} onClick={() => registrar.mutate()}>
-            {registrar.isPending ? "Guardando…" : "Registrar lavado"}
+          <Boton variante="blanco" className="min-h-14 font-black sm:text-xl" disabled={!listo || registrar.isPending} onClick={() => registrar.mutate()}>
+            {registrar.isPending ? "Guardando…" : <span>Registrar<span className="max-sm:hidden"> lavado</span></span>}
           </Boton>
         </div>
-        <MensajeError error={registrar.error} />
       </section>
     </div>
   );

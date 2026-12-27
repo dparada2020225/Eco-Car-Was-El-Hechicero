@@ -625,7 +625,7 @@ function estiloEscena(cajaTras: [number, number], cajaDel: [number, number]) {
 
   const pasos = PASOS.map(
     ([, [i, f]], n) =>
-      `@keyframes paso${n + 1}{0%,${pct(i - 0.1)}{background:transparent;color:var(--suave)}${pct(i)},${pct(f)}{background:var(--blanco);color:var(--carbon)}${pct(f + 0.1)},100%{background:transparent;color:var(--suave)}}`,
+      `@keyframes paso${n + 1}{0%,${pct(i - 0.1)}{background:transparent;color:var(--suave)}${pct(i)},${pct(f)}{background:var(--blanco);color:var(--titulo)}${pct(f + 0.1)},100%{background:transparent;color:var(--suave)}}`,
   ).join("\n");
 
   return `

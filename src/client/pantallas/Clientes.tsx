@@ -72,7 +72,7 @@ export function Clientes() {
               <span className="text-sm text-stone-600">{c.telefono || "Sin teléfono"}</span>
               <span className="mt-1 flex flex-wrap gap-1">
                 {c.placas.map((p) => (
-                  <span key={p} className="rounded-lg bg-stone-100 px-2 py-0.5 font-mono text-sm font-bold">
+                  <span key={p} className="rounded-lg bg-stone-100 px-2 py-0.5 font-placa text-sm font-bold">
                     {p}
                   </span>
                 ))}
@@ -112,7 +112,7 @@ function DetalleDeCliente({ id, alCerrar }: { id: number; alCerrar: () => void }
               <div className="mt-1 flex flex-wrap gap-1">
                 {d.cliente.placas.length === 0 && <span className="text-stone-500">Sin placas</span>}
                 {d.cliente.placas.map((p) => (
-                  <span key={p} className="rounded-lg bg-stone-100 px-2 py-0.5 font-mono font-bold">
+                  <span key={p} className="rounded-lg bg-stone-100 px-2 py-0.5 font-placa font-bold">
                     {p}
                   </span>
                 ))}
@@ -143,7 +143,7 @@ function DetalleDeCliente({ id, alCerrar }: { id: number; alCerrar: () => void }
               {d.lavados.map((l) => (
                 <li key={l.id} className={`flex items-center gap-3 px-4 py-3 ${l.anulado ? "text-stone-400 line-through" : ""}`}>
                   <span className="w-24 shrink-0">{diaCorto(l.dia)}</span>
-                  <span className="font-mono font-bold">{l.placa}</span>
+                  <span className="font-placa font-bold">{l.placa}</span>
                   <span className="ml-auto text-right tabular-nums">
                     {formatoQ(l.totalCentavos - l.descuentoCentavos)}
                     {l.descuentoTipo && (
@@ -231,14 +231,14 @@ export function FormCliente({
                 key={p}
                 type="button"
                 onClick={() => setPlacas(placas.filter((x) => x !== p))}
-                className="presionable min-h-12 rounded-2xl bg-stone-100 px-3 font-mono text-lg font-bold ring-2 ring-stone-200"
+                className="presionable min-h-12 rounded-2xl bg-stone-100 px-3 font-placa text-lg font-bold ring-2 ring-stone-200"
                 aria-label={`Quitar placa ${p}`}
               >
                 {p} <IconoX tam={18} className="ml-1 inline-block -translate-y-px" />
               </button>
             ))}
             <input
-              className={`${campo} w-40 font-mono uppercase`}
+              className={`${campo} w-40 font-placa uppercase`}
               placeholder="P123ABC"
               maxLength={20}
               value={placa}

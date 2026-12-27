@@ -2,7 +2,7 @@
 export const AJUSTES = {
   negocio_nombre: { porDefecto: "Eco Car Wash El Hechicero", max: 80 },
   negocio_descripcion: {
-    porDefecto: "Detailing profesional interior y exterior, car wash y limpieza profunda.",
+    porDefecto: "A mano, por fuera y por dentro. Carros, camionetas y motos.",
     max: 400,
   },
   horario: {
