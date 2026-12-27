@@ -70,9 +70,33 @@ export async function armarRespuesta(url: URL, env: EnvPublico): Promise<Respons
   return new Response(paginaPublica({ origen, ajustes, servicios, conCitas }), { headers: encabezados });
 }
 
+/** Entrega un archivo completo o solo el pedazo que pide el navegador (encabezado Range), como necesitan los videos. */
+export async function porPartes(req: Request, archivo: Response): Promise<Response> {
+  if (!archivo.ok) return archivo;
+  const encabezados = new Headers({ "content-type": archivo.headers.get("content-type") ?? "video/mp4", "accept-ranges": "bytes", "cache-control": "public, max-age=86400" });
+  const etag = archivo.headers.get("etag");
+  if (etag) encabezados.set("etag", etag);
+  const datos = await archivo.arrayBuffer();
+  const total = datos.byteLength;
+  const cuerpo = (b: ArrayBuffer) => (req.method === "HEAD" ? null : b);
+  const m = req.headers.get("range")?.match(/^bytes=(\d*)-(\d*)$/);
+  if (!m || (!m[1] && !m[2])) {
+    encabezados.set("content-length", String(total));
+    return new Response(cuerpo(datos), { headers: encabezados });
+  }
+  // "bytes=-500" son los últimos 500
+  const desde = m[1] ? Number(m[1]) : Math.max(0, total - Number(m[2]));
+  const hasta = m[1] && m[2] ? Math.min(Number(m[2]), total - 1) : total - 1;
+  if (desde > hasta) return new Response(null, { status: 416, headers: { "content-range": `bytes */${total}` } });
+  encabezados.set("content-range", `bytes ${desde}-${hasta}/${total}`);
+  encabezados.set("content-length", String(hasta - desde + 1));
+  return new Response(cuerpo(datos.slice(desde, hasta + 1)), { status: 206, headers: encabezados });
+}
+
 export default {
   async fetch(req: Request, env: EnvPublico): Promise<Response> {
     if (req.method !== "GET" && req.method !== "HEAD") return new Response("Método no permitido", { status: 405 });
+    if (new URL(req.url).pathname === "/detallado.mp4") return porPartes(req, await env.ASSETS.fetch(new Request(req.url)));
     // Archivos (logo, íconos, letra) los sirve Cloudflare antes de llegar aquí.
     return armarRespuesta(new URL(req.url), env);
   },

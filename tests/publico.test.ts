@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { armarRespuesta } from "../src/publico/index";
+import { armarRespuesta, porPartes } from "../src/publico/index";
 import { montarApp } from "./ayudas";
 
 const pedir = async (env: { DB: D1Database }, ruta: string) => {
@@ -54,5 +54,18 @@ describe("página pública", () => {
     expect((await pedir(t.env, "/robots.txt")).texto).toContain("Sitemap: https://hechicero.ejemplo/sitemap.xml");
     expect((await pedir(t.env, "/sitemap.xml")).texto).toContain("<loc>https://hechicero.ejemplo/</loc>");
     expect((await pedir(t.env, "/entrar")).status).toBe(404);
+  });
+
+  it("entrega el video por partes", async () => {
+    const pedazo = async (range?: string) => {
+      const r = await porPartes(new Request("https://x.ejemplo/detallado.mp4", { headers: range ? { range } : {} }), new Response("0123456789"));
+      return [r.status, r.headers.get("content-range"), await r.text()];
+    };
+    expect(await pedazo()).toEqual([200, null, "0123456789"]);
+    expect(await pedazo("bytes=0-1")).toEqual([206, "bytes 0-1/10", "01"]);
+    expect(await pedazo("bytes=7-")).toEqual([206, "bytes 7-9/10", "789"]);
+    expect(await pedazo("bytes=-3")).toEqual([206, "bytes 7-9/10", "789"]);
+    expect(await pedazo("bytes=5-99")).toEqual([206, "bytes 5-9/10", "56789"]);
+    expect((await pedazo("bytes=50-"))[0]).toBe(416);
   });
 });
