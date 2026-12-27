@@ -1,7 +1,9 @@
 """Detallado en 3D: deportivo, sedán, pickup o moto (Blender 5.3, bpy, Cycles en CPU).
 VEH=sedan W=800 SPP=10 OUT=f_sedan python3 escena2.py 0 384 2     # cuadros
 VEH=moto python3 escena2.py 1.6,4.3                               # muestras por segundo
-Los modelos (CC BY 4.0) están en VEHICULOS de src/publico/detallado.ts. No quitar el crédito en la página."""
+Los modelos (CC BY 4.0) y su crédito están en VEHICULOS de src/publico/detallado.ts: no se quita.
+Primero los cuadros pares (12 por segundo, luego ffmpeg minterpolate a 24) y después los impares
+donde algo va rápido: asientos 19-88 y 149-196, llantas 241-285."""
 import bpy,math,random,sys,time,os,bmesh
 import numpy as np
 from mathutils import Vector,Matrix,Euler

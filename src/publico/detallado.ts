@@ -34,7 +34,7 @@ const PASOS: [string, number][] = [
 ];
 const DURA = 15.4;
 /** Súbelo al cambiar un video: los navegadores guardan el anterior un día. */
-const VERSION = 4;
+const VERSION = 5;
 
 export const ESTILOS_DETALLADO = `
 .taller{margin:0;color:var(--suave)}
