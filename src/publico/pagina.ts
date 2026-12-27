@@ -592,7 +592,7 @@ ${
 <section id="detallado" class="proceso"><div class="ancho">
 <div>
 <h2 class="rotulo">Así es un detallado</h2>
-<p class="intro">Sacamos los asientos, aspiramos todo, lavamos a mano y lo entregamos brillando.</p>
+<p class="intro">Sacamos todos los asientos, aspiramos, lavamos a mano con todo y llantas y lo entregamos brillando.</p>
 </div>
 ${videoDetallado()}
 </div></section>

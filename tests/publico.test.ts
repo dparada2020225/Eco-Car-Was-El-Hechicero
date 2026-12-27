@@ -56,9 +56,18 @@ describe("página pública", () => {
     expect((await pedir(t.env, "/entrar")).status).toBe(404);
   });
 
+  it("cada vehículo del detallado tiene su video y su crédito", async () => {
+    const { videoDetallado } = await import("../src/publico/detallado");
+    const html = videoDetallado();
+    const claves = [...html.matchAll(/data-v="(\w+)"/g)].map((m) => m[1]);
+    expect(html).toContain("CC BY 4.0");
+    expect(html.match(/<a href="https:/g)?.length).toBe(Math.max(1, claves.length));
+    expect(html).toContain(">Llantas</button>");
+  });
+
   it("entrega el video por partes", async () => {
     const pedazo = async (range?: string) => {
-      const r = await porPartes(new Request("https://x.ejemplo/detallado.mp4", { headers: range ? { range } : {} }), new Response("0123456789"));
+      const r = await porPartes(new Request("https://x.ejemplo/detallado/moto.mp4", { headers: range ? { range } : {} }), new Response("0123456789"));
       return [r.status, r.headers.get("content-range"), await r.text()];
     };
     expect(await pedazo()).toEqual([200, null, "0123456789"]);

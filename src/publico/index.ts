@@ -96,7 +96,7 @@ export async function porPartes(req: Request, archivo: Response): Promise<Respon
 export default {
   async fetch(req: Request, env: EnvPublico): Promise<Response> {
     if (req.method !== "GET" && req.method !== "HEAD") return new Response("Método no permitido", { status: 405 });
-    if (new URL(req.url).pathname === "/detallado.mp4") return porPartes(req, await env.ASSETS.fetch(new Request(req.url)));
+    if (/^\/detallado\/\w+\.mp4$/.test(new URL(req.url).pathname)) return porPartes(req, await env.ASSETS.fetch(new Request(req.url)));
     // Archivos (logo, íconos, letra) los sirve Cloudflare antes de llegar aquí.
     return armarRespuesta(new URL(req.url), env);
   },

@@ -12,8 +12,8 @@
   "assets": {
     "directory": "./publico-estatico",
     "binding": "ASSETS",
-    // El video pasa por el Worker para entregarlo por partes (Range): sin eso no se reproduce en iPhone
-    "run_worker_first": ["/detallado.mp4"]
+    // Los videos pasan por el Worker para entregarlos por partes (Range): sin eso no se reproduce en iPhone
+    "run_worker_first": ["/detallado/*.mp4"]
   },
 
   // La misma base de la app (solo se lee)
