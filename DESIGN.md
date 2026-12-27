@@ -56,7 +56,7 @@ sin desborde horizontal, todos los estados (vacío, cargando, error, bloqueado) 
 
 - El hechicero del logo es el protagonista y su barba es la espuma (`barbaDeEspuma` en `src/publico/pagina.ts`). Es lo único llamativo: lo demás va tranquilo.
 - Letras: Lilita One en títulos y Nunito en el resto. Nada de serif ni palabras sueltas de otro color.
-- Se mueven la animación del detallado y el globo de Visítanos (a Denil le gusta: se queda). Sin carruseles automáticos.
+- Se mueven la animación del detallado, las cintas de fotos de «Así quedan» y el globo de Visítanos (a Denil le gustan: se quedan).
 - Para jugar: el hechicero suelta burbujas al tocarlo (los ojos no se mueven: a Denil no le gustó) y el letrero de abierto o cerrado (`shared/horario.ts`, sale del horario de Ajustes).
 - Nada usa WebGL: debe verse igual en todos los aparatos.
 - El mapa es interactivo (`mapa.ts`, Leaflet con OpenStreetMap en los azules de la marca). La versión ilustrada no gustó.

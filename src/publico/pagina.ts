@@ -5,7 +5,7 @@
  *
  * Diseño:
  * - Portada: el hechicero del logo sale de la espuma, y la espuma es su barba. El título dice qué hacen y dónde.
- * - Se mueven solo la animación del detallado y el globo; la galería se desliza con el dedo.
+ * - Se mueven solo la animación del detallado y el globo; las cintas de fotos (se detienen al tocarlas).
  * - Visítanos: horario, cómo llegar, el globo que marca el local y el mapa. En el teléfono, reservar y llegar quedan fijos abajo.
  * El JavaScript es solo para jugar (letrero que se actualiza, burbujas, globo y mapa) y nada usa WebGL; sin él, la página está completa.
  */
@@ -159,10 +159,22 @@ h2{font-size:clamp(2.1rem,4.4vw,3rem);margin:0 0 .6rem}
 .proceso{background:var(--espuma)}
 .proceso .ancho{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:2.5rem;align-items:center}
 
-/* Galería: se desliza con el dedo, la rueda o las flechas */
-.galeria{display:flex;gap:.9rem;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:var(--suave) transparent;padding:.25rem max(1.25rem,calc((100vw - 76rem)/2 + 1.25rem)) 1.2rem;scroll-padding-left:max(1.25rem,calc((100vw - 76rem)/2 + 1.25rem))}
-.galeria img{flex:none;width:clamp(11rem,19vw,15.5rem);height:auto;aspect-ratio:9/16;object-fit:cover;border-radius:1rem;background:var(--agua);scroll-snap-align:start}
+/* Galería: dos cintas inclinadas que se cruzan y corren en sentidos contrarios */
+.trabajos{overflow:hidden}
+.galeria{padding:2.6rem 0 2.2rem}
+.cinta{--alto:21rem;position:relative;width:110%;margin-left:-5%;padding:1rem 0;border-block:4px solid var(--tinta);background:var(--cielo);transform:rotate(-2deg);z-index:1}
+.cinta + .cinta{--alto:17rem;margin-top:calc(-1rem - 1.6vw);background:var(--tinta);border-block-color:#fff;transform:rotate(1.6deg);z-index:0;padding-top:calc(1.2rem + 4.4vw)}
+.cinta ul{display:flex;width:max-content;margin:0;padding:0;list-style:none;animation:correr 75s linear infinite}
+.cinta + .cinta ul{animation-direction:reverse;animation-duration:90s}
+.cinta li{padding-right:1rem;flex:none}
+.cinta img{display:block;height:var(--alto);width:auto;aspect-ratio:9/16;object-fit:cover;border:4px solid var(--tinta);border-radius:1.1rem;background:var(--agua);transition:transform .35s var(--salida)}
+.cinta + .cinta img{border-color:#fff}
+@keyframes correr{to{transform:translateX(-50%)}}
+/* Al pasar el mouse o tocar, se detiene y la foto se asoma */
+.galeria:hover ul,.galeria:active ul,.galeria:focus-visible ul{animation-play-state:paused}
+@media (hover:hover){.cinta img:hover{transform:scale(1.06) rotate(1.5deg)}.cinta:hover{z-index:2}}
 .trabajos .acciones{margin-top:1rem}
+@media (max-width:48rem){.cinta{--alto:15.5rem;width:120%;margin-left:-10%;transform:rotate(-3deg)}.cinta + .cinta{--alto:12.5rem;transform:rotate(2.4deg)}.cinta li{padding-right:.75rem}.galeria{padding:1.8rem 0 1.4rem}}
 
 /* ───────── Visítanos ───────── */
 .visita{background:var(--espuma)}
@@ -231,6 +243,8 @@ footer img{width:2.3rem;height:2.3rem;background:#fff;border-radius:50%;padding:
   .mapa{height:18rem}
 }
 @media (prefers-reduced-motion:reduce){
+  .cinta ul{animation:none}
+  .cinta{overflow-x:auto}
   html{scroll-behavior:auto}
   .boton{transition:none!important}
   .letrero,.mago.brinco img{animation:none!important}
@@ -524,6 +538,11 @@ export function paginaPublica(d: DatosPagina) {
 
   const enCiudadVieja = /Ciudad Vieja/i.test(direccion);
   const queHacen = enCiudadVieja ? "Lavado y detallado en Ciudad Vieja" : "Lavado y detallado de carros y motos";
+  // Las fotos van dos veces seguidas para que la cinta no tenga corte. La copia y la segunda cinta no las leen los lectores de pantalla
+  const cinta = (fotos: [string, string][], leer: boolean) => {
+    const vuelta = (oculta: boolean) => fotos.map(([n, alt]) => `<li${oculta ? ' aria-hidden="true"' : ""}>${foto(n, oculta ? "" : alt)}</li>`).join("");
+    return `<div class="cinta"><ul${leer ? "" : ' aria-hidden="true"'}>${vuelta(!leer)}${vuelta(true)}</ul></div>`;
+  };
   const secciones = `<a href="#servicios">Servicios</a><a href="#trabajos">Trabajos</a><a href="#visitanos">Visítanos</a>`;
   // "Lunes a viernes: 8:00 a. m. a 6:00 p. m." -> día y horas en dos columnas
   const horas = (t: string) => esc(t).replace(/(\d) ([ap])\. m\./g, "$1\u00a0$2.\u00a0m.");
@@ -582,9 +601,9 @@ ${pasosDetallado()}
 <section id="trabajos" class="trabajos">
 <div class="ancho">
 <h2 class="rotulo">Así quedan</h2>
-<p class="intro">Fotos de nuestro trabajo${enCiudadVieja ? " en Ciudad Vieja" : ""}. Deslízalas para ver más.</p>
+<p class="intro">Fotos de nuestro trabajo${enCiudadVieja ? " en Ciudad Vieja" : ""}. Pasa el cursor o tócalas para detenerlas.</p>
 </div>
-<div class="galeria" tabindex="0" role="region" aria-label="Galería de trabajos">${GALERIA.map(([n, alt]) => foto(n, alt)).join("")}</div>
+<div class="galeria" tabindex="0" role="region" aria-label="Galería de trabajos">${cinta(GALERIA, true)}${cinta([...GALERIA.slice(6), ...GALERIA.slice(0, 6)], false)}</div>
 ${tiktok ? `<div class="ancho"><div class="acciones"><a class="boton linea" href="${esc(tiktok)}" target="_blank" rel="noopener">Ver más en TikTok</a></div></div>` : ""}
 </section>
 
