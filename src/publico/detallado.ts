@@ -33,6 +33,8 @@ const PASOS: [string, number][] = [
   ["Brillo", 13.2],
 ];
 const DURA = 15.4;
+/** Súbelo al cambiar un video: los navegadores guardan el anterior un día. */
+const VERSION = 2;
 
 export const ESTILOS_DETALLADO = `
 .taller{margin:0;color:var(--suave)}
@@ -57,7 +59,7 @@ export function videoDetallado() {
   ).join("");
   return `<figure class="taller">
 ${VEHICULOS.length > 1 ? `<div class="vehiculos" role="group" aria-label="Escoge el vehículo">${botones}</div>` : ""}
-<video width="800" height="450" src="/detallado/${v.clave}.mp4" poster="/detallado/${v.clave}.webp" muted loop playsinline preload="none" aria-label="${describir(v)}"></video>
+<video width="800" height="450" src="/detallado/${v.clave}.mp4?v=${VERSION}" poster="/detallado/${v.clave}.webp" muted loop playsinline preload="none" aria-label="${describir(v)}"></video>
 <div class="pasos">${PASOS.map(([nombre, t]) => `<button type="button" class="paso" data-t="${t}">${nombre}</button>`).join("")}</div>
 <small>Animación hecha con modelos 3D CC BY 4.0: ${VEHICULOS.map((x) => `<a href="${x.url}" target="_blank" rel="noopener">${x.modelo}</a> de ${x.autor}`).join(", ")}. Se cambiaron los colores y se quitaron los logos de marcas.</small>
 </figure>`;
@@ -88,7 +90,7 @@ export function guionDetallado() {
     if (b.getAttribute("aria-pressed") === "true") return;
     vehiculos.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
     video.poster = "/detallado/" + b.dataset.v + ".webp";
-    video.src = "/detallado/" + b.dataset.v + ".mp4";
+    video.src = "/detallado/" + b.dataset.v + ".mp4?v=${VERSION}";
     video.setAttribute("aria-label", b.dataset.que);
     pausado = false; marcar(); andar();
   }));
