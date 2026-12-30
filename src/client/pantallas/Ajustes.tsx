@@ -3,6 +3,7 @@ import { useNavigate } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, patch, post, put } from "../api";
 import { useAcceso, useModulo, usePuede } from "../sesion";
+import { DosPasos } from "./DosPasos";
 import { AjustesNegocio, AjustesWhatsapp } from "./AjustesModulos";
 import type { Catalogo, EstadoRespaldo, Servicio, TipoVehiculo, UsuarioAdmin } from "../tipos";
 import { aCentavos, formatoQ } from "../../shared/dinero";
@@ -554,9 +555,10 @@ function EstaTablet() {
           </div>
         </div>
       )}
+      <DosPasos />
       <p className="text-stone-600">
-        ¿Se perdió o robaron una tablet? Cambia el secreto SESSION_SECRET (ver README): todas las tablets tendrán que
-        autorizarse de nuevo.
+        ¿Se perdió o robaron una tablet? Cambia la contraseña del dueño que la autorizó (Colaboradores y PIN): todas las
+        tablets que autorizó se cierran al momento, menos esta.
       </p>
     </div>
   );

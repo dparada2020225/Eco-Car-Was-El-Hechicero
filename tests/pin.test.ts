@@ -1,11 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { esPinValido, MAX_INTENTOS_PIN, MS_BLOQUEO_PIN, registrarIntentoPin } from "../src/shared/pin";
+import { esPinValido, minutosBloqueo } from "../src/shared/pin";
 import { montarApp } from "./ayudas";
 
-describe("bloqueo de PIN (reglas)", () => {
-  const limpio = { intentosFallidos: 0, bloqueadoHasta: null };
-  const ahora = 1_800_000_000_000;
-
+describe("reglas del PIN", () => {
   it("el PIN tiene de 4 a 6 dígitos", () => {
     expect(esPinValido("1234")).toBe(true);
     expect(esPinValido("123456")).toBe(true);
@@ -14,36 +11,8 @@ describe("bloqueo de PIN (reglas)", () => {
     expect(esPinValido("12a4")).toBe(false);
   });
 
-  it("cuenta los intentos fallidos y avisa cuántos quedan", () => {
-    const r = registrarIntentoPin(limpio, false, ahora);
-    expect(r).toMatchObject({ resultado: "incorrecto", intentosRestantes: 4 });
-  });
-
-  it("al quinto fallo bloquea 5 minutos", () => {
-    let estado: { intentosFallidos: number; bloqueadoHasta: number | null } = limpio;
-    let r = registrarIntentoPin(estado, false, ahora);
-    for (let i = 1; i < MAX_INTENTOS_PIN; i++) {
-      estado = r.nuevoEstado;
-      r = registrarIntentoPin(estado, false, ahora);
-    }
-    expect(r.resultado).toBe("bloqueado");
-    expect(r.nuevoEstado.bloqueadoHasta).toBe(ahora + 5 * 60 * 1000);
-  });
-
-  it("mientras está bloqueado, ni el PIN correcto entra", () => {
-    const bloqueado = { intentosFallidos: 0, bloqueadoHasta: ahora + MS_BLOQUEO_PIN };
-    expect(registrarIntentoPin(bloqueado, true, ahora + 1000).resultado).toBe("bloqueado");
-  });
-
-  it("pasados los 5 minutos vuelve a entrar y se limpian los intentos", () => {
-    const bloqueado = { intentosFallidos: 0, bloqueadoHasta: ahora + MS_BLOQUEO_PIN };
-    const r = registrarIntentoPin(bloqueado, true, ahora + MS_BLOQUEO_PIN + 1);
-    expect(r).toEqual({ resultado: "ok", nuevoEstado: { intentosFallidos: 0, bloqueadoHasta: null } });
-  });
-
-  it("un PIN correcto reinicia el contador", () => {
-    const r = registrarIntentoPin({ intentosFallidos: 3, bloqueadoHasta: null }, true, ahora);
-    expect(r.nuevoEstado.intentosFallidos).toBe(0);
+  it("cada bloqueo del día dura más, hasta una hora", () => {
+    expect([0, 1, 2, 9].map(minutosBloqueo)).toEqual([5, 15, 60, 60]);
   });
 });
 

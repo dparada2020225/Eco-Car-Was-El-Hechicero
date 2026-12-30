@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Navigate, useNavigate } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { post } from "../api";
+import { ErrorApi, post } from "../api";
 import { useAcceso } from "../sesion";
 import { Boton, Cargando, MensajeError } from "../componentes/ui";
 import { infoDemo, publico } from "../demo";
@@ -12,15 +12,18 @@ export function Autorizar() {
   const demo = infoDemo();
   const [correo, setCorreo] = useState(demo?.correo ?? "");
   const [contrasena, setContrasena] = useState(demo?.contrasena ?? "");
+  const [codigo, setCodigo] = useState("");
   const cliente = useQueryClient();
   const navegar = useNavigate();
   const autorizar = useMutation({
-    mutationFn: () => post("/acceso/autorizar", { correo, contrasena }),
+    mutationFn: () => post("/acceso/autorizar", { correo, contrasena, ...(codigo && { codigo }) }),
     onSuccess: async () => {
       await cliente.invalidateQueries({ queryKey: ["acceso"] });
       navegar("/", { replace: true });
     },
   });
+
+  const pideCodigo = codigo !== "" || (autorizar.error instanceof ErrorApi && autorizar.error.codigo === "falta_codigo");
 
   if (isLoading) return <Cargando />;
   if (data?.dispositivo && !autorizar.isPending && !autorizar.isSuccess) return <Navigate to={data.usuario ? "/" : "/entrar"} replace />;
@@ -67,6 +70,19 @@ export function Autorizar() {
             required
           />
         </label>
+        {pideCodigo && (
+          <label className="block">
+            <span className="mb-1 block font-bold text-stone-700">Código de verificación</span>
+            <input
+              autoComplete="one-time-code"
+              value={codigo}
+              onChange={(e) => setCodigo(e.target.value)}
+              className="tabular min-h-14 w-full rounded-2xl border-2 border-stone-300 px-4 text-xl focus:border-primario-500 focus:outline-none"
+              autoFocus
+            />
+            <span className="mt-1 block text-stone-600">Los 6 números de tu app, o un código de respaldo.</span>
+          </label>
+        )}
         {demo && (
           <p className="rounded-2xl bg-amber-50 p-4 text-amber-900 ring-2 ring-amber-200">
             <b>Demo:</b> ya están puestos el correo y la contraseña de prueba. Toca “Autorizar tablet”.

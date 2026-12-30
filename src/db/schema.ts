@@ -340,3 +340,23 @@ export type Usuario = typeof usuarios.$inferSelect;
 export type Lavado = typeof lavados.$inferSelect;
 export type LavadoItem = typeof lavadoItems.$inferSelect;
 export type Cierre = typeof cierres.$inferSelect;
+
+// ───────── Seguridad ─────────
+// La app las trata como opcionales (ver worker/seguridad.ts): si la migración no se ha aplicado, todo lo demás sigue.
+
+/** Verificación en dos pasos (TOTP) de los dueños. El secreto va cifrado; los códigos de respaldo, como hash. */
+export const segundoFactor = sqliteTable("segundo_factor", {
+  usuarioId: integer("usuario_id").primaryKey().references(() => usuarios.id),
+  secretoCifrado: text("secreto_cifrado").notNull(),
+  confirmado: integer("confirmado", { mode: "boolean" }).notNull().default(false),
+  // Último intervalo de 30 s usado: un código no sirve dos veces
+  ultimoPaso: integer("ultimo_paso").notNull().default(0),
+  respaldosJson: text("respaldos_json").notNull().default("[]"),
+});
+
+/** Freno por conexión: cuántas veces en la ventana actual. La IP se guarda como hash. */
+export const limites = sqliteTable("limites", {
+  clave: text("clave").primaryKey(),
+  veces: integer("veces").notNull(),
+  hasta: integer("hasta").notNull(),
+});

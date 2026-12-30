@@ -43,6 +43,13 @@
       "when": 1797719787514,
       "tag": "0005_quitar_gastos_paquetes",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798597245696,
+      "tag": "0006_seguridad",
+      "breakpoints": true
     }
   ]
 }

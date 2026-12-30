@@ -1,10 +1,10 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
 import { and, asc, eq } from "drizzle-orm";
 import { usuarios } from "../../db/schema";
 import { verificarSecreto } from "../../shared/contrasena";
-import { estaBloqueado, registrarIntentoPin, MINUTOS_BLOQUEO_PIN } from "../../shared/pin";
+import { esPinValido } from "../../shared/pin";
 import {
   autorizarDispositivo,
   cerrarSesion,
@@ -19,6 +19,8 @@ import {
 } from "../auth";
 import { auditar } from "../auditoria";
 import { obtenerDb } from "../db";
+import { apartarIntento, limpiarIntentos } from "../intentos";
+import { confirmarDosPasos, estadoDosPasos, gastarCodigo, iniciarDosPasos, pasoElLimite, quitarDosPasos } from "../seguridad";
 import type { AppEnv } from "../env";
 import { HASH_FALSO, usuarioPublico, validacion } from "./util";
 import { leerModulos } from "../modulos";
@@ -29,67 +31,118 @@ export const acceso = new Hono<AppEnv>();
 acceso.get("/estado", async (c) => {
   const dispositivo = await leerDispositivo(c);
   if (!dispositivo) return c.json({ dispositivo: false, usuario: null });
-  const sesion = await leerSesion(c);
-  if (!sesion || sesion.d !== dispositivo.d) return c.json({ dispositivo: true, usuario: null });
-  const db = obtenerDb(c.env.DB);
-  const usuario = await db.query.usuarios.findFirst({ where: eq(usuarios.id, sesion.u) });
-  if (!usuario || !usuario.activo) return c.json({ dispositivo: true, usuario: null });
-  if (await sesionInactiva(c, sesion, usuario.rol)) {
+  const sesion = await leerSesion(c, dispositivo);
+  if (!sesion) return c.json({ dispositivo: true, usuario: null });
+  const { usuario } = sesion;
+  if (await sesionInactiva(c, sesion.carga, usuario.rol)) {
     cerrarSesion(c);
     return c.json({ dispositivo: true, usuario: null, motivo: "inactividad" });
   }
+  const db = obtenerDb(c.env.DB);
   const modulos = await leerModulos(db, c.env.DB);
-  return c.json({ dispositivo: true, usuario: usuarioPublico(usuario), turnoHasta: sesion.exp, modulos });
+  return c.json({ dispositivo: true, usuario: usuarioPublico(usuario), turnoHasta: sesion.carga.exp, modulos });
 });
 
-/** El dueño autoriza esta tablet con su correo y contraseña (cookie de 90 días). */
+const DEMASIADOS = "Demasiados intentos. Espera unos minutos y prueba de nuevo.";
+
+/** El dueño autoriza esta tablet con su correo y contraseña, y su código si tiene los dos pasos (cookie de 90 días). */
 acceso.post(
   "/autorizar",
   zValidator(
     "json",
-    z.object({ correo: z.string().trim().toLowerCase().email(), contrasena: z.string().min(1).max(200) }),
+    z.object({ correo: z.string().trim().toLowerCase().email(), contrasena: z.string().min(1).max(200), codigo: z.string().trim().max(20).optional() }),
     validacion,
   ),
   async (c) => {
-    const { correo, contrasena } = c.req.valid("json");
+    if (await pasoElLimite(c, "autorizar", 20, 15 * 60_000)) return c.json({ error: DEMASIADOS }, 429);
+    const { correo, contrasena, codigo } = c.req.valid("json");
     const db = obtenerDb(c.env.DB);
     const dueno = await db.query.usuarios.findFirst({
       where: and(eq(usuarios.correo, correo), eq(usuarios.rol, "dueno"), eq(usuarios.activo, true)),
     });
-    const ahora = Date.now();
     const error = { error: "Correo o contraseña incorrectos." };
     if (!dueno || !dueno.contrasenaHash) {
       // Igual calculamos un hash para no revelar si el correo existe por el tiempo de respuesta
       await verificarSecreto(contrasena, HASH_FALSO);
       return c.json(error, 401);
     }
-    const estado = { intentosFallidos: dueno.intentosFallidos, bloqueadoHasta: dueno.bloqueadoHasta?.getTime() ?? null };
-    if (estaBloqueado(estado, ahora)) {
-      return c.json({ error: `Demasiados intentos. Espera ${MINUTOS_BLOQUEO_PIN} minutos.`, bloqueadoHasta: estado.bloqueadoHasta }, 429);
+    const turno = await apartarIntento(db, dueno.id, Date.now());
+    if (!turno.permitido) return c.json({ error: DEMASIADOS, bloqueadoHasta: turno.bloqueadoHasta }, 429);
+    const claveBien = await verificarSecreto(contrasena, dueno.contrasenaHash);
+    const pideCodigo = claveBien && (await estadoDosPasos(c, dueno.id)).activo;
+    if (pideCodigo && !codigo) {
+      // El intento queda gastado: si se devolviera aquí, se podrían probar códigos sin límite
+      return c.json({ error: "Escribe el código de tu app de verificación.", codigo: "falta_codigo" }, 401);
     }
-    const ok = await verificarSecreto(contrasena, dueno.contrasenaHash);
-    const intento = registrarIntentoPin(estado, ok, ahora);
-    await db
-      .update(usuarios)
-      .set({
-        intentosFallidos: intento.nuevoEstado.intentosFallidos,
-        bloqueadoHasta: intento.nuevoEstado.bloqueadoHasta ? new Date(intento.nuevoEstado.bloqueadoHasta) : null,
-      })
-      .where(eq(usuarios.id, dueno.id));
-    if (intento.resultado !== "ok") {
-      await auditar(db, dueno.id, "autorizar_dispositivo_fallido", "usuario", dueno.id);
-      if (intento.resultado === "bloqueado") {
-        return c.json({ error: `Demasiados intentos. Espera ${MINUTOS_BLOQUEO_PIN} minutos.`, bloqueadoHasta: intento.bloqueadoHasta }, 429);
-      }
-      return c.json(error, 401);
+    if (!claveBien || (pideCodigo && !(await gastarCodigo(c, dueno.id, codigo ?? "")))) {
+      await auditar(db, dueno.id, turno.bloqueadoHasta ? "pin_bloqueado" : "autorizar_dispositivo_fallido", "usuario", dueno.id);
+      if (turno.bloqueadoHasta) return c.json({ error: DEMASIADOS, bloqueadoHasta: turno.bloqueadoHasta }, 429);
+      return c.json(claveBien ? { error: "Ese código no es válido o ya se usó.", codigo: "falta_codigo" } : error, 401);
     }
-    const dispositivoId = await autorizarDispositivo(c, dueno.id);
+    await limpiarIntentos(db, dueno.id);
+    const dispositivoId = await autorizarDispositivo(c, dueno);
     // El dueño queda autorizado y además ya en turno (no tiene que poner su PIN otra vez)
-    await iniciarSesion(c, dueno.id, dispositivoId);
+    await iniciarSesion(c, dueno, dispositivoId);
     await auditar(db, dueno.id, "autorizar_dispositivo", "dispositivo", dispositivoId, {
       agente: c.req.header("user-agent")?.slice(0, 200),
     });
     return c.json({ ok: true, usuario: usuarioPublico(dueno) });
+  },
+);
+
+// ───────── Verificación en dos pasos (cada dueño la suya) ─────────
+acceso.get("/dos-pasos", conSesion, requiere("autorizar_dispositivo"), async (c) => c.json(await estadoDosPasos(c, c.get("usuario").id)));
+
+const conContrasena = z.object({ contrasena: z.string().min(1).max(200) });
+
+/** Vuelve a pedir la contraseña: con solo el PIN en una tablet no se pueden cambiar los dos pasos. */
+async function contrasenaCorrecta(c: Context<AppEnv>, contrasena: string) {
+  const db = obtenerDb(c.env.DB);
+  const yo = c.get("usuario");
+  const turno = await apartarIntento(db, yo.id, Date.now());
+  if (!turno.permitido || !(await verificarSecreto(contrasena, yo.contrasenaHash))) return false;
+  await limpiarIntentos(db, yo.id);
+  return true;
+}
+
+acceso.post("/dos-pasos/iniciar", conSesion, requiere("autorizar_dispositivo"), zValidator("json", conContrasena, validacion), async (c) => {
+  const yo = c.get("usuario");
+  if (!(await estadoDosPasos(c, yo.id)).disponible) return c.json({ error: "Falta aplicar la última migración de la base (ver README)." }, 409);
+  if (!(await contrasenaCorrecta(c, c.req.valid("json").contrasena))) return c.json({ error: "La contraseña no es correcta." }, 400);
+  const r = await iniciarDosPasos(c, yo.id, yo.correo ?? yo.nombre);
+  return r ? c.json(r) : c.json({ error: "Los dos pasos ya están activos." }, 409);
+});
+
+acceso.post(
+  "/dos-pasos/confirmar",
+  conSesion,
+  requiere("autorizar_dispositivo"),
+  zValidator("json", z.object({ codigo: z.string().trim().max(20) }), validacion),
+  async (c) => {
+    const yo = c.get("usuario");
+    if (await pasoElLimite(c, "dos-pasos", 20, 15 * 60_000)) return c.json({ error: DEMASIADOS }, 429);
+    const respaldos = await confirmarDosPasos(c, yo.id, c.req.valid("json").codigo);
+    if (!respaldos) return c.json({ error: "Ese código no es válido. Revisa que la hora del teléfono sea automática." }, 400);
+    await auditar(obtenerDb(c.env.DB), yo.id, "activar_dos_pasos", "usuario", yo.id);
+    return c.json({ ok: true, respaldos });
+  },
+);
+
+acceso.post(
+  "/dos-pasos/quitar",
+  conSesion,
+  requiere("autorizar_dispositivo"),
+  zValidator("json", conContrasena.extend({ codigo: z.string().trim().max(20) }), validacion),
+  async (c) => {
+    const yo = c.get("usuario");
+    const d = c.req.valid("json");
+    if (await pasoElLimite(c, "dos-pasos", 20, 15 * 60_000)) return c.json({ error: DEMASIADOS }, 429);
+    if (!(await contrasenaCorrecta(c, d.contrasena)) || !(await gastarCodigo(c, yo.id, d.codigo))) {
+      return c.json({ error: "La contraseña o el código no son correctos." }, 400);
+    }
+    await quitarDosPasos(c, yo.id);
+    await auditar(obtenerDb(c.env.DB), yo.id, "quitar_dos_pasos", "usuario", yo.id);
+    return c.json({ ok: true });
   },
 );
 
@@ -119,7 +172,7 @@ acceso.get("/usuarios", conDispositivo, async (c) => {
   );
 });
 
-/** Entrar con nombre + PIN. 5 intentos fallidos bloquean 5 minutos. */
+/** Entrar con nombre + PIN. 5 intentos fallidos bloquean 5 minutos (15 y 60 si se repite el mismo día). */
 acceso.post(
   "/entrar",
   conDispositivo,
@@ -132,47 +185,23 @@ acceso.post(
     });
     if (!usuario) return c.json({ error: "Usuario no encontrado." }, 404);
 
-    const ahora = Date.now();
-    const estado = {
-      intentosFallidos: usuario.intentosFallidos,
-      bloqueadoHasta: usuario.bloqueadoHasta?.getTime() ?? null,
-    };
-    if (estaBloqueado(estado, ahora)) {
-      return c.json(
-        { error: "Usuario bloqueado por intentos fallidos.", bloqueadoHasta: estado.bloqueadoHasta },
-        429,
-      );
+    const turno = await apartarIntento(db, usuario.id, Date.now());
+    if (!turno.permitido) {
+      return c.json({ error: "Usuario bloqueado por intentos fallidos.", bloqueadoHasta: turno.bloqueadoHasta }, 429);
     }
-    const correcto = /^\d{4,6}$/.test(pin) && (await verificarSecreto(pin, usuario.pinHash));
-    const intento = registrarIntentoPin(estado, correcto, ahora);
-    await db
-      .update(usuarios)
-      .set({
-        intentosFallidos: intento.nuevoEstado.intentosFallidos,
-        bloqueadoHasta: intento.nuevoEstado.bloqueadoHasta ? new Date(intento.nuevoEstado.bloqueadoHasta) : null,
-      })
-      .where(eq(usuarios.id, usuario.id));
-
-    if (intento.resultado === "bloqueado") {
-      await auditar(db, usuario.id, "pin_bloqueado", "usuario", usuario.id);
+    if (!esPinValido(pin) || !(await verificarSecreto(pin, usuario.pinHash))) {
+      if (turno.bloqueadoHasta) {
+        await auditar(db, usuario.id, "pin_bloqueado", "usuario", usuario.id);
+        const minutos = Math.round((turno.bloqueadoHasta - Date.now()) / 60_000);
+        return c.json({ error: `PIN incorrecto. Usuario bloqueado ${minutos} minutos.`, bloqueadoHasta: turno.bloqueadoHasta }, 429);
+      }
       return c.json(
-        {
-          error: `PIN incorrecto. Usuario bloqueado ${MINUTOS_BLOQUEO_PIN} minutos.`,
-          bloqueadoHasta: intento.bloqueadoHasta,
-        },
-        429,
-      );
-    }
-    if (intento.resultado === "incorrecto") {
-      return c.json(
-        {
-          error: `PIN incorrecto. Te quedan ${intento.intentosRestantes} intento${intento.intentosRestantes === 1 ? "" : "s"}.`,
-          intentosRestantes: intento.intentosRestantes,
-        },
+        { error: `PIN incorrecto. Te quedan ${turno.restantes} intento${turno.restantes === 1 ? "" : "s"}.`, intentosRestantes: turno.restantes },
         401,
       );
     }
-    await iniciarSesion(c, usuario.id, c.get("dispositivoId"));
+    await limpiarIntentos(db, usuario.id);
+    await iniciarSesion(c, usuario, c.get("dispositivoId"));
     await auditar(db, usuario.id, "entrar", "usuario", usuario.id);
     return c.json({ ok: true, usuario: usuarioPublico(usuario) });
   },

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { and, asc, eq, ne } from "drizzle-orm";
 import { usuarios } from "../../db/schema";
 import { hashSecreto } from "../../shared/contrasena";
-import { conSesion, requiere } from "../auth";
+import { conSesion, renovarTrasCambio, requiere } from "../auth";
 import { auditar } from "../auditoria";
 import { obtenerDb, type Db } from "../db";
 import type { AppEnv } from "../env";
@@ -135,7 +135,8 @@ rutasUsuarios.patch(
       cambios.intentosFallidos = 0;
       cambios.bloqueadoHasta = null;
     }
-    await db.update(usuarios).set(cambios).where(eq(usuarios.id, id));
+    const [guardado] = await db.update(usuarios).set(cambios).where(eq(usuarios.id, id)).returning();
+    if (guardado && (d.pin || d.contrasena)) await renovarTrasCambio(c, guardado);
     await auditar(db, c.get("usuario").id, "editar_usuario", "usuario", id, {
       nombre: d.nombre,
       rol: d.rol,

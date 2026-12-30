@@ -92,7 +92,7 @@ Para publicarla, sube el contenido de `dist/demo` a la rama `gh-pages` (GitHub �
 
 1. **El dueño autoriza la tablet** con su correo y contraseña (y queda en turno). Queda una cookie firmada de dispositivo por **90 días**. Sin esa cookie no aparece la pantalla de PIN ni responde la API.
 2. **Cada persona toca su nombre y pone su PIN** (4 a 6 dígitos, guardado con hash PBKDF2). La sesión dura **un turno: 12 horas**.
-3. **5 PIN incorrectos bloquean a esa persona 5 minutos.** El dueño la puede desbloquear antes en Ajustes → Colaboradores y PIN.
+3. **5 PIN incorrectos bloquean a esa persona 5 minutos** (15 y 60 si se repite el mismo día). Cada intento se aparta antes de revisarlo, así que mandar muchos a la vez no se salta el bloqueo. El dueño la puede desbloquear antes en Ajustes → Colaboradores y PIN.
 4. **Roles** (validados en la API, no solo en la interfaz):
    - **Colaborador:** solo ve el **Tablero** y las **Citas**. Registra lavados (ve de quién es la placa), los mueve, recibe anticipos, cobra y entrega. No ve el dinero del día (en su tablero sale cuántos vehículos van), ni el historial, clientes, inventario, cierre, reportes ni ajustes; solo puede abrir los lavados que están en el tablero de hoy.
    - **Dueño:** todo lo anterior y además edita catálogo, precios y personas, anula lavados, da cortesías, hace el cierre, ve reportes y respalda.
@@ -101,7 +101,11 @@ Los lavados **nunca se borran**: el dueño los anula con un motivo y queda quié
 
 Para no depender de la buena puntería con las manos mojadas: al mover una tarjeta aparece **Deshacer** por unos segundos, y desde el detalle (⋯) se puede regresar un paso.
 
-**¿Se perdió o robaron una tablet?** Cambia `SESSION_SECRET` (ver sección 4): todas las tablets y turnos dejan de servir y el dueño vuelve a autorizar las que sí son del local.
+**¿Se perdió o robaron una tablet?** Cambia la contraseña del dueño que la autorizó: todas las tablets que autorizó se cierran al momento, menos la que está usando. Cambiar un PIN cierra las demás sesiones de esa persona. Para cerrar absolutamente todo, cambia `SESSION_SECRET` (también apaga los dos pasos: hay que borrar `segundo_factor` y activarlos de nuevo).
+
+**Dos pasos:** cada dueño los activa en Ajustes → Esta tablet. El código se pide al autorizar una tablet, no con el PIN. Si perdió el teléfono y los códigos de respaldo: `npx wrangler d1 execute car-wash --remote --command "DELETE FROM segundo_factor WHERE usuario_id = 1"`.
+
+**Contraseñas:** PBKDF2-SHA256 con 100,000 vueltas, el máximo de Cloudflare Workers. OWASP pide más (o Argon2id), pero no cabe en los 10 ms de CPU del plan gratis. Al pasar al plan de pago conviene cambiarlo.
 
 ---
 
@@ -310,7 +314,7 @@ La app sigue en su link de siempre, con `noindex` en todo (`<meta>`, `public/_he
 - Precios solo si se prende **Mostrar precios** en ese mismo lugar (apagado de fábrica porque los precios del catálogo son de ejemplo). Se muestra «Desde Q…».
 - Con el módulo Citas prendido el botón dice «Reservar por WhatsApp».
 - Con el módulo **Página pública** apagado muestra «Muy pronto» con `noindex`.
-- Tiene `robots.txt`, `sitemap.xml` y datos estructurados de negocio local (`AutoWash`). La página se arma en cada visita (pocas lecturas a la base), así que prender o apagar el módulo o cambiar un ajuste se ve al instante.
+- Tiene `robots.txt`, `sitemap.xml` y datos estructurados de negocio local (`AutoWash`). La página se arma en cada visita (pocas lecturas a la base), así que prender o apagar el módulo o cambiar un ajuste tarda como mucho 30 segundos en verse (se guarda una copia en memoria para no gastar la cuota de la base).
 
 Diseño: en la portada, el hechicero del logo (`publico-estatico/hechicero.svg`) sale de la espuma, que es su barba; el título dice qué hacen y dónde (si la dirección dice Ciudad Vieja, la menciona). En el teléfono, «Reservar» y «Llegar» quedan fijos abajo. La animación del detallado son cuatro videos hechos en 3D (sedán, pickup, moto y deportivo, en `publico-estatico/detallado/`; se generan con `scripts/detallado-3d.py`). Los modelos son CC BY 4.0 y su crédito va al pie del video: no se quita. Las tarjetas de «Lo que hacemos» y la galería usan fotos de su TikTok (`publico-estatico/fotos/`); para cambiarlas se reemplazan esos archivos o se edita `ESPECIALIDADES` / `GALERIA` en `src/publico/pagina.ts`.
 

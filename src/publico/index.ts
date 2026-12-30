@@ -11,8 +11,7 @@ export interface EnvPublico {
   ASSETS: Fetcher;
 }
 
-// La página se arma en cada visita (son pocas lecturas a la base), para que prender o apagar
-// el módulo o cambiar un ajuste se vea al instante. robots.txt y sitemap sí se guardan un rato.
+// El navegador no guarda la página; robots.txt y sitemap sí, un rato.
 const CACHE_SEGUNDOS = 300;
 const SIN_CACHE = "no-cache";
 
@@ -93,11 +92,65 @@ export async function porPartes(req: Request, archivo: Response): Promise<Respon
   return new Response(cuerpo(datos.slice(desde, hasta + 1)), { status: 206, headers: encabezados });
 }
 
+/** CSP con el hash de los scripts de esta página: cualquier otro script escrito en el HTML no corre. */
+export async function proteger(html: string, h: Headers) {
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1] ?? "");
+  const hashes = await Promise.all(
+    scripts.map(async (s) => `'sha256-${btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))))}'`),
+  );
+  h.set(
+    "content-security-policy",
+    [
+      "default-src 'none'",
+      `script-src 'self' ${hashes.join(" ")}`.trim(),
+      "style-src 'self' 'unsafe-inline'",
+      "font-src 'self'",
+      "img-src 'self' data: https://tile.openstreetmap.org",
+      "media-src 'self'",
+      "connect-src 'self'",
+      "frame-src https://www.google.com https://maps.google.com",
+      "manifest-src 'self'",
+      "base-uri 'none'",
+      "form-action 'none'",
+      "frame-ancestors 'none'",
+      "upgrade-insecure-requests",
+    ].join("; "),
+  );
+  h.set("strict-transport-security", "max-age=63072000; includeSubDomains");
+  h.set("x-content-type-options", "nosniff");
+  h.set("x-frame-options", "DENY");
+  h.set("referrer-policy", "strict-origin-when-cross-origin");
+  h.set("permissions-policy", "camera=(), microphone=(), geolocation=(self), payment=()");
+}
+
+/**
+ * Copia en memoria de lo ya armado. Muchas visitas seguidas (o un robot) no gastan la cuota diaria de la base,
+ * que es la misma de la app interna. Un cambio en Ajustes tarda como mucho estos segundos en verse.
+ */
+const COPIA_MS = 30_000;
+type Copia = { hasta: number; estado: number; cuerpo: string; encabezados: [string, string][] };
+const copias = new Map<string, Copia>();
+
+export async function responder(url: URL, env: EnvPublico, ahora = Date.now()): Promise<Response> {
+  const clave = `${url.origin}${["/", "/robots.txt", "/sitemap.xml"].includes(url.pathname) ? url.pathname : "/404"}`;
+  let copia = copias.get(clave);
+  if (!copia || copia.hasta < ahora) {
+    const r = await armarRespuesta(url, env);
+    const h = new Headers(r.headers);
+    const cuerpo = await r.text();
+    await proteger(cuerpo, h);
+    copia = { hasta: ahora + COPIA_MS, estado: r.status, cuerpo, encabezados: [...h] };
+    if (copias.size > 20) copias.clear();
+    copias.set(clave, copia);
+  }
+  return new Response(copia.cuerpo, { status: copia.estado, headers: copia.encabezados });
+}
+
 export default {
   async fetch(req: Request, env: EnvPublico): Promise<Response> {
     if (req.method !== "GET" && req.method !== "HEAD") return new Response("Método no permitido", { status: 405 });
     if (/^\/detallado\/\w+\.mp4$/.test(new URL(req.url).pathname)) return porPartes(req, await env.ASSETS.fetch(new Request(req.url)));
     // Archivos (logo, íconos, letra) los sirve Cloudflare antes de llegar aquí.
-    return armarRespuesta(new URL(req.url), env);
+    return responder(new URL(req.url), env);
   },
 } satisfies ExportedHandler<EnvPublico>;
