@@ -8,7 +8,7 @@ function hojaFalsa() {
   const pestanas = new Map<string, unknown[][]>([["Hoja 1", []]]);
   const partir = (rango: string) => {
     const m = /^'(.+)'!([A-Z]+)(\d*)(?::([A-Z]+)(\d*))?$/.exec(rango)!;
-    return { pestana: m[1], fila: m[3] ? Number(m[3]) : 1 };
+    return { pestana: m[1] ?? "", fila: m[3] ? Number(m[3]) : 1 };
   };
   const fetchFalso = vi.fn(async (url: string, init?: RequestInit) => {
     const u = new URL(url);
@@ -30,7 +30,7 @@ function hojaFalsa() {
     }
     const valores = /^\/values\/(.+?)(:append|:clear)?$/.exec(ruta);
     if (valores) {
-      const { pestana } = partir(valores[1]);
+      const { pestana } = partir(valores[1] ?? "");
       const hoja = pestanas.get(pestana)!;
       if (valores[2] === ":append") hoja.push(...cuerpo.values);
       else if (valores[2] === ":clear") hoja.length = 0;
@@ -75,9 +75,9 @@ describe("respaldo a Google Sheets", () => {
     expect(r1).toMatchObject({ ok: true, lavados: 1, items: 2, cierres: 1 });
     expect([...pestanas.keys()]).toEqual(["Hoja 1", "Lavados", "Detalle", "Cierres", "Catálogo"]);
     expect(pestanas.get("Lavados")).toHaveLength(2); // encabezado + 1
-    expect(pestanas.get("Lavados")![1].slice(0, 9)).toEqual([a.json.id, vista.json.dia, expect.any(String), "P123ABC", "Carro", "Lavador de prueba", "Dueño de prueba", "Entregado", 75]);
+    expect(pestanas.get("Lavados")?.[1]?.slice(0, 9)).toEqual([a.json.id, vista.json.dia, expect.any(String), "P123ABC", "Carro", "Lavador de prueba", "Dueño de prueba", "Entregado", 75]);
     expect(pestanas.get("Detalle")).toHaveLength(3);
-    expect(pestanas.get("Cierres")![1][2]).toBe(75);
+    expect(pestanas.get("Cierres")?.[1]?.[2]).toBe(75);
     expect(pestanas.get("Catálogo")![0]).toEqual(["Servicio", "Tipo", "Activo", "Carro (Q)", "Camioneta (Q)", "Pick-up (Q)", "Moto (Q)"]);
 
     // Lo anulan después y se vuelve a respaldar: se actualiza la fila, no se duplica
@@ -86,7 +86,7 @@ describe("respaldo a Google Sheets", () => {
     expect(r2.ok).toBe(true);
     expect(pestanas.get("Lavados")).toHaveLength(2);
     expect(pestanas.get("Detalle")).toHaveLength(3);
-    expect(pestanas.get("Lavados")![1][14]).toBe("SÍ");
+    expect(pestanas.get("Lavados")?.[1]?.[14]).toBe("SÍ");
 
     expect(r2).toMatchObject({ ok: true, lavados: 1, cierres: 0 });
 
@@ -97,12 +97,12 @@ describe("respaldo a Google Sheets", () => {
     // Un lavado de días anteriores que se cobra después también se actualiza en la hoja
     const b = await t.pedir("/api/lavados", { method: "POST", body: { placa: "M456DEF", tipoVehiculoId: 4, servicioIds: [1], lavadorId: 1 } });
     await respaldar(env, db, "manual", 1);
-    expect(pestanas.get("Lavados")![2][7]).toBe("En espera");
+    expect(pestanas.get("Lavados")?.[2]?.[7]).toBe("En espera");
     await t.pedir(`/api/lavados/${b.json.id}/cobrar`, { method: "POST", body: { metodoPago: "efectivo", montoRecibidoCentavos: 2000 } });
     const r4 = await respaldar(env, db, "cron");
     expect(r4).toMatchObject({ ok: true, lavados: 1 });
     expect(pestanas.get("Lavados")).toHaveLength(3);
-    expect(pestanas.get("Lavados")![2][7]).toBe("Entregado");
+    expect(pestanas.get("Lavados")?.[2]?.[7]).toBe("Entregado");
 
     const ultimo = await ultimoRespaldo(db);
     expect(ultimo).toMatchObject({ ok: true, origen: "cron", pendientes: 0 });
@@ -147,7 +147,7 @@ describe("respaldo a Google Sheets", () => {
     await t.pedir(`/api/inventario/${item.json.item.id}/movimiento`, { method: "POST", body: { tipo: "salida", cantidad: 1 } });
     await respaldar(env, db, "cron");
     expect(pestanas.get("Inventario")).toHaveLength(2);
-    expect(pestanas.get("Inventario")![1][4]).toBe(2);
+    expect(pestanas.get("Inventario")?.[1]?.[4]).toBe(2);
     expect(pestanas.get("Movimientos inventario")).toHaveLength(3);
   });
 

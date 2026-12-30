@@ -78,7 +78,7 @@ function useRefrescarCatalogo() {
 function CatalogoPrecios() {
   const catalogo = useCatalogoCompleto();
   const refrescar = useRefrescarCatalogo();
-  const [editando, setEditando] = useState<{ servicio: Servicio; tipo: TipoVehiculo; actual?: number } | null>(null);
+  const [editando, setEditando] = useState<{ servicio: Servicio; tipo: TipoVehiculo; actual: number | undefined } | null>(null);
   const [nuevo, setNuevo] = useState<{ nombre: string; tipo: "principal" | "extra" } | null>(null);
 
   const cambiarServicio = useMutation({
@@ -198,7 +198,7 @@ function CatalogoPrecios() {
   );
 }
 
-function EditarPrecio({ servicio, tipo, actual, alCerrar }: { servicio: Servicio; tipo: TipoVehiculo; actual?: number; alCerrar: () => void }) {
+function EditarPrecio({ servicio, tipo, actual, alCerrar }: { servicio: Servicio; tipo: TipoVehiculo; actual: number | undefined; alCerrar: () => void }) {
   const [texto, setTexto] = useState(actual !== undefined ? (actual / 100).toString() : "");
   const refrescar = useRefrescarCatalogo();
   const centavos = texto === "" ? null : aCentavos(texto);
@@ -278,11 +278,13 @@ function TiposVehiculo() {
                 <span className="flex-1 text-xl font-bold max-sm:basis-full">{t.nombre}</span>
                 <Boton variante="claro" aria-label="Subir" disabled={i === 0} onClick={() => {
                   const otro = tipos[i - 1];
+                  if (!otro) return;
                   cambiar.mutate({ id: t.id, orden: i - 1 });
                   cambiar.mutate({ id: otro.id, orden: i });
                 }}>↑</Boton>
                 <Boton variante="claro" aria-label="Bajar" disabled={i === tipos.length - 1} onClick={() => {
                   const otro = tipos[i + 1];
+                  if (!otro) return;
                   cambiar.mutate({ id: t.id, orden: i + 1 });
                   cambiar.mutate({ id: otro.id, orden: i });
                 }}>↓</Boton>
@@ -382,6 +384,7 @@ function Usuarios() {
 }
 
 function EditarUsuario({ inicial, alCerrar, alGuardar }: { inicial: FormUsuario; alCerrar: () => void; alGuardar: () => void }) {
+  const google = useAcceso().data?.google;
   const [f, setF] = useState(inicial);
   const nuevo = !f.id;
   const guardar = useMutation({
@@ -428,13 +431,17 @@ function EditarUsuario({ inicial, alCerrar, alGuardar }: { inicial: FormUsuario;
           {f.rol === "dueno" && (
             <>
               <label className="block">
-                <span className="mb-1 block font-bold">Correo (para autorizar tablets)</span>
+                <span className="mb-1 block font-bold">{google ? "Correo de su cuenta de Google" : "Correo (para autorizar tablets)"}</span>
                 <input className={campo} type="email" value={f.correo} onChange={(e) => setF({ ...f, correo: e.target.value })} />
               </label>
-              <label className="block">
-                <span className="mb-1 block font-bold">{nuevo || !inicial.correo ? "Contraseña" : "Nueva contraseña (vacío = no cambiar)"}</span>
-                <input className={campo} type="password" autoComplete="new-password" value={f.contrasena} onChange={(e) => setF({ ...f, contrasena: e.target.value })} />
-              </label>
+              {google ? (
+                <p className="text-sm text-stone-600">Autoriza tablets con esa cuenta de Google. Si cambias el correo, se cierran las tablets que autorizó.</p>
+              ) : (
+                <label className="block">
+                  <span className="mb-1 block font-bold">{nuevo || !inicial.correo ? "Contraseña" : "Nueva contraseña (vacío = no cambiar)"}</span>
+                  <input className={campo} type="password" autoComplete="new-password" value={f.contrasena} onChange={(e) => setF({ ...f, contrasena: e.target.value })} />
+                </label>
+              )}
             </>
           )}
           {!nuevo && (
@@ -536,11 +543,12 @@ function EstaTablet() {
       navegar("/autorizar", { replace: true });
     },
   });
+  const cerrarOtras = useMutation({ mutationFn: () => post("/acceso/cerrar-tablets") });
   return (
     <div className="max-w-2xl space-y-4">
       <h2 className="text-2xl font-black">Esta tablet</h2>
       <p className="text-lg text-stone-600">
-        Esta tablet está autorizada por 90 días desde que el dueño puso su correo y contraseña. Los turnos duran 12 horas;
+        Esta tablet está autorizada por 90 días desde que el dueño la autorizó. Los turnos duran 12 horas;
         después hay que volver a poner el PIN.
       </p>
       {data?.turnoHasta && <p className="text-lg">Tu turno vence: <b>{fechaHoraGuatemala(data.turnoHasta)}</b></p>}
@@ -556,10 +564,16 @@ function EstaTablet() {
         </div>
       )}
       <DosPasos />
-      <p className="text-stone-600">
-        ¿Se perdió o robaron una tablet? Cambia la contraseña del dueño que la autorizó (Colaboradores y PIN): todas las
-        tablets que autorizó se cierran al momento, menos esta.
-      </p>
+      <section className="space-y-3 rounded-3xl bg-superficie p-4 ring-2 ring-stone-200 sm:p-5">
+        <h3 className="text-xl font-black">¿Se perdió o robaron una tablet?</h3>
+        <p className="text-stone-600">Cierra al momento todas las tablets que tú autorizaste, menos esta. Después autorizas de nuevo las que sí son del local.</p>
+        {cerrarOtras.isSuccess ? (
+          <p role="status" className="font-bold text-primario-700">Listo: solo queda autorizada esta.</p>
+        ) : (
+          <Boton variante="claro" onClick={() => cerrarOtras.mutate()} disabled={cerrarOtras.isPending}>Cerrar las demás tablets</Boton>
+        )}
+        <MensajeError error={cerrarOtras.error} />
+      </section>
     </div>
   );
 }

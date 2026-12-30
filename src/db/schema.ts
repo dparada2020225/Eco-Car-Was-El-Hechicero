@@ -354,6 +354,20 @@ export const segundoFactor = sqliteTable("segundo_factor", {
   respaldosJson: text("respaldos_json").notNull().default("[]"),
 });
 
+/**
+ * Cuenta de Google de cada dueño. Se liga la primera vez que entra (por su correo) y desde ahí manda el
+ * identificador fijo de Google: otra cuenta con el mismo correo no entra.
+ */
+export const cuentasGoogle = sqliteTable(
+  "cuentas_google",
+  {
+    usuarioId: integer("usuario_id").primaryKey().references(() => usuarios.id),
+    sub: text("sub").notNull(),
+    ligadaEn: integer("ligada_en", { mode: "timestamp_ms" }).notNull(),
+  },
+  (t) => [uniqueIndex("cuentas_google_sub_unico").on(t.sub)],
+);
+
 /** Freno por conexión: cuántas veces en la ventana actual. La IP se guarda como hash. */
 export const limites = sqliteTable("limites", {
   clave: text("clave").primaryKey(),

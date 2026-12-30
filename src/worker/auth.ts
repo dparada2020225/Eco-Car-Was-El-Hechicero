@@ -1,6 +1,6 @@
 import type { Context, MiddlewareHandler } from "hono";
 import { deleteCookie, getSignedCookie, setSignedCookie } from "hono/cookie";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, or } from "drizzle-orm";
 import { auditoria, usuarios, type Usuario } from "../db/schema";
 import { puede, type Permiso } from "../shared/permisos";
 import { obtenerDb } from "./db";
@@ -69,10 +69,13 @@ export async function leerDispositivo(c: Context<AppEnv>): Promise<CargaDisposit
     db.query.usuarios.findFirst({ where: eq(usuarios.id, carga.u) }),
     db.query.auditoria.findFirst({
       columns: { id: true },
+      // Quitada desde la propia tablet, o su dueño cerró todas las suyas después de autorizar esta
       where: and(
-        eq(auditoria.accion, "desautorizar_dispositivo"),
-        gt(auditoria.creadoEn, new Date(Date.now() - DURACION_DISPOSITIVO_MS)),
-        eq(auditoria.entidadId, carga.d),
+        gt(auditoria.creadoEn, new Date(carga.exp - DURACION_DISPOSITIVO_MS)),
+        or(
+          and(eq(auditoria.accion, "desautorizar_dispositivo"), eq(auditoria.entidadId, carga.d)),
+          and(eq(auditoria.accion, "cerrar_tablets"), eq(auditoria.entidadId, String(carga.u))),
+        ),
       ),
     }),
   ]);
@@ -104,7 +107,7 @@ export async function iniciarSesion(c: Context<AppEnv>, usuario: Usuario, dispos
   await guardarSesion(c, { u: usuario.id, d: dispositivoId, v: await huella(c, usuario, "sesion"), exp: Date.now() + DURACION_SESION_MS, a: Date.now() });
 }
 
-/** Quien cambia su propia contraseña o PIN sigue adentro en esta tablet; las demás se cierran. */
+/** Quien cambia su propio acceso sigue adentro en esta tablet; las demás se cierran. */
 export async function renovarTrasCambio(c: Context<AppEnv>, usuario: Usuario) {
   if (c.get("usuario").id !== usuario.id) return;
   const dispositivo = await leer<CargaDispositivo>(c, COOKIE_DISPOSITIVO);

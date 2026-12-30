@@ -251,7 +251,7 @@ function ReporteDias({
   error,
   alElegir,
 }: {
-  reporte?: Reporte;
+  reporte: Reporte | undefined;
   cargando: boolean;
   error: unknown;
   alElegir: (dia: string) => void;

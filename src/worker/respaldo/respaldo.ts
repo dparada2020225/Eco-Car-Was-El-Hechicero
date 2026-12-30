@@ -1,4 +1,5 @@
-import { and, asc, desc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { existe } from "../../shared/existe";
+import { and, asc, desc, eq, gt, inArray, isNull, lte, or } from "drizzle-orm";
 import {
   cierres, citas, clientes, clientesPlacas, inventarioItems, inventarioMovimientos, lavadoItems, lavados,
   precios, respaldos, servicios, tiposVehiculo, usuarios,
@@ -214,7 +215,7 @@ export async function respaldar(env: Env, db: Db, origen: "cron" | "manual", usu
       items: resultado.items ?? 0,
       cierres: resultado.cierres ?? 0,
     })
-    .where(eq(respaldos.id, registro.id));
+    .where(eq(respaldos.id, existe(registro, "el registro del respaldo").id));
   return resultado;
 }
 
@@ -227,7 +228,7 @@ export async function ultimoRespaldo(db: Db) {
     .where(eq(respaldos.ok, true))
     .orderBy(desc(respaldos.id))
     .limit(1);
-  const [{ pendientes }] = await db.select({ pendientes: sql<number>`count(*)` }).from(lavados).where(PENDIENTE_LAVADO);
+  const pendientes = await db.$count(lavados, PENDIENTE_LAVADO);
   return {
     fecha: (ultimo.terminadoEn ?? ultimo.iniciadoEn).getTime(),
     origen: ultimo.origen,

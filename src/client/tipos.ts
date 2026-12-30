@@ -17,6 +17,8 @@ export interface EstadoAcceso {
   turnoHasta?: number;
   modulos?: Record<Modulo, boolean>;
   motivo?: "inactividad";
+  /** Se puede entrar con Google */
+  google?: boolean;
 }
 
 export interface UsuarioEntrada {

@@ -27,9 +27,10 @@ function diasDe(texto: string): number[] | null {
   if (/todos los dias/.test(texto)) return [0, 1, 2, 3, 4, 5, 6];
   const hallados = [...texto.matchAll(new RegExp(DIAS.join("|"), "g"))].map((x) => DIAS.indexOf(x[0]));
   if (!hallados.length) return null;
-  if (hallados.length === 2 && /[a-z]\s+a\s+[a-z]/.test(texto)) {
-    const dias = [hallados[0]];
-    while (dias[dias.length - 1] !== hallados[1]) dias.push((dias[dias.length - 1] + 1) % 7);
+  const [desde, hasta] = hallados;
+  if (hallados.length === 2 && desde !== undefined && hasta !== undefined && /[a-z]\s+a\s+[a-z]/.test(texto)) {
+    const dias = [desde];
+    for (let d = desde; d !== hasta; ) dias.push((d = (d + 1) % 7));
     return dias;
   }
   return hallados;
@@ -49,8 +50,8 @@ export function leerHorario(texto: string): Semana | null {
     }
     const horas = [...linea.slice(corte).matchAll(/(\d{1,2})(?::(\d{2}))?\s*(?:([ap])\.?\s?m)?/g)];
     if (horas.length !== 2) return null;
-    const [abre, cierra] = horas.map((h) => minutos(h[1], h[2], h[3]));
-    if (abre === null || cierra === null || cierra <= abre) return null;
+    const [abre, cierra] = horas.map((h) => minutos(h[1] ?? "", h[2], h[3]));
+    if (abre == null || cierra == null || cierra <= abre) return null;
     for (const d of dias) semana[d] = { abre, cierra };
     algo = true;
   }

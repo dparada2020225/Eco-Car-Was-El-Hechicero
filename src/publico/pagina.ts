@@ -31,7 +31,7 @@ export interface DatosPagina {
 }
 
 const ESC: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
-export const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ESC[c]);
+export const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ESC[c] ?? "");
 const enlace = (url: string) => (/^https:\/\//i.test(url.trim()) ? url.trim() : null);
 const lineas = (t: string) => t.split("\n").map((l) => l.trim()).filter(Boolean);
 
@@ -511,8 +511,9 @@ export function paginaPublica(d: DatosPagina) {
   // Letrero: el servidor manda el estado de ahora y los que siguen (hora de Guatemala)
   const semana = leerHorario(a.horario);
   const estados = semana ? proximosEstados(semana, Date.now()) : [];
-  const letrero = estados.length
-    ? `<p class="letrero" data-abierto="${estados[0].abierto ? 1 : 0}" data-estados="${esc(JSON.stringify(estados))}"><strong>${estados[0].abierto ? "Abierto" : "Cerrado"}</strong><span>${estados[0].detalle}</span></p>`
+  const [ahora] = estados;
+  const letrero = ahora
+    ? `<p class="letrero" data-abierto="${ahora.abierto ? 1 : 0}" data-estados="${esc(JSON.stringify(estados))}"><strong>${ahora.abierto ? "Abierto" : "Cerrado"}</strong><span>${ahora.detalle}</span></p>`
     : "";
 
   // Datos estructurados para Google (negocio local)
@@ -550,7 +551,7 @@ export function paginaPublica(d: DatosPagina) {
   const horas = (t: string) => esc(t).replace(/(\d) ([ap])\. m\./g, "$1\u00a0$2.\u00a0m.");
   const filaHorario = (l: string) => {
     const m = l.match(/^([^:]*[^:\d]):\s+(.+)$/);
-    return m ? `<div><dt>${esc(m[1])}</dt><dd>${horas(m[2])}</dd></div>` : `<div><dd>${horas(l)}</dd></div>`;
+    return m ? `<div><dt>${esc(m[1] ?? "")}</dt><dd>${horas(m[2] ?? "")}</dd></div>` : `<div><dd>${horas(l)}</dd></div>`;
   };
 
   const titulo = `${nombre} | ${queHacen}`;

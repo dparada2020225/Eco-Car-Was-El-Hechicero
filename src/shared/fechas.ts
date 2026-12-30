@@ -13,9 +13,15 @@ export function diaGuatemala(fecha: Date | number = new Date()): string {
   return formatoDia.format(typeof fecha === "number" ? new Date(fecha) : fecha);
 }
 
+/** "2026-12-17" -> [2026, 12, 17] */
+function partes(dia: string): [number, number, number] {
+  const [a = NaN, m = NaN, d = NaN] = dia.split("-").map(Number);
+  return [a, m, d];
+}
+
 /** Suma (o resta) días a un "YYYY-MM-DD" */
 export function sumarDias(dia: string, dias: number): string {
-  const [a, m, d] = dia.split("-").map(Number);
+  const [a, m, d] = partes(dia);
   const fecha = new Date(Date.UTC(a, m - 1, d + dias));
   return fecha.toISOString().slice(0, 10);
 }
@@ -49,7 +55,7 @@ export function fechaHoraGuatemala(fecha: Date | number | string): string {
 
 /** "2026-12-17" -> "Jueves, 17 de diciembre de 2026" */
 export function diaLargo(dia: string): string {
-  const [a, m, d] = dia.split("-").map(Number);
+  const [a, m, d] = partes(dia);
   const texto = new Intl.DateTimeFormat("es-GT", {
     timeZone: "UTC",
     weekday: "long",
@@ -62,17 +68,17 @@ export function diaLargo(dia: string): string {
 
 /** "2026-12-17" -> "Jue 17 dic" */
 export function diaCorto(dia: string): string {
-  const [a, m, d] = dia.split("-").map(Number);
-  const partes = new Intl.DateTimeFormat("es-GT", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" })
+  const [a, m, d] = partes(dia);
+  const texto = new Intl.DateTimeFormat("es-GT", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" })
     .format(new Date(Date.UTC(a, m - 1, d)))
     .replace(/[.,]/g, "");
-  return partes.charAt(0).toUpperCase() + partes.slice(1);
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
 
 /** Días de "desde" a "hasta" (los dos "YYYY-MM-DD"); negativo si "hasta" ya pasó. */
 export function diasEntre(desde: string, hasta: string): number {
   const ms = (d: string) => {
-    const [a, m, dd] = d.split("-").map(Number);
+    const [a, m, dd] = partes(d);
     return Date.UTC(a, m - 1, dd);
   };
   return Math.round((ms(hasta) - ms(desde)) / 86_400_000);

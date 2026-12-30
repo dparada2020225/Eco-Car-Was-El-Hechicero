@@ -35,7 +35,7 @@ export async function api<T>(ruta: string, opciones: { method?: string; body?: u
         ...(opciones.body !== undefined ? { "content-type": "application/json" } : {}),
         ...(Date.now() - ultimaActividad < 60_000 ? { "x-activo": "1" } : {}),
       },
-      body: opciones.body !== undefined ? JSON.stringify(opciones.body) : undefined,
+      ...(opciones.body !== undefined && { body: JSON.stringify(opciones.body) }),
       credentials: "same-origin",
     });
   } catch {

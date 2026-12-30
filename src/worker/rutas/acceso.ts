@@ -14,13 +14,15 @@ import {
   leerDispositivo,
   leerSesion,
   olvidarDispositivo,
+  renovarTrasCambio,
   requiere,
   sesionInactiva,
 } from "../auth";
 import { auditar } from "../auditoria";
 import { obtenerDb } from "../db";
+import { conGoogle, duenoDeGoogle, identidadDeVuelta, irAGoogle } from "../google";
 import { apartarIntento, limpiarIntentos } from "../intentos";
-import { confirmarDosPasos, estadoDosPasos, gastarCodigo, iniciarDosPasos, pasoElLimite, quitarDosPasos } from "../seguridad";
+import { confirmarDosPasos, estadoDosPasos, gastarCodigo, iniciarDosPasos, pasoElLimite, quitarDosPasos, siHayTabla } from "../seguridad";
 import type { AppEnv } from "../env";
 import { HASH_FALSO, usuarioPublico, validacion } from "./util";
 import { leerModulos } from "../modulos";
@@ -30,7 +32,7 @@ export const acceso = new Hono<AppEnv>();
 /** ¿Esta tablet está autorizada? ¿Hay alguien en turno? */
 acceso.get("/estado", async (c) => {
   const dispositivo = await leerDispositivo(c);
-  if (!dispositivo) return c.json({ dispositivo: false, usuario: null });
+  if (!dispositivo) return c.json({ dispositivo: false, usuario: null, google: conGoogle(c.env) });
   const sesion = await leerSesion(c, dispositivo);
   if (!sesion) return c.json({ dispositivo: true, usuario: null });
   const { usuario } = sesion;
@@ -40,7 +42,7 @@ acceso.get("/estado", async (c) => {
   }
   const db = obtenerDb(c.env.DB);
   const modulos = await leerModulos(db, c.env.DB);
-  return c.json({ dispositivo: true, usuario: usuarioPublico(usuario), turnoHasta: sesion.carga.exp, modulos });
+  return c.json({ dispositivo: true, usuario: usuarioPublico(usuario), turnoHasta: sesion.carga.exp, modulos, google: conGoogle(c.env) });
 });
 
 const DEMASIADOS = "Demasiados intentos. Espera unos minutos y prueba de nuevo.";
@@ -90,8 +92,51 @@ acceso.post(
   },
 );
 
+// ───────── Entrar con Google ─────────
+acceso.get("/google", async (c) => {
+  if (await pasoElLimite(c, "google", 30, 15 * 60_000)) return c.redirect("/autorizar?google=espera");
+  return c.redirect((await irAGoogle(c)) ?? "/autorizar?google=error");
+});
+
+acceso.get("/google/vuelta", async (c) => {
+  if (c.req.query("error")) return c.redirect("/autorizar?google=cancelado");
+  const quien = await identidadDeVuelta(c);
+  if (!quien) return c.redirect("/autorizar?google=error");
+  const db = obtenerDb(c.env.DB);
+  // Si todavía no se corrió la migración 0007, Google no entra pero la contraseña sigue sirviendo
+  const dueno = await siHayTabla(duenoDeGoogle(c, quien), undefined);
+  if (dueno === undefined) return c.redirect("/autorizar?google=error");
+  if (!dueno) return c.redirect("/autorizar?google=sin_permiso");
+  // Ya entró con Google: su contraseña y sus dos pasos sobran, así que se borran (Google pone el segundo paso)
+  if (dueno.contrasenaHash) {
+    await db.update(usuarios).set({ contrasenaHash: null }).where(eq(usuarios.id, dueno.id));
+    await quitarDosPasos(c, dueno.id);
+    await auditar(db, dueno.id, "quitar_contrasena", "usuario", dueno.id);
+  }
+  const actual = { ...dueno, contrasenaHash: null };
+  const dispositivoId = await autorizarDispositivo(c, actual);
+  await iniciarSesion(c, actual, dispositivoId);
+  await auditar(db, dueno.id, "autorizar_dispositivo", "dispositivo", dispositivoId, {
+    con: "google",
+    agente: c.req.header("user-agent")?.slice(0, 200),
+  });
+  return c.redirect("/");
+});
+
+/** Para una tablet perdida: cierra todas las que autorizó este dueño, menos la que está usando. */
+acceso.post("/cerrar-tablets", conSesion, requiere("autorizar_dispositivo"), async (c) => {
+  const yo = c.get("usuario");
+  await auditar(obtenerDb(c.env.DB), yo.id, "cerrar_tablets", "usuario", yo.id);
+  await renovarTrasCambio(c, yo);
+  return c.json({ ok: true });
+});
+
 // ───────── Verificación en dos pasos (cada dueño la suya) ─────────
-acceso.get("/dos-pasos", conSesion, requiere("autorizar_dispositivo"), async (c) => c.json(await estadoDosPasos(c, c.get("usuario").id)));
+acceso.get("/dos-pasos", conSesion, requiere("autorizar_dispositivo"), async (c) => {
+  const yo = c.get("usuario");
+  // Sin contraseña no hacen falta: entra con Google, que pone los suyos
+  return c.json(yo.contrasenaHash ? await estadoDosPasos(c, yo.id) : { disponible: false, activo: false, respaldos: 0 });
+});
 
 const conContrasena = z.object({ contrasena: z.string().min(1).max(200) });
 

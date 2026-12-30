@@ -47,17 +47,17 @@ export async function hashSecreto(
 function iguales(a: Uint8Array, b: Uint8Array): boolean {
   if (a.length !== b.length) return false;
   let diferencia = 0;
-  for (let i = 0; i < a.length; i++) diferencia |= a[i] ^ b[i];
+  a.forEach((x, i) => (diferencia |= x ^ (b[i] ?? 0)));
   return diferencia === 0;
 }
 
 export async function verificarSecreto(secreto: string, guardado: string | null): Promise<boolean> {
   if (!guardado) return false;
-  const partes = guardado.split("$");
-  if (partes.length !== 4 || partes[0] !== "pbkdf2") return false;
-  const iteraciones = Number(partes[1]);
+  const [tipo, vueltas, sal, hash, ...sobra] = guardado.split("$");
+  if (tipo !== "pbkdf2" || !sal || !hash || sobra.length) return false;
+  const iteraciones = Number(vueltas);
   if (!Number.isInteger(iteraciones) || iteraciones < 1) return false;
-  const esperado = deBase64(partes[3]);
-  const calculado = await derivar(secreto, deBase64(partes[2]), iteraciones);
+  const esperado = deBase64(hash);
+  const calculado = await derivar(secreto, deBase64(sal), iteraciones);
   return iguales(esperado, calculado);
 }

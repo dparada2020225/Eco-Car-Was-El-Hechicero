@@ -79,11 +79,11 @@ export async function montarApp() {
     }
     const res = await app.request(
       `https://carwash.test${ruta}`,
-      { method: init.method ?? "GET", headers, body: init.body === undefined ? undefined : JSON.stringify(init.body) },
+      { method: init.method ?? "GET", headers, ...(init.body !== undefined && { body: JSON.stringify(init.body) }) },
       env,
     );
     for (const c of res.headers.getSetCookie()) {
-      const [par] = c.split(";");
+      const [par = ""] = c.split(";");
       const i = par.indexOf("=");
       const nombre = par.slice(0, i);
       const valor = par.slice(i + 1);

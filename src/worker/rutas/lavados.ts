@@ -7,6 +7,7 @@ import { calcularTotal, calcularVuelto, formatoQ } from "../../shared/dinero";
 import { diaGuatemala, esDiaValido, sumarDias } from "../../shared/fechas";
 import { esPlacaValida, normalizarPlaca } from "../../shared/placa";
 import { estadoAnterior, siguienteEstado, type EstadoLavado } from "../../shared/estados";
+import { existe } from "../../shared/existe";
 import { conSesion, requiere } from "../auth";
 import { auditar, registroAuditoria } from "../auditoria";
 import { obtenerDb, type Db } from "../db";
@@ -105,10 +106,7 @@ rutasLavados.get("/sugerencia", requiere("registrar_lavado"), async (c) => {
     orderBy: [desc(lavados.creadoEn)],
   });
   if (!ultimo) return c.json({ sugerencia: null });
-  const [{ visitas }] = await db
-    .select({ visitas: sql<number>`count(*)` })
-    .from(lavados)
-    .where(and(eq(lavados.placa, placa), eq(lavados.anulado, false)));
+  const visitas = await db.$count(lavados, and(eq(lavados.placa, placa), eq(lavados.anulado, false)));
   const items = await db.select().from(lavadoItems).where(eq(lavadoItems.lavadoId, ultimo.id));
   return c.json({
     sugerencia: {
@@ -229,13 +227,14 @@ rutasLavados.post("/", requiere("registrar_lavado"), zValidator("json", esquemaN
       registroAuditoria(usuario.id, "crear_lavado", "lavado", null, { placa, total, servicios: servicioIds }),
     ),
   ]);
+  const { id } = existe(insertado[0], "el lavado nuevo");
   if (datos.citaId) {
     await db
       .update(citas)
-      .set({ estado: "llego", lavadoId: insertado[0].id, actualizadoEn: new Date() })
+      .set({ estado: "llego", lavadoId: id, actualizadoEn: new Date() })
       .where(and(eq(citas.id, datos.citaId), eq(citas.estado, "pendiente")));
   }
-  return c.json({ ok: true, id: insertado[0].id, totalCentavos: total }, 201);
+  return c.json({ ok: true, id, totalCentavos: total }, 201);
 });
 
 /** Avanzar o regresar el estado (sin cobrar). "de" evita dobles toques desde dos tablets. */
@@ -514,11 +513,12 @@ rutasLavados.post(
       .set({ anulado: true, anuladoMotivo: motivo, anuladoPor: usuario.id, anuladoEn: new Date(), actualizadoEn: new Date() })
       .where(and(eq(lavados.id, id), eq(lavados.anulado, false)))
       .returning();
-    if (actualizados.length === 0) return c.json({ error: "No existe o ya estaba anulado." }, 400);
+    const [anulado] = actualizados;
+    if (!anulado) return c.json({ error: "No existe o ya estaba anulado." }, 400);
     await auditar(db, usuario.id, "anular_lavado", "lavado", id, {
       motivo,
-      total: actualizados[0].totalCentavos,
-      estado: actualizados[0].estado,
+      total: anulado.totalCentavos,
+      estado: anulado.estado,
     });
     return c.json({ ok: true });
   },
@@ -584,9 +584,9 @@ rutasLavados.get("/:id", requiere("ver_tablero"), async (c) => {
   if (!id) return c.json({ error: "Lavado no encontrado." }, 404);
   const db = obtenerDb(c.env.DB);
   const filas = await db.select().from(lavados).where(eq(lavados.id, id));
-  if (filas.length === 0) return c.json({ error: "Lavado no encontrado." }, 404);
+  const [l] = filas;
+  if (!l) return c.json({ error: "Lavado no encontrado." }, 404);
   // Sin historial (colaborador): solo los que están en el tablero de hoy
-  const l = filas[0];
   const enTablero = (PENDIENTES as readonly string[]).includes(l.estado) || l.diaCobro === diaGuatemala();
   if (!puede(c.get("usuario").rol, "ver_historial") && !enTablero) return c.json({ error: "Lavado no encontrado." }, 404);
   const [detalle] = await conDetalle(db, filas);

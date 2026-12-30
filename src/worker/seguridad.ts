@@ -20,7 +20,7 @@ export async function firmar(c: Context<AppEnv>, dato: string): Promise<string> 
 }
 
 /** Si la migración 0006 todavía no está aplicada, la función se comporta como si la tabla estuviera vacía. */
-async function siHayTabla<T>(consulta: Promise<T>, siNo: T): Promise<T> {
+export async function siHayTabla<T>(consulta: Promise<T>, siNo: T): Promise<T> {
   try {
     return await consulta;
   } catch (e) {

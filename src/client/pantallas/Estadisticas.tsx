@@ -144,7 +144,7 @@ export function Estadisticas() {
     etiqueta: `${h % 12 || 12}${h < 12 ? "a" : "p"}`,
     valor: d?.horas.find((x) => x.hora === h)?.cantidad ?? 0,
   }));
-  const semana = [1, 2, 3, 4, 5, 6, 0].map((n) => ({ etiqueta: DIAS_SEMANA[n], valor: d?.semana.find((x) => x.diaSemana === n)?.cantidad ?? 0 }));
+  const semana = [1, 2, 3, 4, 5, 6, 0].map((n) => ({ etiqueta: DIAS_SEMANA[n] ?? "", valor: d?.semana.find((x) => x.diaSemana === n)?.cantidad ?? 0 }));
 
   return (
     <div className="mx-auto max-w-6xl space-y-4 p-3 sm:p-4">

@@ -5,6 +5,7 @@ import { and, asc, eq, gte, lte } from "drizzle-orm";
 import { citas, usuarios } from "../../db/schema";
 import { diaGuatemala, esDiaValido, sumarDias } from "../../shared/fechas";
 import { esPlacaValida, normalizarPlaca } from "../../shared/placa";
+import { existe } from "../../shared/existe";
 import { conSesion, requiere } from "../auth";
 import { auditar } from "../auditoria";
 import { clienteDePlaca } from "../cobro";
@@ -58,7 +59,7 @@ rutasCitas.post("/", zValidator("json", esquema, validacion), async (c) => {
   const db = obtenerDb(c.env.DB);
   const cliente = placa ? await clienteDePlaca(db, placa) : null;
   const ahora = new Date();
-  const [cita] = await db
+  const [fila] = await db
     .insert(citas)
     .values({
       dia: d.dia,
@@ -74,6 +75,7 @@ rutasCitas.post("/", zValidator("json", esquema, validacion), async (c) => {
       actualizadoEn: ahora,
     })
     .returning();
+  const cita = existe(fila, "la cita nueva");
   await auditar(db, c.get("usuario").id, "crear_cita", "cita", cita.id, { dia: d.dia, hora: d.hora, nombre: d.nombre });
   return c.json({ ok: true, cita }, 201);
 });

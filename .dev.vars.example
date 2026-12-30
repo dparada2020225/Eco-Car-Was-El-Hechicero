@@ -11,3 +11,7 @@ GOOGLE_SERVICE_ACCOUNT_EMAIL="respaldo-car-wash@tu-proyecto-falso.iam.gserviceac
 GOOGLE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\nLLAVE-FALSA-NO-SIRVE\n-----END PRIVATE KEY-----\n"
 # El ID de la hoja (lo que va entre /d/ y /edit en el enlace)
 SHEETS_RESPALDO_ID="1AbCdEfGhIjKlMnOpQrStUvWxYz-ejemplo-falso"
+
+# Entrar con Google (opcional): cliente OAuth de tipo "Aplicación web". Sin estos dos se usa correo y contraseña
+# GOOGLE_CLIENT_ID="123-ejemplo-falso.apps.googleusercontent.com"
+# GOOGLE_CLIENT_SECRET="secreto-falso"

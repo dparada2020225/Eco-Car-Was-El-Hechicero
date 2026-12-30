@@ -34,7 +34,7 @@ describe("permisos validados en la API", () => {
     expect((await t.pedir("/api/acceso/usuarios")).status).toBe(401);
     expect((await t.pedir("/api/acceso/entrar", { method: "POST", body: { usuarioId: 2, pin: "5678" } })).status).toBe(401);
     expect((await t.pedir("/api/lavados/tablero")).status).toBe(401);
-    expect((await t.pedir("/api/acceso/estado")).json).toEqual({ dispositivo: false, usuario: null });
+    expect((await t.pedir("/api/acceso/estado")).json).toEqual({ dispositivo: false, usuario: null, google: false });
   });
 
   it("una cookie de dispositivo alterada no sirve", async () => {

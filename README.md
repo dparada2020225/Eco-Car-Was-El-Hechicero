@@ -90,7 +90,7 @@ Para publicarla, sube el contenido de `dist/demo` a la rama `gh-pages` (GitHub �
 
 ## 2. Cómo funciona el acceso
 
-1. **El dueño autoriza la tablet** con su correo y contraseña (y queda en turno). Queda una cookie firmada de dispositivo por **90 días**. Sin esa cookie no aparece la pantalla de PIN ni responde la API.
+1. **El dueño autoriza la tablet** con su cuenta de Google (o con correo y contraseña mientras Google no esté configurado) y queda en turno. Queda una cookie firmada de dispositivo por **90 días**. Sin esa cookie no aparece la pantalla de PIN ni responde la API.
 2. **Cada persona toca su nombre y pone su PIN** (4 a 6 dígitos, guardado con hash PBKDF2). La sesión dura **un turno: 12 horas**.
 3. **5 PIN incorrectos bloquean a esa persona 5 minutos** (15 y 60 si se repite el mismo día). Cada intento se aparta antes de revisarlo, así que mandar muchos a la vez no se salta el bloqueo. El dueño la puede desbloquear antes en Ajustes → Colaboradores y PIN.
 4. **Roles** (validados en la API, no solo en la interfaz):
@@ -101,9 +101,11 @@ Los lavados **nunca se borran**: el dueño los anula con un motivo y queda quié
 
 Para no depender de la buena puntería con las manos mojadas: al mover una tarjeta aparece **Deshacer** por unos segundos, y desde el detalle (⋯) se puede regresar un paso.
 
-**¿Se perdió o robaron una tablet?** Cambia la contraseña del dueño que la autorizó: todas las tablets que autorizó se cierran al momento, menos la que está usando. Cambiar un PIN cierra las demás sesiones de esa persona. Para cerrar absolutamente todo, cambia `SESSION_SECRET` (también apaga los dos pasos: hay que borrar `segundo_factor` y activarlos de nuevo).
+**¿Se perdió o robaron una tablet?** El dueño que la autorizó toca Ajustes → Esta tablet → **Cerrar las demás tablets**: se cierran al momento todas las suyas, menos la que está usando. Cambiar su contraseña o su correo hace lo mismo. Cambiar un PIN cierra las demás sesiones de esa persona. Para cerrar absolutamente todo, cambia `SESSION_SECRET` (también apaga los dos pasos: hay que borrar `segundo_factor` y activarlos de nuevo).
 
-**Dos pasos:** cada dueño los activa en Ajustes → Esta tablet. El código se pide al autorizar una tablet, no con el PIN. Si perdió el teléfono y los códigos de respaldo: `npx wrangler d1 execute car-wash --remote --command "DELETE FROM segundo_factor WHERE usuario_id = 1"`.
+**Entrar con Google:** la primera vez se reconoce al dueño por su correo y su cuenta queda ligada: después solo entra esa misma cuenta. Al entrar con Google se borran su contraseña y sus dos pasos de la base, porque de eso ya se encarga Google. **Antes de poner los secretos, revisa que el correo de cada dueño sea de verdad suyo:** quien tenga la cuenta de Google de ese correo entra como dueño. Si algún día falla Google, `npm run crear-dueno -- --remoto` con el mismo correo le pone contraseña otra vez.
+
+**Dos pasos (solo con contraseña):** cada dueño los activa en Ajustes → Esta tablet. El código se pide al autorizar una tablet, no con el PIN. Si perdió el teléfono y los códigos de respaldo: `npx wrangler d1 execute car-wash --remote --command "DELETE FROM segundo_factor WHERE usuario_id = 1"`.
 
 **Contraseñas:** PBKDF2-SHA256 con 100,000 vueltas, el máximo de Cloudflare Workers. OWASP pide más (o Argon2id), pero no cabe en los 10 ms de CPU del plan gratis. Al pasar al plan de pago conviene cambiarlo.
 
@@ -143,6 +145,7 @@ UPDATE usuarios SET protegido = 0 WHERE correo = 'correo@del-dueno.com';  -- qui
 | Secreto | Para qué |
 |---|---|
 | `SESSION_SECRET` | Firmar las cookies de tablet y de turno (mínimo 32 caracteres, aleatorio) |
+| `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` | Entrar con Google (opcionales; ver abajo) |
 | `GOOGLE_SERVICE_ACCOUNT_EMAIL` | Correo de la cuenta de servicio de Google |
 | `GOOGLE_PRIVATE_KEY` | Llave privada de esa cuenta de servicio |
 | `SHEETS_RESPALDO_ID` | ID de la hoja de respaldo |
@@ -159,6 +162,15 @@ npx wrangler secret put SHEETS_RESPALDO_ID
 Cada comando te pide el valor (pégalo y Enter). Para la llave privada pega el valor de `private_key` del JSON **tal cual, con los `\n`**; la app los convierte en saltos de línea.
 
 Nunca pongas secretos en `wrangler.jsonc`, en el código ni en el README.
+
+### Activar «Entrar con Google»
+
+1. Aplica las migraciones: `npm run db:migrar:remoto`.
+2. En https://console.cloud.google.com → **Google Auth Platform**: tipo **Externo**, nombre de la app y tu correo. Permisos: solo `openid`, `email` y `profile`. Publícala («En producción»); con esos permisos Google no pide verificación.
+3. **Clientes → Crear cliente → Aplicación web.** En **URI de redireccionamiento autorizados** pon la dirección de la app seguida de `/api/acceso/google/vuelta`, por ejemplo `https://car-wash.TU-CUENTA.workers.dev/api/acceso/google/vuelta`. Para probar en local agrega `http://localhost:8787/api/acceso/google/vuelta`.
+4. Guarda los dos valores: `npx wrangler secret put GOOGLE_CLIENT_ID` y `npx wrangler secret put GOOGLE_CLIENT_SECRET`.
+
+El botón aparece solo cuando los dos secretos existen.
 
 ---
 

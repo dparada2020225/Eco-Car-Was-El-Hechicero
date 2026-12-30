@@ -5,6 +5,7 @@ import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { inventarioItems, inventarioMovimientos, usuarios } from "../../db/schema";
 import { aMilesimas } from "../../shared/inventario";
 import { diaGuatemala } from "../../shared/fechas";
+import { existe } from "../../shared/existe";
 import { conSesion, requiere } from "../auth";
 import { auditar } from "../auditoria";
 import { obtenerDb } from "../db";
@@ -67,7 +68,7 @@ rutasInventario.post("/", requiere("editar_inventario"), zValidator("json", esqu
   const db = obtenerDb(c.env.DB);
   const usuario = c.get("usuario");
   const ahora = new Date();
-  const [item] = await db
+  const [fila] = await db
     .insert(inventarioItems)
     .values({
       tipo: d.tipo,
@@ -85,6 +86,7 @@ rutasInventario.post("/", requiere("editar_inventario"), zValidator("json", esqu
       actualizadoEn: ahora,
     })
     .returning();
+  const item = existe(fila, "el producto nuevo");
   if (item.cantidadMilesimas > 0) {
     await db.insert(inventarioMovimientos).values({
       itemId: item.id,
@@ -175,7 +177,7 @@ rutasInventario.post(
         .returning();
       if (!actualizado.length) return c.json({ error: "No hay tanto: revisa la cantidad o haz un ajuste." }, 400);
     }
-    const quedan = actualizado[0].cantidadMilesimas;
+    const quedan = existe(actualizado[0], "el producto actualizado").cantidadMilesimas;
     const cambio = d.tipo === "ajuste" ? x - item.cantidadMilesimas : d.tipo === "entrada" ? x : -x;
     const ahora = new Date();
     await db

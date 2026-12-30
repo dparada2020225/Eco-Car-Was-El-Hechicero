@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter } from "react-router";
 import { App } from "./App";
 import { ErrorApi } from "./api";
+import { existe } from "../shared/existe";
 import { ES_DEMO, ponerInfoDemo } from "./demo";
 import { AvisoDemo } from "./componentes/AvisoDemo";
 import "./estilos.css";
@@ -22,7 +23,7 @@ async function arrancar() {
   if (__DEMO__) {
     // Demo de GitHub Pages: la API corre dentro del navegador (ver src/demo)
     const modulos = import.meta.glob("../demo/servidor.ts");
-    const demo = (await modulos["../demo/servidor.ts"]()) as typeof import("../demo/servidor-tipos");
+    const demo = (await existe(modulos["../demo/servidor.ts"], "la demo")()) as typeof import("../demo/servidor-tipos");
     await demo.instalarDemo();
     ponerInfoDemo({ ...demo.CREDENCIALES_DEMO, reiniciar: demo.reiniciarDemo });
   }

@@ -11,14 +11,14 @@ export const NOMBRE_ESTADO: Record<EstadoLavado, string> = {
 /** Siguiente estado al tocar la tarjeta. De "listo" a "entregado" se pasa cobrando. */
 export function siguienteEstado(estado: EstadoLavado): EstadoLavado | null {
   const i = ESTADOS.indexOf(estado);
-  return i >= 0 && i < ESTADOS.length - 1 ? ESTADOS[i + 1] : null;
+  return i >= 0 ? (ESTADOS[i + 1] ?? null) : null;
 }
 
 /** Estado anterior (para corregir un toque equivocado). No se regresa desde "entregado". */
 export function estadoAnterior(estado: EstadoLavado): EstadoLavado | null {
   if (estado === "entregado") return null;
   const i = ESTADOS.indexOf(estado);
-  return i > 0 ? ESTADOS[i - 1] : null;
+  return ESTADOS[i - 1] ?? null;
 }
 
 export const METODOS = ["efectivo", "tarjeta", "transferencia"] as const;

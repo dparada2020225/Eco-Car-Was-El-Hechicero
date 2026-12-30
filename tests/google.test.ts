@@ -17,7 +17,7 @@ describe("JWT RS256 para la cuenta de servicio de Google", () => {
   it("firma un JWT válido con el scope de Sheets", async () => {
     const { pem, publica } = await llaveDePrueba();
     const jwt = await firmarJwt("respaldo@proyecto.iam.gserviceaccount.com", pem, 1_800_000_000);
-    const [h, p, firma] = jwt.split(".");
+    const [h = "", p = "", firma = ""] = jwt.split(".");
     const decodificar = (s: string) => JSON.parse(Buffer.from(s, "base64url").toString());
     expect(decodificar(h)).toEqual({ alg: "RS256", typ: "JWT" });
     expect(decodificar(p)).toEqual({

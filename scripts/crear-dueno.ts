@@ -1,5 +1,6 @@
 /**
  * Crea el primer dueño (o un dueño más) desde la terminal.
+ * También sirve para volver a entrar si falla Google: deja contraseña otra vez.
  * Si el correo ya existe, le pone la nueva contraseña y PIN y lo desbloquea
  * (sirve para recuperar el acceso si el dueño olvidó su contraseña).
  *

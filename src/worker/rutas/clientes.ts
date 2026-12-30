@@ -5,6 +5,7 @@ import { z } from "zod";
 import { and, asc, desc, eq, inArray, isNull, like, ne, or, sql } from "drizzle-orm";
 import { clientes, clientesPlacas, lavados } from "../../db/schema";
 import { esPlacaValida, normalizarPlaca } from "../../shared/placa";
+import { existe } from "../../shared/existe";
 import { conSesion, requiere } from "../auth";
 import { auditar } from "../auditoria";
 import { obtenerDb, type Db } from "../db";
@@ -131,10 +132,11 @@ rutasClientes.post("/", requiere("editar_clientes"), zValidator("json", esquema,
   const v = await validarPlacas(db, d.placas, null);
   if ("error" in v) return c.json({ error: v.error }, 400);
   const ahora = new Date();
-  const [nuevo] = await db
+  const [fila] = await db
     .insert(clientes)
     .values({ nombre: d.nombre, telefono: d.telefono || null, notas: d.notas || null, creadoEn: ahora, actualizadoEn: ahora })
     .returning();
+  const nuevo = existe(fila, "el cliente nuevo");
   await guardarPlacas(db, nuevo.id, v.placas);
   await auditar(db, c.get("usuario").id, "crear_cliente", "cliente", nuevo.id, { nombre: d.nombre, placas: v.placas });
   return c.json({ ok: true, cliente: { ...nuevo, placas: v.placas } }, 201);

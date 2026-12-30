@@ -242,7 +242,7 @@ function AvisosDelDia({ hoy }: { hoy: string }) {
           className="presionable flex min-h-12 items-center gap-2 rounded-2xl bg-red-50 px-4 font-bold text-red-800 ring-2 ring-red-200 lg:self-center"
         >
           <IconoAviso tam={18} />
-          {bajos.length === 1 ? `Se está acabando: ${bajos[0].nombre}` : `${bajos.length} productos por acabarse`}
+          {bajos.length === 1 ? `Se está acabando: ${bajos[0]?.nombre}` : `${bajos.length} productos por acabarse`}
         </Link>
       )}
     </div>

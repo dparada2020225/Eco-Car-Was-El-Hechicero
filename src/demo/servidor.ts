@@ -10,7 +10,7 @@ import { diaGuatemala, sumarDias } from "../shared/fechas";
 import { D1SqlJs } from "./d1-sqljs";
 import { ENCABEZADO_COOKIE, PREFIJO_SET_COOKIE } from "./cookie-demo";
 
-const LLAVE_DB = "hechicero-demo-db-v6"; // subir el número cuando cambie el esquema
+const LLAVE_DB = "hechicero-demo-db-v7"; // subir el número cuando cambie el esquema
 const LLAVE_COOKIES = "hechicero-demo-cookies-v2";
 const SECRETO_DEMO = "demo-solo-para-github-pages-no-es-un-secreto-real";
 
@@ -78,7 +78,7 @@ async function llamar(app: App, env: Env, frasco: Frasco, url: string, init: Req
   const limpios = new Headers();
   res.headers.forEach((valor, nombre) => {
     if (!nombre.startsWith(PREFIJO_SET_COOKIE)) return limpios.set(nombre, valor);
-    const [par, ...atributos] = valor.split(";").map((x) => x.trim());
+    const [par = "", ...atributos] = valor.split(";").map((x) => x.trim());
     const i = par.indexOf("=");
     const clave = par.slice(0, i);
     const maxAge = Number(atributos.find((a) => /^max-age=/i.test(a))?.split("=")[1] ?? "0");
@@ -92,7 +92,7 @@ async function llamar(app: App, env: Env, frasco: Frasco, url: string, init: Req
 async function crearBase(SQL: SqlJsStatic) {
   const db = new SQL.Database();
   for (const archivo of Object.keys(migraciones).sort()) {
-    for (const sentencia of migraciones[archivo].split("--> statement-breakpoint")) {
+    for (const sentencia of (migraciones[archivo] ?? "").split("--> statement-breakpoint")) {
       if (sentencia.trim()) db.run(sentencia);
     }
   }
@@ -115,7 +115,7 @@ async function sembrarLavados(app: App, env: Env) {
   const json = (method: string, body?: unknown): RequestInit => ({
     method,
     headers: { "content-type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    ...(body !== undefined && { body: JSON.stringify(body) }),
   });
   const c = CREDENCIALES_DEMO;
   await llamar(app, env, frasco, "/api/acceso/autorizar", json("POST", { correo: c.correo, contrasena: c.contrasena }));

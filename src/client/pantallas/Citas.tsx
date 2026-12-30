@@ -20,7 +20,7 @@ const NOMBRE_ESTADO_CITA: Record<Cita["estado"], string> = {
 
 /** "14:30" -> "2:30 p. m." */
 export function horaBonita(hora: string) {
-  const [h, m] = hora.split(":").map(Number);
+  const [h = 0, m = 0] = hora.split(":").map(Number);
   const sufijo = h < 12 ? "a. m." : "p. m.";
   return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${sufijo}`;
 }
@@ -163,7 +163,7 @@ export function TarjetaCita({ cita: c, hoy, alEditar }: { cita: Cita; hoy: strin
   );
 }
 
-function FormCita({ inicial, alCerrar }: { inicial?: Cita; alCerrar: () => void }) {
+function FormCita({ inicial, alCerrar }: { inicial: Cita | undefined; alCerrar: () => void }) {
   const cliente = useQueryClient();
   const hoy = diaGuatemala();
   const [dia, setDia] = useState(inicial?.dia ?? hoy);

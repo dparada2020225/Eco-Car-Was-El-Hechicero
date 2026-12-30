@@ -4,6 +4,7 @@ import { z } from "zod";
 import { and, asc, eq } from "drizzle-orm";
 import { precios, servicios, tiposVehiculo } from "../../db/schema";
 import { puede } from "../../shared/permisos";
+import { existe } from "../../shared/existe";
 import { conSesion, requiere } from "../auth";
 import { auditar } from "../auditoria";
 import { obtenerDb } from "../db";
@@ -34,7 +35,8 @@ rutasCatalogo.post(
   async (c) => {
     const datos = c.req.valid("json");
     const db = obtenerDb(c.env.DB);
-    const [nuevo] = await db.insert(tiposVehiculo).values({ nombre: datos.nombre, orden: datos.orden ?? 99 }).returning();
+    const [fila] = await db.insert(tiposVehiculo).values({ nombre: datos.nombre, orden: datos.orden ?? 99 }).returning();
+    const nuevo = existe(fila, "la fila nueva");
     await auditar(db, c.get("usuario").id, "crear_tipo_vehiculo", "tipo_vehiculo", nuevo.id, datos);
     return c.json(nuevo, 201);
   },
@@ -71,10 +73,11 @@ rutasCatalogo.post(
   async (c) => {
     const datos = c.req.valid("json");
     const db = obtenerDb(c.env.DB);
-    const [nuevo] = await db
+    const [fila] = await db
       .insert(servicios)
       .values({ nombre: datos.nombre, tipo: datos.tipo, orden: datos.orden ?? 99 })
       .returning();
+    const nuevo = existe(fila, "la fila nueva");
     await auditar(db, c.get("usuario").id, "crear_servicio", "servicio", nuevo.id, datos);
     return c.json(nuevo, 201);
   },
