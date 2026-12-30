@@ -39,9 +39,9 @@ const VERSION = 5;
 export const ESTILOS_DETALLADO = `
 .taller{margin:0;color:var(--suave)}
 .taller video{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:1.25rem;background:#25313c}
-.vehiculos{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:.25rem;margin-bottom:.8rem;padding:.3rem;border-radius:1.1rem;background:color-mix(in srgb,var(--titulo) 9%,transparent)}
+.vehiculos{display:flex;flex-wrap:wrap;gap:.25rem;margin-bottom:.8rem;padding:.3rem;border-radius:1.1rem;background:color-mix(in srgb,var(--titulo) 9%,transparent)}
 .vehiculo,.paso{font:inherit;font-weight:800;color:var(--suave);background:none;border:0;border-radius:.8rem;min-height:2.75rem;cursor:pointer;transition:background-color .25s,color .25s}
-.vehiculo{font-size:1.05rem;padding:0 .3rem}
+.vehiculo{flex:1 1 auto;font-size:1.05rem;padding:0 .3rem}
 .pasos{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.9rem}
 .paso{font-size:1rem;border-radius:.7rem;padding:0 .95rem}
 .vehiculo[aria-pressed=true],.paso[aria-current]{background:var(--titulo);color:var(--fondo)}

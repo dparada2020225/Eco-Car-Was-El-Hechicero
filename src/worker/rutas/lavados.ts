@@ -365,9 +365,10 @@ rutasLavados.post(
         descuentoMotivo,
         actualizadoEn: ahora,
       })
-      .where(and(eq(lavados.id, id), ne(lavados.estado, "entregado"), eq(lavados.anulado, false)))
+      // El anticipo tiene que ser el mismo con el que se calculó lo que falta por pagar
+      .where(and(eq(lavados.id, id), ne(lavados.estado, "entregado"), eq(lavados.anulado, false), eq(lavados.anticipoCentavos, lavado.anticipoCentavos)))
       .returning({ id: lavados.id });
-    if (actualizados.length === 0) return c.json({ error: "Este lavado ya se cobró.", codigo: "conflicto" }, 409);
+    if (actualizados.length === 0) return c.json({ error: "Este lavado cambió en otra pantalla. Revísalo antes de cobrar.", codigo: "conflicto" }, 409);
     await auditar(db, usuario.id, "cobrar", "lavado", id, {
       metodoPago,
       total: lavado.totalCentavos,
@@ -447,10 +448,12 @@ rutasLavados.post("/:id/anticipo/quitar", requiere("revertir_cobro"), async (c) 
   const db = obtenerDb(c.env.DB);
   const lavado = await db.query.lavados.findFirst({ where: eq(lavados.id, id) });
   if (!lavado || lavado.estado === "entregado" || lavado.anticipoCentavos === 0) return c.json({ error: "No hay anticipo que quitar." }, 400);
-  await db
+  const actualizados = await db
     .update(lavados)
     .set({ anticipoCentavos: 0, anticipoMetodo: null, anticipoDia: null, anticipoEn: null, anticipoPor: null, actualizadoEn: new Date() })
-    .where(eq(lavados.id, id));
+    .where(and(eq(lavados.id, id), ne(lavados.estado, "entregado"), eq(lavados.anticipoCentavos, lavado.anticipoCentavos)))
+    .returning({ id: lavados.id });
+  if (!actualizados.length) return c.json({ error: "Este lavado ya cambió en otra pantalla.", codigo: "conflicto" }, 409);
   await auditar(db, c.get("usuario").id, "quitar_anticipo", "lavado", id, {
     centavos: lavado.anticipoCentavos,
     metodo: lavado.anticipoMetodo,
