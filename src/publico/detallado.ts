@@ -75,9 +75,13 @@ export function guionDetallado() {
   const vehiculos = [...document.querySelectorAll(".vehiculo")];
   const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let pausado = false;
+  const fila = document.querySelector(".pasos");
+  let actual = -1;
   const marcar = () => {
     let i = 0; if (video.currentTime < ${DURA} - 0.5) tiempos.forEach((t, k) => { if (video.currentTime >= t) i = k; });
     pasos.forEach((p, k) => (k === i ? p.setAttribute("aria-current", "step") : p.removeAttribute("aria-current")));
+    // En el teléfono la fila se desliza: el paso de ahora siempre queda a la vista
+    if (i !== actual) { actual = i; fila.scrollTo({ left: pasos[i].offsetLeft - fila.offsetLeft - (fila.clientWidth - pasos[i].offsetWidth) / 2, behavior: quieto ? "auto" : "smooth" }); }
   };
   const andar = () => { const p = video.play(); if (p) p.catch((e) => { if (e.name !== "AbortError") video.controls = true; }); };
   video.addEventListener("timeupdate", marcar);

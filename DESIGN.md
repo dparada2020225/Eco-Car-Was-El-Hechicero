@@ -60,5 +60,6 @@ sin desborde horizontal, todos los estados (vacío, cargando, error, bloqueado) 
 - Para jugar: el hechicero suelta burbujas al tocarlo (los ojos no se mueven: a Denil no le gustó) y el letrero de abierto o cerrado (`shared/horario.ts`, sale del horario de Ajustes).
 - Nada usa WebGL: debe verse igual en todos los aparatos.
 - El mapa es interactivo (`mapa.ts`, Leaflet con OpenStreetMap en los azules de la marca). La versión ilustrada no gustó.
+- Lo que flota es de vidrio (`src/publico/vidrio.ts`): menú, botones, letrero, textos sobre fotos, controles del video, datos de Visítanos y barra del teléfono. Siempre sobre color o foto, sin vidrio dentro de vidrio, y el texto con contraste ≥ 4.5:1. La app interna no lleva vidrio: se usa a pleno sol.
 - La portada no cambia en modo oscuro.
 - Se dice «detallado», no «detailing».

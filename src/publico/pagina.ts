@@ -7,6 +7,7 @@
  * - Portada: el hechicero del logo sale de la espuma, y la espuma es su barba. El título dice qué hacen y dónde.
  * - Se mueven solo la animación del detallado y el globo; las cintas de fotos (se detienen al tocarlas).
  * - Visítanos: horario, cómo llegar, el globo que marca el local y el mapa. En el teléfono, reservar y llegar quedan fijos abajo.
+ * - Lo que flota es de vidrio (vidrio.ts).
  * El JavaScript es solo para jugar (letrero que se actualiza, burbujas, globo y mapa) y nada usa WebGL; sin él, la página está completa.
  */
 import type { Ajustes } from "../shared/ajustes";
@@ -15,6 +16,7 @@ import { formatoQ } from "../shared/dinero";
 import { leerHorario, proximosEstados } from "../shared/horario";
 import { ESTILOS_DETALLADO, guionDetallado, videoDetallado } from "./detallado";
 import { ESTILOS_MAPA, guionMapa, LOCAL, mapaVivo } from "./mapa";
+import { ESTILOS_VIDRIO, pompas } from "./vidrio";
 
 export interface ServicioPublico {
   nombre: string;
@@ -249,7 +251,7 @@ footer img{width:2.3rem;height:2.3rem;background:#fff;border-radius:50%;padding:
   .boton{transition:none!important}
   .letrero,.mago.brinco img{animation:none!important}
 }
-${ESTILOS_DETALLADO}${ESTILOS_MAPA}`;
+${ESTILOS_DETALLADO}${ESTILOS_MAPA}${ESTILOS_VIDRIO}`;
 
 const ICONO = {
   wa: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 20.5 5 16.3A8.5 8.5 0 1 1 8 19.2z"/><path d="M9 9.5c.3 2.6 2.4 4.9 5.2 5.4l1.3-1.4-2-1-1 .8c-.9-.4-1.7-1.2-2.1-2.1l.8-1-1-2z"/></svg>`,
@@ -555,10 +557,10 @@ export function paginaPublica(d: DatosPagina) {
   };
 
   const titulo = `${nombre} | ${queHacen}`;
-  return `${cabeza(titulo, `${queHacen}. ${descripcion}`.trim(), d.origen, true, jsonLd, "#a9cbe0")}
+  return `${cabeza(titulo, `${queHacen}. ${descripcion}`.trim(), d.origen, true, jsonLd, "#4f8fba")}
 <body>
 <main>
-<section class="portada" aria-label="Portada">
+<section class="portada" aria-label="Portada">${pompas()}
 <header class="ancho barra">
 <span class="rotulo nombre">${esc(nombre)}</span>
 <nav class="menu" aria-label="Secciones">${secciones}</nav>
@@ -608,7 +610,7 @@ ${tiktok ? `<div class="ancho"><div class="acciones"><a class="boton linea" href
 </section>
 
 <section id="visitanos" class="visita"><div class="ancho rejilla${enCiudadVieja ? "" : " solo"}">
-<div>
+<div class="ficha">
 <h2 class="rotulo">${enCiudadVieja ? "Visítanos en Ciudad Vieja" : "Visítanos"}</h2>
 ${direccion ? `<p class="donde">${esc(direccion).replace(/Ciudad Vieja/g, "Ciudad&nbsp;Vieja")}</p>` : ""}
 ${horario.length ? `<dl class="horario">${horario.map(filaHorario).join("")}</dl>` : ""}
