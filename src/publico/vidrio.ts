@@ -54,7 +54,7 @@ export const ESTILOS_VIDRIO = `
 
 /* Así es un detallado: los controles van sobre el video */
 .taller{display:grid;grid-template-columns:minmax(0,1fr)}
-.taller video,.vehiculos,.pasos{grid-area:1/1}
+.taller video,.taller canvas,.vehiculos,.pasos{grid-area:1/1}
 .taller video{border-radius:1.9rem}
 .vehiculos,.pasos{z-index:1;flex-wrap:nowrap;gap:.1rem;margin:1rem;padding:.35rem;border-radius:99rem;background:var(--vidrio-foto)}
 .vehiculos{align-self:start;justify-self:end;width:min(25rem,100% - 2rem)}

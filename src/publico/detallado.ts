@@ -45,6 +45,16 @@ export const ESTILOS_DETALLADO = `
 .pasos{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.9rem}
 .paso{font-size:1rem;border-radius:.7rem;padding:0 .95rem}
 .vehiculo[aria-pressed=true],.paso[aria-current]{background:var(--titulo);color:var(--fondo)}
+/* Pastilla que marca el botón escogido: la orilla que va adelante llega antes que la de atrás, y por eso se estira */
+.vehiculos,.pasos{position:relative}
+.gota{position:absolute;z-index:-1;border-radius:99rem;background:var(--titulo);pointer-events:none;--rapida:.28s cubic-bezier(.3,.7,.2,1);--lenta:.44s cubic-bezier(.4,0,.15,1)}
+.gota.derecha{transition:right var(--rapida),left var(--lenta)}
+.gota.izquierda{transition:left var(--rapida),right var(--lenta)}
+.con-gota .vehiculo[aria-pressed=true],.con-gota .paso[aria-current]{background:none}
+/* Último cuadro de lo que se veía: se desvanece cuando lo nuevo ya está listo */
+.taller canvas{width:100%;height:100%;border-radius:1.9rem;opacity:0;pointer-events:none}
+.taller canvas.yendose{transition:opacity .5s ease}
+@media (prefers-reduced-motion:reduce){.gota.derecha,.gota.izquierda{transition:none}}
 @media (hover:hover){.vehiculo[aria-pressed=false]:hover,.paso:not([aria-current]):hover{color:var(--titulo)}}
 .taller small{display:block;margin-top:.6rem;font-size:.85rem}
 @media (max-width:40rem){.vehiculo{font-size:.95rem}.pasos{gap:.15rem}.paso{padding:0 .6rem;font-size:.95rem}}
@@ -76,24 +86,66 @@ export function guionDetallado() {
   const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let pausado = false;
   const fila = document.querySelector(".pasos");
+
+  // ── Pastilla que se estira de un botón a otro ──
+  const pastilla = (grupo, botones, escogido) => {
+    const gota = document.createElement("i"); gota.className = "gota"; gota.setAttribute("aria-hidden", "true");
+    grupo.prepend(gota); grupo.classList.add("con-gota");
+    let antes = null;
+    const poner = (animar) => {
+      const b = escogido(); if (!b) return;
+      const x = b.offsetLeft;
+      gota.className = "gota" + (animar && antes !== null && x !== antes ? (x > antes ? " derecha" : " izquierda") : "");
+      gota.style.cssText = "left:" + x + "px;right:" + (grupo.clientWidth - x - b.offsetWidth) + "px;top:" + b.offsetTop + "px;height:" + b.offsetHeight + "px";
+      if (animar && !quieto && x !== antes) gota.animate([{ transform: "none" }, { transform: "scaleY(.82)", offset: 0.4 }, { transform: "none" }], { duration: 440, easing: "ease-out" });
+      antes = x;
+    };
+    // Al cargar la letra o girar el teléfono cambian los anchos: se acomoda sin animar
+    const medidas = new ResizeObserver(() => poner(false));
+    [grupo, ...botones].forEach((e) => medidas.observe(e));
+    return () => poner(true);
+  };
+  const moverPaso = pastilla(fila, pasos, () => fila.querySelector("[aria-current]"));
+  const moverVehiculo = vehiculos.length ? pastilla(vehiculos[0].parentElement, vehiculos, () => vehiculos.find((b) => b.getAttribute("aria-pressed") === "true")) : () => {};
+
+  // ── Fundido: se congela lo que se ve y se desvanece sobre lo nuevo ──
+  const tapa = document.createElement("canvas"), pincel = tapa.getContext("2d");
+  tapa.width = 800; tapa.height = 450; tapa.setAttribute("aria-hidden", "true"); video.after(tapa);
+  let portada = null, turno = 0;
+  const congelar = () => {
+    const quedaba = Number(getComputedStyle(tapa).opacity);
+    const fuente = video.readyState >= 2 ? video : portada && portada.complete && portada.naturalWidth ? portada : null;
+    // Si tocan otra vez a medio fundido, se junta con lo que aún se veía para que no salte
+    if (fuente) { pincel.globalAlpha = 1 - quedaba; pincel.drawImage(fuente, 0, 0, tapa.width, tapa.height); }
+    tapa.classList.remove("yendose"); tapa.style.opacity = fuente || quedaba ? 1 : 0;
+    const mio = ++turno;
+    const soltar = () => { if (mio !== turno) return; void tapa.offsetWidth; tapa.classList.add("yendose"); tapa.style.opacity = 0; };
+    setTimeout(soltar, 4000); // Por si lo nuevo no llega
+    return soltar;
+  };
+
   let actual = -1;
   const marcar = () => {
     let i = 0; if (video.currentTime < ${DURA} - 0.5) tiempos.forEach((t, k) => { if (video.currentTime >= t) i = k; });
     pasos.forEach((p, k) => (k === i ? p.setAttribute("aria-current", "step") : p.removeAttribute("aria-current")));
     // En el teléfono la fila se desliza: el paso de ahora siempre queda a la vista
-    if (i !== actual) { actual = i; fila.scrollTo({ left: pasos[i].offsetLeft - fila.offsetLeft - (fila.clientWidth - pasos[i].offsetWidth) / 2, behavior: quieto ? "auto" : "smooth" }); }
+    if (i !== actual) { actual = i; moverPaso(); fila.scrollTo({ left: pasos[i].offsetLeft - (fila.clientWidth - pasos[i].offsetWidth) / 2, behavior: quieto ? "auto" : "smooth" }); }
   };
   const andar = () => { const p = video.play(); if (p) p.catch((e) => { if (e.name !== "AbortError") video.controls = true; }); };
   video.addEventListener("timeupdate", marcar);
   pasos.forEach((p, k) => p.addEventListener("click", () => {
-    const ir = () => { video.currentTime = Math.min(${DURA} - 0.1, tiempos[k] + 0.05); marcar(); };
+    const ir = () => { video.addEventListener("seeked", congelar(), { once: true }); video.currentTime = Math.min(${DURA} - 0.1, tiempos[k] + 0.05); marcar(); };
     if (video.readyState) ir(); else video.addEventListener("loadedmetadata", ir, { once: true });
     pausado = false; andar();
   }));
   vehiculos.forEach((b) => b.addEventListener("click", () => {
     if (b.getAttribute("aria-pressed") === "true") return;
     vehiculos.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-    video.poster = "/detallado/" + b.dataset.v + ".webp";
+    moverVehiculo();
+    const soltar = congelar();
+    portada = new Image(); portada.onload = soltar; portada.src = "/detallado/" + b.dataset.v + ".webp";
+    video.addEventListener("loadeddata", soltar, { once: true });
+    video.poster = portada.src;
     video.src = "/detallado/" + b.dataset.v + ".mp4?v=${VERSION}";
     video.setAttribute("aria-label", b.dataset.que);
     pausado = false; marcar(); andar();
