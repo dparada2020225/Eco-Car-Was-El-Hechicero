@@ -73,7 +73,7 @@ export const ESTILOS_VIDRIO = `
 .visita .lleno{background:rgba(255,255,255,.94);border-color:#fff;color:#17181b}
 .visita .linea,.bajo-mapa button{background:rgba(14,26,36,.4);border:1px solid rgba(255,255,255,.45);box-shadow:inset 0 1.5px 1px rgba(255,255,255,.45);color:#fff}
 .bajo-mapa button{border-radius:99rem}
-@media (hover:hover){.visita .lleno:hover{background:#dcebf4;color:#17181b}.visita .linea:hover{background:rgba(255,255,255,.94);color:#17181b}}
+@media (hover:hover){.visita .lleno:hover{background:#dcebf4;color:#17181b}.visita .linea:hover,.visita .bajo-mapa button:hover{background:rgba(255,255,255,.94);color:#17181b}}
 .mapa-vivo{border:1px solid rgba(255,255,255,.5);border-radius:1.9rem}
 
 @media (max-width:60rem){
